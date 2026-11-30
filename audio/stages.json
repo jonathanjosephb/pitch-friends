@@ -8,13 +8,6 @@
     "A4",
     "B4"
   ],
-  "sharps": [
-    "Cs4",
-    "Ds4",
-    "Fs4",
-    "Gs4",
-    "As4"
-  ],
   "stages": [
     {
       "id": 1,
@@ -96,7 +89,7 @@
       "adds": [
         "B4"
       ],
-      "label": "Adds B \u2014 all seven naturals"
+      "label": "Adds B — all seven naturals"
     },
     {
       "id": 7,
@@ -115,7 +108,7 @@
         "Cs4",
         "Fs4"
       ],
-      "label": "Adds C\u266f and F\u266f"
+      "label": "Adds D♭ and G♭"
     },
     {
       "id": 8,
@@ -136,7 +129,7 @@
         "Ds4",
         "Gs4"
       ],
-      "label": "Adds D\u266f and G\u266f"
+      "label": "Adds E♭ and A♭"
     },
     {
       "id": 9,
@@ -157,7 +150,14 @@
       "adds": [
         "As4"
       ],
-      "label": "Adds A\u266f \u2014 all twelve notes"
+      "label": "Adds B♭ — all twelve notes"
     }
+  ],
+  "flats": [
+    "Cs4",
+    "Ds4",
+    "Fs4",
+    "Gs4",
+    "As4"
   ]
 }

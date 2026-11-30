@@ -219,7 +219,7 @@ button { font: inherit; color: inherit; }
   min-height: 0;
 }
 .naturals { flex: 7; }
-.sharps {
+.flats {
   flex: 5;
   border-top: 2px solid var(--card-edge);
   padding-top: 8px;
@@ -248,7 +248,7 @@ button { font: inherit; color: inherit; }
     gap: 8px;
     flex: 1.15;
   }
-  .sharps {
+  .flats {
     flex: 1;
     width: 78%;
     max-width: 100%;

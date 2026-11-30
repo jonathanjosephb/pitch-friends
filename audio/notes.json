@@ -21,7 +21,8 @@
     "mp3": "audio/Cs4.mp3",
     "input_i": "-15.12",
     "input_tp": "-4.76",
-    "group": "sharp"
+    "group": "flat",
+    "display": "D♭"
   },
   {
     "id": "D4",
@@ -45,7 +46,8 @@
     "mp3": "audio/Ds4.mp3",
     "input_i": "-14.91",
     "input_tp": "-4.59",
-    "group": "sharp"
+    "group": "flat",
+    "display": "E♭"
   },
   {
     "id": "E4",
@@ -81,7 +83,8 @@
     "mp3": "audio/Fs4.mp3",
     "input_i": "-13.56",
     "input_tp": "-3.84",
-    "group": "sharp"
+    "group": "flat",
+    "display": "G♭"
   },
   {
     "id": "G4",
@@ -105,7 +108,8 @@
     "mp3": "audio/Gs4.mp3",
     "input_i": "-15.35",
     "input_tp": "-5.30",
-    "group": "sharp"
+    "group": "flat",
+    "display": "A♭"
   },
   {
     "id": "A4",
@@ -129,7 +133,8 @@
     "mp3": "audio/As4.mp3",
     "input_i": "-16.00",
     "input_tp": "-2.73",
-    "group": "sharp"
+    "group": "flat",
+    "display": "B♭"
   },
   {
     "id": "B4",

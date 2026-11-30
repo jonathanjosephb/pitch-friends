@@ -4,23 +4,23 @@
 
   const NOTES = [
     { id: "C4",  name: "C",  color: "#E23B2F", face: "sun" },
-    { id: "Cs4", name: "C♯", color: "#F0662A", face: "crystal" },
+    { id: "Cs4", name: "D♭", color: "#F0662A", face: "crystal" },
     { id: "D4",  name: "D",  color: "#F08A1F", face: "fox" },
-    { id: "Ds4", name: "D♯", color: "#F0B400", face: "star" },
+    { id: "Ds4", name: "E♭", color: "#F0B400", face: "star" },
     { id: "E4",  name: "E",  color: "#E6C800", face: "chick" },
     { id: "F4",  name: "F",  color: "#7CB342", face: "leaf" },
-    { id: "Fs4", name: "F♯", color: "#2E9B63", face: "tree" },
+    { id: "Fs4", name: "G♭", color: "#2E9B63", face: "tree" },
     { id: "G4",  name: "G",  color: "#1AA8A1", face: "fish" },
-    { id: "Gs4", name: "G♯", color: "#2B7DE0", face: "bird" },
+    { id: "Gs4", name: "A♭", color: "#2B7DE0", face: "bird" },
     { id: "A4",  name: "A",  color: "#4B5FE0", face: "flower" },
-    { id: "As4", name: "A♯", color: "#8B4AD4", face: "butterfly" },
+    { id: "As4", name: "B♭", color: "#8B4AD4", face: "butterfly" },
     { id: "B4",  name: "B",  color: "#D94A9A", face: "berry" }
   ];
 
   const NOTE_BY_ID = Object.fromEntries(NOTES.map((n) => [n.id, n]));
 
   const NATURALS = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
-  const SHARPS = ["Cs4", "Ds4", "Fs4", "Gs4", "As4"];
+  const FLATS = ["Cs4", "Ds4", "Fs4", "Gs4", "As4"];
 
   const STAGES = [
     { id: 1, notes: ["C4", "G4"] },
@@ -34,7 +34,8 @@
     { id: 9, notes: ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"] }
   ];
 
-  const STORE_KEY = "pitchFriends.v4";
+  const STORE_KEY = "pitchFriends.v5";
+  const APP_VERSION = "5";
   const STREAK_NEED = 3;
 
   function defaultState() {
@@ -275,6 +276,7 @@
   }
 
   function playNote(id) {
+    if (FLATS.includes(id) && !allNaturalsUnlocked()) return;
     const buf = buffers[id];
     if (!buf || !audioCtx) return;
     stopSound();
@@ -316,14 +318,14 @@
     const board = $("board");
     const open = unlockedIds();
     const naturalBtns = NATURALS.map((id) => friendButton(NOTE_BY_ID[id], open));
-    const sharpBtns = SHARPS.map((id) => friendButton(NOTE_BY_ID[id], open));
+    const flatBtns = FLATS.map((id) => friendButton(NOTE_BY_ID[id], open));
     board.innerHTML =
       '<div class="group naturals">' +
         '<div class="group-row four">' + naturalBtns.slice(0, 4).join("") + "</div>" +
         '<div class="group-row three">' + naturalBtns.slice(4).join("") + "</div>" +
       "</div>" +
-      '<div class="group sharps">' +
-        '<div class="group-row five">' + sharpBtns.join("") + "</div>" +
+      '<div class="group flats">' +
+        '<div class="group-row five">' + flatBtns.join("") + "</div>" +
       "</div>";
     board.querySelectorAll(".friend:not(.locked)").forEach((btn) => {
       btn.addEventListener("click", () => onTap(btn.dataset.note));
@@ -406,19 +408,32 @@
   }
 
   /* ---------- Game ---------- */
+  function allNaturalsUnlocked() {
+    const open = unlockedIds();
+    return NATURALS.every((id) => open.has(id));
+  }
+
   function pickTarget() {
-    const pool = STAGES[clampStage(state.stage) - 1].notes.slice();
+    let pool = STAGES[clampStage(state.stage) - 1].notes.slice();
+    if (!allNaturalsUnlocked()) {
+      pool = pool.filter((id) => !FLATS.includes(id));
+    }
+    if (!pool.length) pool = ["C4", "G4"];
     let pick = null;
     if (focusNewUntil > 0 && newNoteIds.length) {
       focusNewUntil -= 1;
       if (Math.random() < 0.7) {
-        pick = newNoteIds[Math.floor(Math.random() * newNoteIds.length)];
+        let focusPool = newNoteIds.slice();
+        if (!allNaturalsUnlocked()) focusPool = focusPool.filter((id) => !FLATS.includes(id));
+        if (focusPool.length) pick = focusPool[Math.floor(Math.random() * focusPool.length)];
       }
     }
+    if (pick && FLATS.includes(pick) && !allNaturalsUnlocked()) pick = null;
     if (!pick) {
       const candidates = pool.length > 1 ? pool.filter((id) => id !== targetId) : pool;
       pick = candidates[Math.floor(Math.random() * candidates.length)];
     }
+    if (FLATS.includes(pick) && !allNaturalsUnlocked()) pick = pool[0] || "C4";
     return pick;
   }
 
@@ -548,11 +563,7 @@
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
-    });
-  }
+
 
   /* Boot */
   $("start-friends").innerHTML =
@@ -562,6 +573,29 @@
 
   const params = new URLSearchParams(location.search);
   testMode = params.get("test") === "1";
+
+  if ("serviceWorker" in navigator && !testMode) {
+    let refreshing = false;
+    if (navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (refreshing) return;
+        refreshing = true;
+        location.reload();
+      });
+    }
+    const registerSw = () => {
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+        .then((reg) => { try { reg.update(); } catch (e) { /* ignore */ } })
+        .catch(() => {});
+    };
+    if (document.readyState === "complete") registerSw();
+    else window.addEventListener("load", registerSw);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        navigator.serviceWorker.getRegistration().then((reg) => { if (reg) reg.update(); }).catch(() => {});
+      }
+    });
+  }
 
   window.__pf = {
     getState: () => JSON.parse(JSON.stringify(state)),
@@ -573,7 +607,10 @@
     startGame: () => startGame(),
     tap: (id) => onTap(id),
     continueUnlock: () => finishUnlock(),
-    unlockedIds: () => Array.from(unlockedIds())
+    unlockedIds: () => Array.from(unlockedIds()),
+    version: () => APP_VERSION,
+    storeKey: () => STORE_KEY,
+    noteName: (id) => (NOTE_BY_ID[id] || {}).name
   };
 
   if (testMode) {

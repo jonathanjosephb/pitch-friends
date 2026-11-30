@@ -1,12 +1,15 @@
-/* Pitch Friends service worker — cache-first, offline after first load. No network calls from the app. */
-const VERSION = 'pitch-friends-v4';
+/* Pitch Friends service worker — network-first for the app shell so iPhone
+   updates reliably; cache-first for audio and icons. Offline fallback. */
+const VERSION = 'pitch-friends-v5';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './css/app.css',
+  './css/app.css?v=5',
   './js/app.js',
+  './js/app.js?v=5',
   './audio/notes.json',
   './audio/stages.json',
   './audio/C4.m4a', './audio/C4.mp3',
@@ -30,6 +33,60 @@ const ASSETS = [
   './icons/icon-maskable-512.png'
 ];
 
+function isShell(url) {
+  const path = url.pathname;
+  return (
+    path.endsWith('/') ||
+    path.endsWith('.html') ||
+    path.endsWith('.js') ||
+    path.endsWith('.css') ||
+    path.endsWith('.json') ||
+    path.endsWith('.webmanifest')
+  );
+}
+
+function putInCache(req, res) {
+  if (res && res.ok) {
+    const copy = res.clone();
+    caches.open(VERSION).then((cache) => cache.put(req, copy));
+  }
+}
+
+function networkFirst(req) {
+  return fetch(req).then((res) => {
+    putInCache(req, res);
+    return res;
+  }).catch(() =>
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      const url = new URL(req.url);
+      if (url.search) {
+        url.search = '';
+        return caches.match(url.href).then((plain) => {
+          if (plain) return plain;
+          if (req.mode === 'navigate') return caches.match('./index.html');
+          return undefined;
+        });
+      }
+      if (req.mode === 'navigate') return caches.match('./index.html');
+      return undefined;
+    })
+  );
+}
+
+function cacheFirst(req) {
+  return caches.match(req).then((cached) => {
+    if (cached) return cached;
+    return fetch(req).then((res) => {
+      if (res && res.ok && res.type === 'basic') putInCache(req, res);
+      return res;
+    }).catch(() => {
+      if (req.mode === 'navigate') return caches.match('./index.html');
+      return undefined;
+    });
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(VERSION)
@@ -46,26 +103,14 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      // Navigation fallback for iOS standalone
-      if (req.mode === 'navigate') {
-        return caches.match('./index.html').then((page) => page || fetch(req));
-      }
-      return fetch(req).then((res) => {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(VERSION).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      }).catch(() => caches.match('./index.html'));
-    })
-  );
+  event.respondWith(isShell(url) ? networkFirst(req) : cacheFirst(req));
 });
