@@ -1,7 +1,7 @@
 {
   "name": "Pitch Friends",
   "short_name": "Pitch Friends",
-  "description": "Gentle perfect-pitch play for toddlers, using your own recorded notes.",
+  "description": "Listen, tap the matching friend, and unlock all twelve notes.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

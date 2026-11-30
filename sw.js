@@ -1,5 +1,5 @@
 /* Pitch Friends service worker — cache-first, offline after first load. No network calls from the app. */
-const VERSION = 'pitch-friends-v2';
+const VERSION = 'pitch-friends-v3';
 const ASSETS = [
   './',
   './index.html',
