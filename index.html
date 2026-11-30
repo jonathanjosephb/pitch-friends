@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pitch Friends">
+  <meta name="theme-color" content="#E85A48" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161320" media="(prefers-color-scheme: dark)">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Gentle perfect-pitch play for toddlers, using your own recorded notes.">
+  <title>Pitch Friends</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="app">
+    <section id="screen-start" class="screen start active" data-screen="start">
+      <div class="logo-row" id="start-friends" aria-hidden="true"></div>
+      <h1>Pitch Friends</h1>
+      <p class="tag">Tap a friend. Hear a note. Play a little every day.</p>
+      <button type="button" class="btn" id="btn-unlock">Tap to play</button>
+      <div class="mode-choice" id="mode-choice" hidden>
+        <button type="button" class="btn" id="btn-explore">Explore</button>
+        <button type="button" class="btn secondary" id="btn-find">Find the sound</button>
+      </div>
+      <button type="button" class="text-btn" id="btn-parent-entry">Grown-ups</button>
+    </section>
+
+    <section id="screen-play" class="screen" data-screen="play">
+      <header class="bar">
+        <button type="button" class="pill" id="mode-explore" aria-pressed="true">Explore</button>
+        <button type="button" class="pill" id="mode-find" aria-pressed="false">Find</button>
+        <div class="spacer"></div>
+        <div class="timer" id="timer" aria-label="Time left">
+          <span class="timer-dots" id="timer-dots"></span>
+        </div>
+        <button type="button" class="grownup" id="btn-parent-play" aria-label="Grown-ups">●</button>
+      </header>
+      <div class="prompt" id="prompt" hidden>
+        <button type="button" class="listen-btn" id="btn-replay" aria-label="Hear the sound again">♪ Hear it</button>
+      </div>
+      <div class="board-wrap">
+        <div class="board" id="board" data-count="2"></div>
+      </div>
+    </section>
+
+    <section id="screen-done" class="screen done" data-screen="done">
+      <div class="zzz" aria-hidden="true">💤</div>
+      <h2>All done</h2>
+      <p>Nice listening. That’s enough for now.</p>
+      <button type="button" class="btn" id="btn-again">Play again</button>
+      <button type="button" class="text-btn" id="btn-parent-done">Grown-ups</button>
+    </section>
+
+    <section id="screen-gate" class="screen" data-screen="gate">
+      <div class="gate">
+        <h2>Just for grown-ups</h2>
+        <p class="muted" id="gate-q">What is 2 + 3?</p>
+        <div class="row" id="gate-answers"></div>
+        <button type="button" class="text-btn" id="btn-gate-back">Back</button>
+      </div>
+    </section>
+
+    <section id="screen-parent" class="screen parent" data-screen="parent">
+      <header class="bar">
+        <button type="button" class="pill" id="btn-parent-back">Back</button>
+        <div class="spacer"></div>
+      </header>
+      <h1>Grown-ups</h1>
+      <p class="muted">This page is for you. Nothing here is sent anywhere — progress stays on this device.</p>
+
+      <div class="card">
+        <h2>How to play</h2>
+        <ul>
+          <li>Play together for a few minutes each day, with the same recorded sounds.</li>
+          <li>Start with Explore: let your child tap the friends and hear the notes. No pressure, no tests.</li>
+          <li>When they like the sounds, try Find the sound. If they tap a different friend, the app simply plays the target note again. There are no fail sounds, no red marks, and no scores for the child.</li>
+          <li>Turn on note names when you want to say the letter together (C, D, F♯…).</li>
+          <li>Stop when interest fades. The timer will also end the session calmly.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>This session</h2>
+        <label>Stage
+          <select id="sel-stage"></select>
+        </label>
+        <label>Session length
+          <select id="sel-minutes">
+            <option value="3">3 minutes</option>
+            <option value="4">4 minutes</option>
+            <option value="5">5 minutes</option>
+          </select>
+        </label>
+        <label>Show note names
+          <input type="checkbox" id="chk-names">
+        </label>
+        <p class="muted" id="stage-help"></p>
+        <button type="button" class="btn secondary" id="btn-unlock-next">Unlock next stage</button>
+      </div>
+
+      <div class="card">
+        <h2>Progress on this device</h2>
+        <p id="progress-summary"></p>
+        <ul class="progress-list" id="progress-list"></ul>
+        <button type="button" class="text-btn" id="btn-reset">Clear progress on this device</button>
+      </div>
+
+      <div class="card">
+        <h2>Add to your iPhone Home Screen</h2>
+        <ol class="install-steps">
+          <li>Open this page in Safari.</li>
+          <li>Tap the Share button.</li>
+          <li>Tap <strong>Add to Home Screen</strong>, then Add.</li>
+        </ol>
+        <p class="muted">After the first load, Pitch Friends works offline. It does not use accounts, ads, or the network.</p>
+      </div>
+    </section>
+  </div>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
