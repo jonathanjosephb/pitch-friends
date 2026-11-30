@@ -19,17 +19,22 @@
 
   const NOTE_BY_ID = Object.fromEntries(NOTES.map((n) => [n.id, n]));
 
+  const NATURALS = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  const SHARPS = ["Cs4", "Ds4", "Fs4", "Gs4", "As4"];
+
   const STAGES = [
-    { id: 1, notes: ["C4", "Fs4"] },
-    { id: 2, notes: ["C4", "Fs4", "A4"] },
-    { id: 3, notes: ["C4", "Ds4", "Fs4", "A4"] },
-    { id: 4, notes: ["C4", "Ds4", "E4", "Fs4", "A4", "B4"] },
-    { id: 5, notes: ["C4", "D4", "Ds4", "E4", "Fs4", "G4", "A4", "B4"] },
-    { id: 6, notes: ["C4", "Cs4", "D4", "Ds4", "E4", "Fs4", "G4", "Gs4", "A4", "B4"] },
-    { id: 7, notes: ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"] }
+    { id: 1, notes: ["C4", "G4"] },
+    { id: 2, notes: ["C4", "E4", "G4"] },
+    { id: 3, notes: ["C4", "E4", "G4", "A4"] },
+    { id: 4, notes: ["C4", "D4", "E4", "G4", "A4"] },
+    { id: 5, notes: ["C4", "D4", "E4", "F4", "G4", "A4"] },
+    { id: 6, notes: ["C4", "D4", "E4", "F4", "G4", "A4", "B4"] },
+    { id: 7, notes: ["C4", "Cs4", "D4", "E4", "F4", "Fs4", "G4", "A4", "B4"] },
+    { id: 8, notes: ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "B4"] },
+    { id: 9, notes: ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"] }
   ];
 
-  const STORE_KEY = "pitchFriends.v3";
+  const STORE_KEY = "pitchFriends.v4";
   const STREAK_NEED = 3;
 
   function defaultState() {
@@ -298,17 +303,28 @@
     return (STAGES[toStage - 1] || { notes: [] }).notes.filter((id) => !prev.has(id));
   }
 
-  function renderBoard() {
-    const board = $("board");
-    const open = unlockedIds();
-    board.innerHTML = NOTES.map((n) => {
-      const locked = !open.has(n.id);
-      return `<button type="button" class="friend${locked ? " locked" : ""}" data-note="${n.id}" aria-label="${n.name}${locked ? " (locked)" : ""}" ${locked ? "tabindex='-1'" : ""} style="--friend:${n.color}">
+  function friendButton(n, open) {
+    const locked = !open.has(n.id);
+    return `<button type="button" class="friend${locked ? " locked" : ""}" data-note="${n.id}" aria-label="${n.name}${locked ? " (locked)" : ""}" ${locked ? "tabindex='-1'" : ""} style="--friend:${n.color}">
         <div class="art">${faceSvg(n)}</div>
         <div class="label">${n.name}</div>
         <div class="sparks" aria-hidden="true"></div>
       </button>`;
-    }).join("");
+  }
+
+  function renderBoard() {
+    const board = $("board");
+    const open = unlockedIds();
+    const naturalBtns = NATURALS.map((id) => friendButton(NOTE_BY_ID[id], open));
+    const sharpBtns = SHARPS.map((id) => friendButton(NOTE_BY_ID[id], open));
+    board.innerHTML =
+      '<div class="group naturals">' +
+        '<div class="group-row four">' + naturalBtns.slice(0, 4).join("") + "</div>" +
+        '<div class="group-row three">' + naturalBtns.slice(4).join("") + "</div>" +
+      "</div>" +
+      '<div class="group sharps">' +
+        '<div class="group-row five">' + sharpBtns.join("") + "</div>" +
+      "</div>";
     board.querySelectorAll(".friend:not(.locked)").forEach((btn) => {
       btn.addEventListener("click", () => onTap(btn.dataset.note));
     });
@@ -541,7 +557,7 @@
   /* Boot */
   $("start-friends").innerHTML =
     '<div class="logo-bubble">' + faceSvg(NOTE_BY_ID.C4) + "</div>" +
-    '<div class="logo-bubble">' + faceSvg(NOTE_BY_ID.Fs4) + "</div>";
+    '<div class="logo-bubble">' + faceSvg(NOTE_BY_ID.G4) + "</div>";
   fillStartStats();
 
   const params = new URLSearchParams(location.search);

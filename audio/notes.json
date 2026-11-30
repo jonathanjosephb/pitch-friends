@@ -8,7 +8,8 @@
     "m4a": "audio/C4.m4a",
     "mp3": "audio/C4.mp3",
     "input_i": "-9.99",
-    "input_tp": "-1.51"
+    "input_tp": "-1.51",
+    "group": "natural"
   },
   {
     "id": "Cs4",
@@ -19,7 +20,8 @@
     "m4a": "audio/Cs4.m4a",
     "mp3": "audio/Cs4.mp3",
     "input_i": "-15.12",
-    "input_tp": "-4.76"
+    "input_tp": "-4.76",
+    "group": "sharp"
   },
   {
     "id": "D4",
@@ -30,7 +32,8 @@
     "m4a": "audio/D4.m4a",
     "mp3": "audio/D4.mp3",
     "input_i": "-13.41",
-    "input_tp": "-2.96"
+    "input_tp": "-2.96",
+    "group": "natural"
   },
   {
     "id": "Ds4",
@@ -41,7 +44,8 @@
     "m4a": "audio/Ds4.m4a",
     "mp3": "audio/Ds4.mp3",
     "input_i": "-14.91",
-    "input_tp": "-4.59"
+    "input_tp": "-4.59",
+    "group": "sharp"
   },
   {
     "id": "E4",
@@ -52,7 +56,8 @@
     "m4a": "audio/E4.m4a",
     "mp3": "audio/E4.mp3",
     "input_i": "-11.33",
-    "input_tp": "-3.64"
+    "input_tp": "-3.64",
+    "group": "natural"
   },
   {
     "id": "F4",
@@ -63,7 +68,8 @@
     "m4a": "audio/F4.m4a",
     "mp3": "audio/F4.mp3",
     "input_i": "-13.64",
-    "input_tp": "-4.08"
+    "input_tp": "-4.08",
+    "group": "natural"
   },
   {
     "id": "Fs4",
@@ -74,7 +80,8 @@
     "m4a": "audio/Fs4.m4a",
     "mp3": "audio/Fs4.mp3",
     "input_i": "-13.56",
-    "input_tp": "-3.84"
+    "input_tp": "-3.84",
+    "group": "sharp"
   },
   {
     "id": "G4",
@@ -85,7 +92,8 @@
     "m4a": "audio/G4.m4a",
     "mp3": "audio/G4.mp3",
     "input_i": "-10.07",
-    "input_tp": "-3.76"
+    "input_tp": "-3.76",
+    "group": "natural"
   },
   {
     "id": "Gs4",
@@ -96,7 +104,8 @@
     "m4a": "audio/Gs4.m4a",
     "mp3": "audio/Gs4.mp3",
     "input_i": "-15.35",
-    "input_tp": "-5.30"
+    "input_tp": "-5.30",
+    "group": "sharp"
   },
   {
     "id": "A4",
@@ -107,7 +116,8 @@
     "m4a": "audio/A4.m4a",
     "mp3": "audio/A4.mp3",
     "input_i": "-12.35",
-    "input_tp": "-3.94"
+    "input_tp": "-3.94",
+    "group": "natural"
   },
   {
     "id": "As4",
@@ -118,7 +128,8 @@
     "m4a": "audio/As4.m4a",
     "mp3": "audio/As4.mp3",
     "input_i": "-16.00",
-    "input_tp": "-2.73"
+    "input_tp": "-2.73",
+    "group": "sharp"
   },
   {
     "id": "B4",
@@ -129,7 +140,8 @@
     "m4a": "audio/B4.m4a",
     "mp3": "audio/B4.mp3",
     "input_i": "-11.38",
-    "input_tp": "-3.87"
+    "input_tp": "-3.87",
+    "group": "natural"
   },
   {
     "id": "C3",
@@ -140,6 +152,7 @@
     "m4a": "audio/C3.m4a",
     "mp3": "audio/C3.mp3",
     "input_i": "-10.85",
-    "input_tp": "2.67"
+    "input_tp": "2.67",
+    "group": "unused"
   }
 ]

@@ -207,17 +207,53 @@ button { font: inherit; color: inherit; }
 .board {
   width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.naturals { flex: 7; }
+.sharps {
+  flex: 5;
+  border-top: 2px solid var(--card-edge);
+  padding-top: 8px;
+}
+.group-row {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(4, 1fr);
+  flex: 1;
+  min-height: 0;
 }
+.group-row.four { grid-template-columns: repeat(4, 1fr); }
+.group-row.three {
+  grid-template-columns: repeat(3, 1fr);
+  width: 75%;
+  max-width: 100%;
+  align-self: center;
+}
+.group-row.five { grid-template-columns: repeat(5, 1fr); }
+
 @media (orientation: landscape) {
-  .board {
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-  }
   .hud { gap: 6px; }
+  .naturals .group-row { display: contents; }
+  .naturals {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+    flex: 1.15;
+  }
+  .sharps {
+    flex: 1;
+    width: 78%;
+    max-width: 100%;
+    align-self: center;
+  }
 }
 
 .friend {
