@@ -444,3 +444,167 @@ body.names-on .friend .label { display: block; }
   width: 1px; height: 1px;
   overflow: hidden; clip: rect(0,0,0,0);
 }
+
+/* ----- Start extras ----- */
+.start-stats {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.start-hint {
+  max-width: 22em;
+  margin: 4px 0 0;
+  line-height: 1.35;
+}
+.mode-choice {
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ----- HUD ----- */
+.hud {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding-bottom: 4px;
+}
+.hud-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.score-box, .streak-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  font-size: 1.15rem;
+  background: var(--card);
+  border: 2px solid var(--card-edge);
+  border-radius: 999px;
+  padding: 6px 10px;
+  min-height: 40px;
+}
+.score-box .star-icon { color: #f0b400; font-size: 1.2rem; }
+.score-box.pop { animation: scorepop 0.45s ease; }
+@keyframes scorepop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+.stage-chip {
+  font-weight: 800;
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  white-space: nowrap;
+}
+@media (prefers-color-scheme: dark) {
+  .stage-chip { background: var(--ink); color: var(--bg-2); }
+}
+.pill.quiet {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+}
+.mastery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mastery-bar {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.mastery-bar i {
+  flex: 1;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--card-edge);
+  display: block;
+}
+.mastery-bar i.on {
+  background: #f0b400;
+}
+.mastery-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+body.mode-explore .mastery { display: none; }
+body.mode-explore #prompt { display: none !important; }
+
+/* ----- Unlock / celebration ----- */
+.unlock-screen {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+}
+.unlock-kicker {
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.unlock-screen h2 {
+  margin: 0;
+  font-size: clamp(2rem, 8vw, 3rem);
+  font-weight: 800;
+}
+.new-friends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  width: 100%;
+  max-width: 28rem;
+  margin: 8px 0;
+}
+.new-friend {
+  background: var(--card);
+  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+  padding: 10px;
+  width: min(42vw, 160px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  animation: pop 0.6s ease;
+}
+.new-friend .art { width: 100%; }
+.new-friend .art svg { width: 100%; height: auto; }
+.new-friend .label {
+  font-weight: 800;
+  font-size: 1.2rem;
+  display: block;
+}
+
+/* Done star */
+.done .zzz { color: #f0b400; font-size: 3.2rem; }
+
+.score-card #score-summary { font-weight: 700; font-size: 1.05rem; }
+
+@media (orientation: landscape) {
+  .hud { gap: 4px; }
+  .mastery-label { font-size: 0.7rem; }
+}
+
+.hud-top .score-box, .hud-top .streak-box, .hud-top .stage-chip, .hud-top .grownup, .hud-top .pill.quiet {
+  flex-shrink: 0;
+}
+.mastery .timer { margin-left: 4px; }
+body.mode-explore .mastery { display: flex; }
+body.mode-explore .mastery-bar,
+body.mode-explore .mastery-label { visibility: hidden; }

@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#E85A48" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#161320" media="(prefers-color-scheme: dark)">
   <meta name="format-detection" content="telephone=no">
-  <meta name="description" content="Gentle perfect-pitch play for toddlers, using your own recorded notes.">
+  <meta name="description" content="A scored listening game that teaches perfect pitch with your own recorded notes.">
   <title>Pitch Friends</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -23,24 +23,42 @@
     <section id="screen-start" class="screen start active" data-screen="start">
       <div class="logo-row" id="start-friends" aria-hidden="true"></div>
       <h1>Pitch Friends</h1>
-      <p class="tag">Tap a friend. Hear a note. Play a little every day.</p>
+      <p class="tag">Listen for a note, tap the matching friend, and earn stars. New notes unlock as you go.</p>
       <button type="button" class="btn" id="btn-unlock">Tap to play</button>
       <div class="mode-choice" id="mode-choice" hidden>
-        <button type="button" class="btn" id="btn-explore">Explore</button>
-        <button type="button" class="btn secondary" id="btn-find">Find the sound</button>
+        <p class="start-stats" id="start-stats"></p>
+        <button type="button" class="btn" id="btn-play">Play the game</button>
+        <button type="button" class="btn secondary" id="btn-explore">Explore notes</button>
+        <p class="muted start-hint">The game plays a sound. Tap the friend who sang it. Explore is free play, with no score.</p>
       </div>
       <button type="button" class="text-btn" id="btn-parent-entry">Grown-ups</button>
     </section>
 
     <section id="screen-play" class="screen" data-screen="play">
-      <header class="bar">
-        <button type="button" class="pill" id="mode-explore" aria-pressed="true">Explore</button>
-        <button type="button" class="pill" id="mode-find" aria-pressed="false">Find</button>
-        <div class="spacer"></div>
-        <div class="timer" id="timer" aria-label="Time left">
-          <span class="timer-dots" id="timer-dots"></span>
+      <header class="hud">
+        <div class="hud-top">
+          <div class="score-box" id="score-box" aria-label="Stars">
+            <span class="star-icon" aria-hidden="true">★</span>
+            <span id="star-count">0</span>
+          </div>
+          <div class="streak-box" id="streak-box" aria-label="Streak">
+            <span aria-hidden="true">🔥</span>
+            <span id="streak-count">0</span>
+          </div>
+          <div class="stage-chip" id="stage-chip">Stage 1</div>
+          <div class="spacer"></div>
+          <button type="button" class="pill quiet" id="mode-toggle">Explore</button>
+          <button type="button" class="grownup" id="btn-parent-play" aria-label="Grown-ups">●</button>
         </div>
-        <button type="button" class="grownup" id="btn-parent-play" aria-label="Grown-ups">●</button>
+        <div class="mastery" id="mastery-wrap">
+          <div class="mastery-bar" role="progressbar" id="mastery-bar" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <span class="mastery-label" id="mastery-label">0 of 8 to new notes</span>
+          <div class="timer" id="timer" aria-label="Time left">
+            <span class="timer-dots" id="timer-dots"></span>
+          </div>
+        </div>
       </header>
       <div class="prompt" id="prompt" hidden>
         <button type="button" class="listen-btn" id="btn-replay" aria-label="Hear the sound again">♪ Hear it</button>
@@ -50,10 +68,18 @@
       </div>
     </section>
 
+    <section id="screen-unlock" class="screen unlock-screen" data-screen="unlock">
+      <p class="unlock-kicker" id="unlock-kicker">Stage 2</p>
+      <h2 id="unlock-title">New friends!</h2>
+      <p class="tag" id="unlock-blurb">These notes just unlocked.</p>
+      <div class="new-friends" id="new-friends"></div>
+      <button type="button" class="btn" id="btn-keep-playing">Keep playing</button>
+    </section>
+
     <section id="screen-done" class="screen done" data-screen="done">
-      <div class="zzz" aria-hidden="true">💤</div>
+      <div class="zzz" aria-hidden="true">★</div>
       <h2>All done</h2>
-      <p>Nice listening. That’s enough for now.</p>
+      <p id="done-summary">Nice listening. That's enough for now.</p>
       <button type="button" class="btn" id="btn-again">Play again</button>
       <button type="button" class="text-btn" id="btn-parent-done">Grown-ups</button>
     </section>
@@ -75,14 +101,20 @@
       <h1>Grown-ups</h1>
       <p class="muted">This page is for you. Nothing here is sent anywhere — progress stays on this device.</p>
 
+      <div class="card score-card">
+        <h2>Score and progress</h2>
+        <p id="score-summary"></p>
+        <ul class="progress-list" id="score-details"></ul>
+      </div>
+
       <div class="card">
         <h2>How to play</h2>
         <ul>
-          <li>Play together for a few minutes each day, with the same recorded sounds.</li>
-          <li>Start with Explore: let your child tap the friends and hear the notes. No pressure, no tests.</li>
-          <li>When they like the sounds, try Find the sound. If they tap a different friend, the app simply plays the target note again. There are no fail sounds, no red marks, and no scores for the child.</li>
+          <li>The main game plays one of your recorded notes. Your child taps the matching friend and earns a star. A wrong tap just plays the sound again — no fail sounds, no red marks.</li>
+          <li>New notes unlock automatically after about 8 correct answers out of the last 10 rounds at the current stage.</li>
+          <li>Play together for a few minutes each day, with the same recorded sounds. Don't pressure. Stop when interest fades; the timer will also end the session calmly.</li>
+          <li>Explore notes is free play, with no score, if they just want to tap and listen.</li>
           <li>Turn on note names when you want to say the letter together (C, D, F♯…).</li>
-          <li>Stop when interest fades. The timer will also end the session calmly.</li>
         </ul>
       </div>
 
@@ -106,7 +138,7 @@
       </div>
 
       <div class="card">
-        <h2>Progress on this device</h2>
+        <h2>Sessions on this device</h2>
         <p id="progress-summary"></p>
         <ul class="progress-list" id="progress-list"></ul>
         <button type="button" class="text-btn" id="btn-reset">Clear progress on this device</button>

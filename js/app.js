@@ -21,7 +21,7 @@
 
   const STAGES = [
     { id: 1, notes: ["C4", "Fs4"], blurb: "Two very different notes: C and F♯ (a tritone)." },
-    { id: 2, notes: ["C4", "Fs4", "A4"], blurb: "Adds A, sitting between the first two around the octave." },
+    { id: 2, notes: ["C4", "Fs4", "A4"], blurb: "Adds A." },
     { id: 3, notes: ["C4", "Ds4", "Fs4", "A4"], blurb: "Four notes, evenly spaced every three semitones." },
     { id: 4, notes: ["C4", "Ds4", "E4", "Fs4", "A4", "B4"], blurb: "Adds E and B." },
     { id: 5, notes: ["C4", "D4", "Ds4", "E4", "Fs4", "G4", "A4", "B4"], blurb: "Adds D and G." },
@@ -29,7 +29,10 @@
     { id: 7, notes: ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"], blurb: "All twelve notes of the octave, C through B." }
   ];
 
-  const STORE_KEY = "pitchFriends.v1";
+  const STORE_KEY = "pitchFriends.v2";
+  const STORE_KEY_V1 = "pitchFriends.v1";
+  const MASTERY_NEED = 8;
+  const MASTERY_WINDOW = 10;
 
   function defaultState() {
     return {
@@ -37,8 +40,14 @@
       maxStage: 1,
       sessionMinutes: 4,
       nameIt: false,
+      stars: 0,
+      streak: 0,
+      bestStreak: 0,
+      totalCorrect: 0,
+      totalAttempts: 0,
+      recent: [],
+      allMastered: false,
       sessions: [],
-      totalFinds: 0,
       days: {}
     };
   }
@@ -46,11 +55,28 @@
   function loadState() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return defaultState();
-      return Object.assign(defaultState(), JSON.parse(raw));
-    } catch (e) {
-      return defaultState();
-    }
+      if (raw) return Object.assign(defaultState(), JSON.parse(raw));
+      const v1 = localStorage.getItem(STORE_KEY_V1);
+      if (v1) {
+        const o = JSON.parse(v1);
+        const s = defaultState();
+        s.stage = clampStage(o.stage || 1);
+        s.maxStage = clampStage(o.maxStage || s.stage);
+        s.sessionMinutes = o.sessionMinutes || 4;
+        s.nameIt = !!o.nameIt;
+        s.stars = Number(o.totalFinds || 0);
+        s.totalCorrect = Number(o.totalFinds || 0);
+        s.sessions = Array.isArray(o.sessions) ? o.sessions : [];
+        s.days = o.days && typeof o.days === "object" ? o.days : {};
+        return s;
+      }
+    } catch (e) { /* ignore */ }
+    return defaultState();
+  }
+
+  function clampStage(n) {
+    n = Number(n) || 1;
+    return Math.max(1, Math.min(STAGES.length, n));
   }
 
   function saveState() {
@@ -60,39 +86,55 @@
   }
 
   let state = loadState();
-  let mode = "explore"; // explore | find
+  let mode = "find";
   let unlocked = false;
   let audioCtx = null;
   let masterGain = null;
   let buffers = {};
-  let currentVoice = null; // {src, gain}
+  let currentVoice = null;
   let targetId = null;
   let findBusy = false;
+  let celebrating = false;
   let sessionTimer = null;
   let sessionEndsAt = 0;
   let sessionStartedAt = 0;
-  let sessionFinds = 0;
-  let sessionMode = "explore";
+  let sessionStars = 0;
+  let sessionCorrect = 0;
+  let sessionAttempts = 0;
+  let sessionMode = "find";
   let gateReturn = "start";
   let testMode = false;
+  let currentScreen = "start";
+  let focusNewUntil = 0;
+  let newNoteIds = [];
+  let pendingAdvance = null;
 
   const $ = (id) => document.getElementById(id);
   const screens = {
     start: $("screen-start"),
     play: $("screen-play"),
+    unlock: $("screen-unlock"),
     done: $("screen-done"),
     gate: $("screen-gate"),
     parent: $("screen-parent")
   };
 
+  function later(ms, fn) {
+    const t = testMode ? 0 : ms;
+    if (t <= 0) {
+      fn();
+      return 0;
+    }
+    return setTimeout(fn, t);
+  }
+
   function showScreen(name) {
+    currentScreen = name;
     Object.keys(screens).forEach((k) => {
       screens[k].classList.toggle("active", k === name);
     });
     if (name === "parent") fillParent();
-    if (name !== "play" && name !== "done") {
-      /* keep timer only while playing or after done is fine */
-    }
+    if (name === "start") fillStartStats();
     try {
       if (!testMode) history.replaceState(null, "", "#" + name);
     } catch (e) { /* ignore */ }
@@ -282,7 +324,10 @@
 
   function playNote(id, onEnded) {
     const buf = buffers[id];
-    if (!buf || !audioCtx) return;
+    if (!buf || !audioCtx) {
+      if (onEnded) later(0, onEnded);
+      return;
+    }
     stopSound();
     const src = audioCtx.createBufferSource();
     src.buffer = buf;
@@ -300,10 +345,15 @@
     markPlaying(id);
   }
 
-  /* ---------- Board ---------- */
+  /* ---------- Board / HUD ---------- */
   function currentNotes() {
-    const stage = STAGES[Math.max(0, Math.min(state.stage, STAGES.length) - 1)];
+    const stage = STAGES[clampStage(state.stage) - 1];
     return stage.notes.map((id) => NOTE_BY_ID[id]);
+  }
+
+  function addedNotes(fromStage, toStage) {
+    const prev = new Set((STAGES[fromStage - 1] || { notes: [] }).notes);
+    return (STAGES[toStage - 1] || { notes: [] }).notes.filter((id) => !prev.has(id));
   }
 
   function renderBoard() {
@@ -320,10 +370,11 @@
     board.querySelectorAll(".friend").forEach((btn) => {
       btn.addEventListener("click", () => onTap(btn.dataset.note, btn));
     });
+    updateHud();
   }
 
   function friendEl(id) {
-    return document.querySelector(`.friend[data-note="${id}"]`);
+    return document.querySelector(".friend[data-note=\"" + id + "\"]");
   }
 
   function clearPlaying() {
@@ -354,64 +405,228 @@
         sparks.appendChild(s);
       }
     }
-    setTimeout(() => el.classList.remove("yes"), 700);
+    later(700, () => el.classList.remove("yes"));
   }
 
-  function onTap(id, _btn) {
+  function correctInWindow() {
+    return state.recent.slice(-MASTERY_WINDOW).filter(Boolean).length;
+  }
+
+  function masteryMet() {
+    if (state.recent.length < MASTERY_NEED) return false;
+    return correctInWindow() >= MASTERY_NEED;
+  }
+
+  function updateHud() {
+    $("star-count").textContent = String(state.stars);
+    $("streak-count").textContent = String(state.streak);
+    $("stage-chip").textContent = "Stage " + state.stage;
+    const got = Math.min(MASTERY_NEED, correctInWindow());
+    const bar = $("mastery-bar");
+    const ticks = bar.querySelectorAll("i");
+    ticks.forEach((el, i) => el.classList.toggle("on", i < got));
+    bar.setAttribute("aria-valuenow", String(got));
+    if (state.stage >= STAGES.length) {
+      $("mastery-label").textContent = state.allMastered
+        ? "All notes unlocked"
+        : got + " of " + MASTERY_NEED + " to master all";
+    } else {
+      $("mastery-label").textContent = got + " of " + MASTERY_NEED + " to new notes";
+    }
+    $("mode-toggle").textContent = mode === "find" ? "Explore" : "Play game";
+    document.body.classList.toggle("mode-explore", mode === "explore");
+    document.body.classList.toggle("names-on", !!state.nameIt);
+    $("prompt").hidden = mode !== "find";
+  }
+
+  function popScore() {
+    const box = $("score-box");
+    box.classList.remove("pop");
+    void box.offsetWidth;
+    box.classList.add("pop");
+    later(500, () => box.classList.remove("pop"));
+  }
+
+  function fillStartStats() {
+    const el = $("start-stats");
+    if (!el) return;
+    const bits = ["Stage " + state.stage + " of " + STAGES.length];
+    bits.push(state.stars + (state.stars === 1 ? " star" : " stars"));
+    if (state.bestStreak) bits.push("best streak " + state.bestStreak);
+    el.textContent = bits.join(" · ");
+  }
+
+  /* ---------- Game ---------- */
+  function setMode(next, opts) {
+    const restart = !opts || opts.restart !== false;
+    mode = next;
+    sessionMode = next;
+    document.body.classList.toggle("mode-explore", mode === "explore");
+    $("prompt").hidden = mode !== "find";
+    updateHud();
+    if (mode === "find" && restart) {
+      targetId = null;
+      nextFind();
+    }
+  }
+
+  function recordAttempt(correct) {
+    state.recent.push(!!correct);
+    if (state.recent.length > MASTERY_WINDOW) state.recent.shift();
+    state.totalAttempts += 1;
+    sessionAttempts += 1;
+    if (correct) {
+      state.totalCorrect += 1;
+      state.stars += 1;
+      sessionStars += 1;
+      sessionCorrect += 1;
+      state.streak += 1;
+      if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+    } else {
+      state.streak = 0;
+    }
+    saveState();
+    updateHud();
+    if (correct) popScore();
+  }
+
+  function tryAdvance() {
+    if (!masteryMet()) return false;
+    if (state.stage < STAGES.length) {
+      const from = state.stage;
+      const to = from + 1;
+      state.stage = to;
+      state.maxStage = Math.max(state.maxStage, to);
+      state.recent = [];
+      newNoteIds = addedNotes(from, to);
+      focusNewUntil = 6;
+      saveState();
+      pendingAdvance = { from, to, newIds: newNoteIds.slice(), all: false };
+      return true;
+    }
+    if (state.stage >= STAGES.length && !state.allMastered) {
+      state.allMastered = true;
+      state.recent = [];
+      newNoteIds = [];
+      focusNewUntil = 0;
+      saveState();
+      pendingAdvance = { from: 7, to: 7, newIds: [], all: true };
+      return true;
+    }
+    return false;
+  }
+
+  function showUnlock(info) {
+    celebrating = true;
+    findBusy = true;
+    if (info.all) {
+      $("unlock-kicker").textContent = "Stage 7";
+      $("unlock-title").textContent = "You found all the friends!";
+      $("unlock-blurb").textContent = "All twelve notes are unlocked. Keep playing for fun.";
+      $("new-friends").innerHTML = STAGES[6].notes.map((id) => {
+        const n = NOTE_BY_ID[id];
+        return `<div class="new-friend"><div class="art">${faceSvg(n)}</div><div class="label">${n.name}</div></div>`;
+      }).join("");
+    } else {
+      $("unlock-kicker").textContent = "Stage " + info.to;
+      $("unlock-title").textContent = info.newIds.length === 1 ? "A new friend!" : "New friends!";
+      const names = info.newIds.map((id) => NOTE_BY_ID[id].name).join(" and ");
+      $("unlock-blurb").textContent = "Meet " + names + ". Listen for " +
+        (info.newIds.length === 1 ? "this new note" : "these new notes") + " too.";
+      $("new-friends").innerHTML = info.newIds.map((id) => {
+        const n = NOTE_BY_ID[id];
+        return `<div class="new-friend"><div class="art">${faceSvg(n)}</div><div class="label">${n.name}</div></div>`;
+      }).join("");
+    }
+    showScreen("unlock");
+  }
+
+  function finishUnlock() {
+    const info = pendingAdvance;
+    pendingAdvance = null;
+    celebrating = false;
+    findBusy = false;
+    renderBoard();
+    updateHud();
+    showScreen("play");
+    if (mode === "find") nextFind();
+    return info;
+  }
+
+  function pickTarget() {
+    const pool = currentNotes().map((n) => n.id);
+    let pick = null;
+    if (focusNewUntil > 0 && newNoteIds.length) {
+      focusNewUntil -= 1;
+      if (Math.random() < 0.7) {
+        pick = newNoteIds[Math.floor(Math.random() * newNoteIds.length)];
+      }
+    }
+    if (!pick) {
+      const candidates = pool.length > 1 ? pool.filter((id) => id !== targetId) : pool;
+      pick = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+    return pick;
+  }
+
+  function nextFind() {
+    if (mode !== "find") return;
+    const notes = currentNotes();
+    if (!notes.length) return;
+    targetId = pickTarget();
+    findBusy = false;
+    later(testMode ? 0 : 280, () => {
+      if (mode === "find" && targetId && currentScreen === "play") playNote(targetId);
+    });
+  }
+
+  function onTap(id) {
     if (!unlocked) return;
+    if (currentScreen !== "play") return;
     if (mode === "explore") {
       playNote(id);
       return;
     }
-    // find mode
-    if (findBusy || !targetId) return;
+    if (findBusy || celebrating || !targetId) return;
     if (id === targetId) {
       findBusy = true;
-      sessionFinds += 1;
-      state.totalFinds += 1;
-      saveState();
+      recordAttempt(true);
       playNote(id);
       celebrate(id);
-      setTimeout(() => {
-        findBusy = false;
-        if (screens.play.classList.contains("active") && mode === "find") {
-          nextFind();
+      later(testMode ? 0 : 900, () => {
+        if (tryAdvance()) {
+          showUnlock(pendingAdvance);
+        } else {
+          findBusy = false;
+          if (currentScreen === "play" && mode === "find") nextFind();
         }
-      }, 1100);
+      });
     } else {
-      // no fail sound, no red: just replay the target
+      recordAttempt(false);
       playNote(targetId);
     }
-  }
-
-  function nextFind() {
-    const notes = currentNotes();
-    if (!notes.length) return;
-    let pick = notes[Math.floor(Math.random() * notes.length)].id;
-    if (notes.length > 1 && pick === targetId) {
-      pick = notes[Math.floor(Math.random() * notes.length)].id;
-    }
-    targetId = pick;
-    findBusy = false;
-    if (!testMode) setTimeout(() => playNote(targetId), 280);
   }
 
   /* ---------- Session timer ---------- */
   function startSession(whichMode) {
     mode = whichMode;
     sessionMode = whichMode;
-    sessionFinds = 0;
+    sessionStars = 0;
+    sessionCorrect = 0;
+    sessionAttempts = 0;
     sessionStartedAt = Date.now();
     sessionEndsAt = sessionStartedAt + state.sessionMinutes * 60 * 1000;
+    celebrating = false;
+    findBusy = false;
     document.body.classList.toggle("names-on", !!state.nameIt);
-    $("mode-explore").setAttribute("aria-pressed", mode === "explore" ? "true" : "false");
-    $("mode-find").setAttribute("aria-pressed", mode === "find" ? "true" : "false");
+    document.body.classList.toggle("mode-explore", mode === "explore");
     $("prompt").hidden = mode !== "find";
     renderBoard();
+    updateHud();
     showScreen("play");
     drawTimer();
     if (sessionTimer) clearInterval(sessionTimer);
-    sessionTimer = setInterval(tickTimer, 1000);
+    if (!testMode) sessionTimer = setInterval(tickTimer, 1000);
     if (mode === "find") {
       targetId = null;
       nextFind();
@@ -442,6 +657,8 @@
     }
     stopSound();
     clearPlaying();
+    celebrating = false;
+    findBusy = false;
     const minutes = (Date.now() - sessionStartedAt) / 60000;
     const today = new Date();
     const key = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
@@ -450,21 +667,27 @@
       date: today.toISOString(),
       mode: sessionMode,
       minutes: Math.round(minutes * 10) / 10,
-      finds: sessionFinds,
+      stars: sessionStars,
+      correct: sessionCorrect,
+      attempts: sessionAttempts,
       stage: state.stage
     });
     state.sessions = state.sessions.slice(0, 40);
     saveState();
+    const parts = [];
+    if (sessionMode === "find") {
+      parts.push("You earned " + sessionStars + (sessionStars === 1 ? " star" : " stars") + " this time.");
+    }
+    parts.push("Nice listening. That's enough for now.");
+    $("done-summary").textContent = parts.join(" ");
     showScreen("done");
   }
 
   /* ---------- Parent / gate ---------- */
   function openGate(from) {
     gateReturn = from || "start";
-    const a = 2, b = 3;
-    $("gate-q").textContent = "What is " + a + " + " + b + "?";
+    $("gate-q").textContent = "What is 2 + 3?";
     const answers = [5, 3, 6, 4];
-    // shuffle a copy but keep 5 present
     for (let i = answers.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const t = answers[i]; answers[i] = answers[j]; answers[j] = t;
@@ -475,7 +698,7 @@
     $("gate-answers").querySelectorAll(".qbtn").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (Number(btn.dataset.n) === 5) showScreen("parent");
-        else showScreen(gateReturn === "play" ? "play" : gateReturn === "done" ? "done" : "start");
+        else showScreen(gateReturn);
       });
     });
     showScreen("gate");
@@ -484,22 +707,35 @@
   function fillParent() {
     const sel = $("sel-stage");
     sel.innerHTML = STAGES.map((s) => {
-      const locked = s.id > state.maxStage;
-      const label = "Stage " + s.id + " · " + s.notes.length + " notes" + (locked ? " (locked)" : "");
-      return `<option value="${s.id}" ${s.id === state.stage ? "selected" : ""} ${locked ? "disabled" : ""}>${label}</option>`;
+      const label = "Stage " + s.id + " · " + s.notes.length + " notes";
+      return `<option value="${s.id}" ${s.id === state.stage ? "selected" : ""}>${label}</option>`;
     }).join("");
     $("sel-minutes").value = String(state.sessionMinutes);
     $("chk-names").checked = !!state.nameIt;
     $("stage-help").textContent = (STAGES[state.stage - 1] || STAGES[0]).blurb +
-      (state.maxStage < STAGES.length ? " Unlock the next stage when your child is at ease with these sounds." : " All stages are unlocked.");
-    $("btn-unlock-next").hidden = state.maxStage >= STAGES.length;
-    $("btn-unlock-next").textContent = state.maxStage >= STAGES.length ? "All stages unlocked" : "Unlock stage " + (state.maxStage + 1);
+      " The game advances on its own after 8 correct out of the last 10 rounds. You can also jump to any stage here.";
+    $("btn-unlock-next").hidden = state.stage >= STAGES.length;
+    $("btn-unlock-next").textContent = state.stage >= STAGES.length ? "All stages unlocked" : "Unlock stage " + (state.stage + 1);
+
+    $("score-summary").textContent =
+      state.stars + (state.stars === 1 ? " star" : " stars") +
+      " · stage " + state.stage + " of " + STAGES.length +
+      (state.allMastered ? " (all notes mastered)" : "") +
+      " · streak " + state.streak +
+      " · best streak " + state.bestStreak + ".";
+
+    const got = correctInWindow();
+    const details = [
+      "<li>Correct answers: " + state.totalCorrect + " of " + state.totalAttempts + "</li>",
+      "<li>This stage window: " + got + " correct in the last " + Math.min(MASTERY_WINDOW, state.recent.length) + " rounds (need " + MASTERY_NEED + " to move on)</li>",
+      "<li>Unlocked notes: " + currentNotes().map((n) => n.name).join(", ") + "</li>"
+    ];
+    $("score-details").innerHTML = details.join("");
 
     const days = Object.keys(state.days).length;
     $("progress-summary").textContent =
       days + " day" + (days === 1 ? "" : "s") + " with a session · " +
-      state.sessions.length + " session" + (state.sessions.length === 1 ? "" : "s") + " · " +
-      "current stage " + state.stage + " of " + STAGES.length + ".";
+      state.sessions.length + " session" + (state.sessions.length === 1 ? "" : "s") + ".";
 
     const list = $("progress-list");
     const recent = state.sessions.slice(0, 8);
@@ -507,29 +743,23 @@
       ? recent.map((s) => {
           const d = new Date(s.date);
           const when = d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-          const extra = s.mode === "find" ? " · " + s.finds + " finds (for you only)" : " · explore";
-          return `<li>${when} · stage ${s.stage} · ${s.minutes} min${extra}</li>`;
+          const stars = typeof s.stars === "number" ? " · " + s.stars + " stars" : "";
+          const extra = s.mode === "find" ? stars : " · explore";
+          return "<li>" + when + " · stage " + s.stage + " · " + s.minutes + " min" + extra + "</li>";
         }).join("")
       : "<li>No sessions yet.</li>";
   }
 
-  /* ---------- Start decoration ---------- */
   function renderStartFriends() {
     const row = $("start-friends");
     const a = NOTE_BY_ID.C4;
     const b = NOTE_BY_ID.Fs4;
     row.innerHTML =
-      `<div class="logo-bubble">${faceSvg(a)}</div>` +
-      `<div class="logo-bubble">${faceSvg(b)}</div>`;
+      "<div class=\"logo-bubble\">" + faceSvg(a) + "</div>" +
+      "<div class=\"logo-bubble\">" + faceSvg(b) + "</div>";
   }
 
   /* ---------- Events ---------- */
-  function setModeButtons() {
-    $("mode-explore").setAttribute("aria-pressed", mode === "explore" ? "true" : "false");
-    $("mode-find").setAttribute("aria-pressed", mode === "find" ? "true" : "false");
-    $("prompt").hidden = mode !== "find";
-  }
-
   $("btn-unlock").addEventListener("click", async () => {
     try {
       await unlockAudio();
@@ -537,6 +767,7 @@
       $("btn-unlock").textContent = "Loading sounds…";
       await loadAllAudio();
       $("btn-unlock").hidden = true;
+      fillStartStats();
       $("mode-choice").hidden = false;
     } catch (err) {
       $("btn-unlock").disabled = false;
@@ -545,36 +776,28 @@
     }
   });
 
+  $("btn-play").addEventListener("click", () => startSession("find"));
   $("btn-explore").addEventListener("click", () => startSession("explore"));
-  $("btn-find").addEventListener("click", () => startSession("find"));
 
-  $("mode-explore").addEventListener("click", () => {
-    if (mode === "explore") return;
-    mode = "explore";
-    sessionMode = "explore";
-    targetId = null;
-    setModeButtons();
+  $("mode-toggle").addEventListener("click", () => {
+    if (mode === "find") setMode("explore", { restart: false });
+    else setMode("find", { restart: true });
   });
-  $("mode-find").addEventListener("click", () => {
-    if (mode === "find") return;
-    mode = "find";
-    sessionMode = "find";
-    setModeButtons();
-    nextFind();
-  });
+
   $("btn-replay").addEventListener("click", () => {
-    if (targetId) playNote(targetId);
+    if (targetId && mode === "find") playNote(targetId);
   });
+
+  $("btn-keep-playing").addEventListener("click", () => finishUnlock());
 
   $("btn-parent-entry").addEventListener("click", () => openGate("start"));
   $("btn-parent-play").addEventListener("click", () => openGate("play"));
   $("btn-parent-done").addEventListener("click", () => openGate("done"));
-  $("btn-gate-back").addEventListener("click", () => {
-    showScreen(gateReturn === "play" ? "play" : gateReturn === "done" ? "done" : "start");
-  });
+  $("btn-gate-back").addEventListener("click", () => showScreen(gateReturn));
   $("btn-parent-back").addEventListener("click", () => {
     if (gateReturn === "play" && sessionTimer) showScreen("play");
     else if (gateReturn === "done") showScreen("done");
+    else if (gateReturn === "unlock") showScreen("unlock");
     else showScreen("start");
   });
 
@@ -582,17 +805,24 @@
     showScreen("start");
     if (unlocked) {
       $("btn-unlock").hidden = true;
+      fillStartStats();
       $("mode-choice").hidden = false;
     }
   });
 
   $("sel-stage").addEventListener("change", () => {
-    const v = Number($("sel-stage").value);
-    if (v >= 1 && v <= state.maxStage) {
-      state.stage = v;
-      saveState();
-      fillParent();
-      if (screens.play.classList.contains("active")) renderBoard();
+    const v = clampStage($("sel-stage").value);
+    state.stage = v;
+    state.maxStage = Math.max(state.maxStage, v);
+    state.recent = [];
+    if (v < STAGES.length) state.allMastered = false;
+    newNoteIds = [];
+    focusNewUntil = 0;
+    saveState();
+    fillParent();
+    if (currentScreen === "play") {
+      renderBoard();
+      if (mode === "find") nextFind();
     }
   });
   $("sel-minutes").addEventListener("change", () => {
@@ -605,29 +835,39 @@
     saveState();
   });
   $("btn-unlock-next").addEventListener("click", () => {
-    if (state.maxStage < STAGES.length) {
-      state.maxStage += 1;
-      state.stage = state.maxStage;
+    if (state.stage < STAGES.length) {
+      const from = state.stage;
+      const to = from + 1;
+      state.stage = to;
+      state.maxStage = Math.max(state.maxStage, to);
+      state.recent = [];
+      newNoteIds = addedNotes(from, to);
+      focusNewUntil = 6;
       saveState();
       fillParent();
+      if (currentScreen === "play") {
+        renderBoard();
+        if (mode === "find") nextFind();
+      }
     }
   });
   $("btn-reset").addEventListener("click", () => {
     if (confirm("Clear all progress stored on this device?")) {
       state = defaultState();
+      newNoteIds = [];
+      focusNewUntil = 0;
       saveState();
       fillParent();
+      fillStartStats();
     }
   });
 
-  /* Prevent accidental zoom / navigation niggles */
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => {
     if (!screens.parent.classList.contains("active")) e.preventDefault();
   });
 
-  /* Service worker */
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("sw.js").catch(() => { /* offline first visit is fine */ });
@@ -636,35 +876,63 @@
 
   /* Boot */
   renderStartFriends();
+  fillStartStats();
   document.body.classList.toggle("names-on", !!state.nameIt);
 
   const params = new URLSearchParams(location.search);
   testMode = params.get("test") === "1";
+
+  window.__pf = {
+    getState: () => JSON.parse(JSON.stringify(state)),
+    getTarget: () => targetId,
+    getScreen: () => currentScreen,
+    getMode: () => mode,
+    buffers: () => Object.keys(buffers),
+    isBusy: () => !!(findBusy || celebrating),
+    isCelebrating: () => celebrating,
+    startGame: () => startSession("find"),
+    startExplore: () => startSession("explore"),
+    tap: (id) => onTap(id),
+    continueUnlock: () => finishUnlock(),
+    setTestMode: (v) => { testMode = !!v; }
+  };
+
   if (testMode) {
     unlocked = true;
-    const stage = Number(params.get("stage") || state.stage);
+    const stage = Number(params.get("stage") || 0);
     if (stage >= 1 && stage <= STAGES.length) {
       state.stage = stage;
       state.maxStage = Math.max(state.maxStage, stage);
+      state.recent = [];
+    }
+    if (params.get("fresh") === "1") {
+      state = defaultState();
+      if (stage >= 1 && stage <= STAGES.length) {
+        state.stage = stage;
+        state.maxStage = stage;
+      }
     }
     const hash = (location.hash || "#start").slice(1);
-    if (hash === "explore" || hash === "play") {
-      // skip audio load for layout screenshots; try anyway
-      loadAllAudio().catch(() => {});
+    loadAllAudio().catch(() => {});
+    if (hash === "explore") {
       startSession("explore");
       if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
-    } else if (hash === "find") {
-      loadAllAudio().catch(() => {});
+    } else if (hash === "play" || hash === "find" || hash === "game") {
       startSession("find");
       if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
     } else if (hash === "done") {
+      $("done-summary").textContent = "You earned 8 stars this time. Nice listening. That's enough for now.";
       showScreen("done");
     } else if (hash === "parent") {
       showScreen("parent");
     } else if (hash === "gate") {
       openGate("start");
+    } else if (hash === "unlock") {
+      pendingAdvance = { from: 1, to: 2, newIds: ["A4"], all: false };
+      showUnlock(pendingAdvance);
     } else {
       $("btn-unlock").hidden = true;
+      fillStartStats();
       $("mode-choice").hidden = false;
       showScreen("start");
     }
