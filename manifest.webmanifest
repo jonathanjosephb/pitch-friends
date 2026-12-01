@@ -1,7 +1,7 @@
 {
   "name": "Pitch Friends",
   "short_name": "Pitch Friends",
-  "description": "Listen, tap the matching friend, and unlock all twelve notes.",
+  "description": "Listen and tap the friend who sang the note.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

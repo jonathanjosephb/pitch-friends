@@ -196,7 +196,7 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
-/* ----- Board: always 12 friends ----- */
+/* ----- Board: seven everyday notes ----- */
 .board-wrap {
   flex: 1;
   min-height: 0;
@@ -218,12 +218,7 @@ button { font: inherit; color: inherit; }
   gap: 8px;
   min-height: 0;
 }
-.naturals { flex: 7; }
-.flats {
-  flex: 5;
-  border-top: 2px solid var(--card-edge);
-  padding-top: 8px;
-}
+.naturals { flex: 1; }
 .group-row {
   display: grid;
   gap: 8px;
@@ -246,13 +241,7 @@ button { font: inherit; color: inherit; }
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 8px;
-    flex: 1.15;
-  }
-  .flats {
     flex: 1;
-    width: 78%;
-    max-width: 100%;
-    align-self: center;
   }
 }
 

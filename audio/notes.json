@@ -9,20 +9,26 @@
     "mp3": "audio/C4.mp3",
     "input_i": "-9.99",
     "input_tp": "-1.51",
-    "group": "natural"
+    "group": "natural",
+    "name": "C",
+    "color": "#E23B2F",
+    "face": "sun"
   },
   {
     "id": "Cs4",
     "prefix": "d8f69c06",
     "src": "d8f69c06810f933c64db644f9d73a21ed01620566c0df5724e0229855c52d0f4.aif",
     "duration": 1.442,
-    "use_in_stages": true,
+    "use_in_stages": false,
     "m4a": "audio/Cs4.m4a",
     "mp3": "audio/Cs4.mp3",
     "input_i": "-15.12",
     "input_tp": "-4.76",
-    "group": "flat",
-    "display": "D♭"
+    "group": "unused",
+    "display": "D♭",
+    "name": "D♭",
+    "color": "#F0662A",
+    "face": "crystal"
   },
   {
     "id": "D4",
@@ -34,20 +40,26 @@
     "mp3": "audio/D4.mp3",
     "input_i": "-13.41",
     "input_tp": "-2.96",
-    "group": "natural"
+    "group": "natural",
+    "name": "D",
+    "color": "#F08A1F",
+    "face": "fox"
   },
   {
     "id": "Ds4",
     "prefix": "48ff6f1d",
     "src": "48ff6f1dbbc05d056e250635c2753f1729e45b618692602574d98b5686c9ea34.aif",
     "duration": 1.487,
-    "use_in_stages": true,
+    "use_in_stages": false,
     "m4a": "audio/Ds4.m4a",
     "mp3": "audio/Ds4.mp3",
     "input_i": "-14.91",
     "input_tp": "-4.59",
-    "group": "flat",
-    "display": "E♭"
+    "group": "unused",
+    "display": "E♭",
+    "name": "E♭",
+    "color": "#F0B400",
+    "face": "star"
   },
   {
     "id": "E4",
@@ -59,7 +71,10 @@
     "mp3": "audio/E4.mp3",
     "input_i": "-11.33",
     "input_tp": "-3.64",
-    "group": "natural"
+    "group": "natural",
+    "name": "E",
+    "color": "#E6C800",
+    "face": "chick"
   },
   {
     "id": "F4",
@@ -71,20 +86,26 @@
     "mp3": "audio/F4.mp3",
     "input_i": "-13.64",
     "input_tp": "-4.08",
-    "group": "natural"
+    "group": "natural",
+    "name": "F",
+    "color": "#7CB342",
+    "face": "leaf"
   },
   {
     "id": "Fs4",
     "prefix": "6884132b",
     "src": "6884132b52640bc0578fb45ccef7fd8dad3db1fc617529a75caf4b782eda3343.aif",
     "duration": 1.575,
-    "use_in_stages": true,
+    "use_in_stages": false,
     "m4a": "audio/Fs4.m4a",
     "mp3": "audio/Fs4.mp3",
     "input_i": "-13.56",
     "input_tp": "-3.84",
-    "group": "flat",
-    "display": "G♭"
+    "group": "unused",
+    "display": "G♭",
+    "name": "G♭",
+    "color": "#2E9B63",
+    "face": "tree"
   },
   {
     "id": "G4",
@@ -96,20 +117,26 @@
     "mp3": "audio/G4.mp3",
     "input_i": "-10.07",
     "input_tp": "-3.76",
-    "group": "natural"
+    "group": "natural",
+    "name": "G",
+    "color": "#1AA8A1",
+    "face": "fish"
   },
   {
     "id": "Gs4",
     "prefix": "ed64aa4c",
     "src": "ed64aa4c8f8302f2cd44aaa65f65745d1c5426043c03bc89dc7f0cc381c1c618.aif",
     "duration": 1.525,
-    "use_in_stages": true,
+    "use_in_stages": false,
     "m4a": "audio/Gs4.m4a",
     "mp3": "audio/Gs4.mp3",
     "input_i": "-15.35",
     "input_tp": "-5.30",
-    "group": "flat",
-    "display": "A♭"
+    "group": "unused",
+    "display": "A♭",
+    "name": "A♭",
+    "color": "#2B7DE0",
+    "face": "bird"
   },
   {
     "id": "A4",
@@ -121,20 +148,26 @@
     "mp3": "audio/A4.mp3",
     "input_i": "-12.35",
     "input_tp": "-3.94",
-    "group": "natural"
+    "group": "natural",
+    "name": "A",
+    "color": "#4B5FE0",
+    "face": "flower"
   },
   {
     "id": "As4",
     "prefix": "86b3743d",
     "src": "86b3743dafe469cc1632d7d2bf59e57c4af1a1f8ee989dd75cb1d383c156077d.aif",
     "duration": 1.472,
-    "use_in_stages": true,
+    "use_in_stages": false,
     "m4a": "audio/As4.m4a",
     "mp3": "audio/As4.mp3",
     "input_i": "-16.00",
     "input_tp": "-2.73",
-    "group": "flat",
-    "display": "B♭"
+    "group": "unused",
+    "display": "B♭",
+    "name": "B♭",
+    "color": "#8B4AD4",
+    "face": "butterfly"
   },
   {
     "id": "B4",
@@ -146,7 +179,10 @@
     "mp3": "audio/B4.mp3",
     "input_i": "-11.38",
     "input_tp": "-3.87",
-    "group": "natural"
+    "group": "natural",
+    "name": "B",
+    "color": "#D94A9A",
+    "face": "berry"
   },
   {
     "id": "C3",
@@ -158,6 +194,9 @@
     "mp3": "audio/C3.mp3",
     "input_i": "-10.85",
     "input_tp": "2.67",
-    "group": "unused"
+    "group": "unused",
+    "name": "C",
+    "color": "#E23B2F",
+    "face": "sun"
   }
 ]

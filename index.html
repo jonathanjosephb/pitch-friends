@@ -10,21 +10,21 @@
   <meta name="theme-color" content="#E85A48" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#161320" media="(prefers-color-scheme: dark)">
   <meta name="format-detection" content="telephone=no">
-  <meta name="description" content="Listen, tap the matching friend, and unlock all twelve notes.">
+  <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v5 -->
+  <!-- pitch-friends-v6 -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=5">
+  <link rel="stylesheet" href="css/app.css?v=6">
 </head>
 <body>
   <div id="app">
     <section id="screen-start" class="screen start active">
       <div class="logo-row" id="start-friends" aria-hidden="true"></div>
       <h1>Pitch Friends</h1>
-      <p class="tag">Listen, tap the friend who sang it, and unlock new notes.</p>
+      <p class="tag">Listen, then tap the friend who sang it.</p>
       <p class="start-stats" id="start-stats" hidden></p>
       <button type="button" class="btn" id="btn-play">Play</button>
     </section>
@@ -35,26 +35,18 @@
           <span class="star-icon" aria-hidden="true">★</span>
           <span id="star-count">0</span>
         </div>
-        <div class="stage-chip" id="stage-chip">Stage 1</div>
         <div class="spacer"></div>
-        <div class="streak-dots" id="streak-dots" aria-label="Progress to next notes">
+        <div class="streak-dots" id="streak-dots" aria-label="Streak">
           <i></i><i></i><i></i>
         </div>
         <button type="button" class="listen-btn" id="btn-replay" aria-label="Hear the sound again">♪ Hear it</button>
       </header>
       <div class="board-wrap">
-        <div class="board" id="board" data-count="12"></div>
+        <div class="board" id="board" data-count="7"></div>
       </div>
     </section>
 
-    <section id="screen-unlock" class="screen unlock-screen">
-      <p class="unlock-kicker" id="unlock-kicker">Stage 2</p>
-      <h2 id="unlock-title">New friends!</h2>
-      <p class="tag" id="unlock-blurb">Meet your new notes.</p>
-      <div class="new-friends" id="new-friends"></div>
-      <button type="button" class="btn" id="btn-keep-playing">Keep playing</button>
-    </section>
   </div>
-  <script src="js/app.js?v=5" defer></script>
+  <script src="js/app.js?v=6" defer></script>
 </body>
 </html>

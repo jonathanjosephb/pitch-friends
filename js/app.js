@@ -3,60 +3,40 @@
   "use strict";
 
   const NOTES = [
-    { id: "C4",  name: "C",  color: "#E23B2F", face: "sun" },
-    { id: "Cs4", name: "D♭", color: "#F0662A", face: "crystal" },
-    { id: "D4",  name: "D",  color: "#F08A1F", face: "fox" },
-    { id: "Ds4", name: "E♭", color: "#F0B400", face: "star" },
-    { id: "E4",  name: "E",  color: "#E6C800", face: "chick" },
-    { id: "F4",  name: "F",  color: "#7CB342", face: "leaf" },
-    { id: "Fs4", name: "G♭", color: "#2E9B63", face: "tree" },
-    { id: "G4",  name: "G",  color: "#1AA8A1", face: "fish" },
-    { id: "Gs4", name: "A♭", color: "#2B7DE0", face: "bird" },
-    { id: "A4",  name: "A",  color: "#4B5FE0", face: "flower" },
-    { id: "As4", name: "B♭", color: "#8B4AD4", face: "butterfly" },
-    { id: "B4",  name: "B",  color: "#D94A9A", face: "berry" }
+    { id: "C4", name: "C", color: "#E23B2F", face: "sun" },
+    { id: "D4", name: "D", color: "#F08A1F", face: "fox" },
+    { id: "E4", name: "E", color: "#E6C800", face: "chick" },
+    { id: "F4", name: "F", color: "#7CB342", face: "leaf" },
+    { id: "G4", name: "G", color: "#1AA8A1", face: "fish" },
+    { id: "A4", name: "A", color: "#4B5FE0", face: "flower" },
+    { id: "B4", name: "B", color: "#D94A9A", face: "berry" }
   ];
 
   const NOTE_BY_ID = Object.fromEntries(NOTES.map((n) => [n.id, n]));
+  const DEFAULT_PLAYABLE = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
-  const NATURALS = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
-  const FLATS = ["Cs4", "Ds4", "Fs4", "Gs4", "As4"];
-
-  const STAGES = [
-    { id: 1, notes: ["C4", "G4"] },
-    { id: 2, notes: ["C4", "E4", "G4"] },
-    { id: 3, notes: ["C4", "E4", "G4", "A4"] },
-    { id: 4, notes: ["C4", "D4", "E4", "G4", "A4"] },
-    { id: 5, notes: ["C4", "D4", "E4", "F4", "G4", "A4"] },
-    { id: 6, notes: ["C4", "D4", "E4", "F4", "G4", "A4", "B4"] },
-    { id: 7, notes: ["C4", "Cs4", "D4", "E4", "F4", "Fs4", "G4", "A4", "B4"] },
-    { id: 8, notes: ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "B4"] },
-    { id: 9, notes: ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"] }
-  ];
-
-  const STORE_KEY = "pitchFriends.v5";
-  const APP_VERSION = "5";
-  const STREAK_NEED = 3;
+  const STORE_KEY = "pitchFriends.v6";
+  const APP_VERSION = "6";
+  const STREAK_SHOW = 3;
 
   function defaultState() {
-    return { stage: 1, stars: 0, streak: 0, allUnlocked: false };
+    return { stars: 0, streak: 0 };
   }
 
   function loadState() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
-      if (raw) return Object.assign(defaultState(), JSON.parse(raw));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return { stars: Number(parsed.stars) || 0, streak: Number(parsed.streak) || 0 };
+      }
     } catch (e) { /* ignore */ }
     return defaultState();
   }
 
   function saveState() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
-  }
-
-  function clampStage(n) {
-    n = Number(n) || 1;
-    return Math.max(1, Math.min(STAGES.length, n));
   }
 
   let state = loadState();
@@ -67,19 +47,15 @@
   let currentVoice = null;
   let targetId = null;
   let findBusy = false;
-  let celebrating = false;
   let testMode = false;
   let currentScreen = "start";
-  let focusNewUntil = 0;
-  let newNoteIds = [];
-  let pendingAdvance = null;
-  let autoUnlockTimer = 0;
+  let configReady = false;
+
 
   const $ = (id) => document.getElementById(id);
   const screens = {
     start: $("screen-start"),
-    play: $("screen-play"),
-    unlock: $("screen-unlock")
+    play: $("screen-play")
   };
 
   function later(ms, fn) {
@@ -89,6 +65,7 @@
   }
 
   function showScreen(name) {
+    if (name === "unlock") name = "play";
     currentScreen = name;
     Object.keys(screens).forEach((k) => {
       screens[k].classList.toggle("active", k === name);
@@ -97,6 +74,7 @@
       if (!testMode) history.replaceState(null, "", "#" + name);
     } catch (e) { /* ignore */ }
   }
+
 
   /* ---------- SVG friends ---------- */
   function svgWrap(color, inner) {
@@ -251,12 +229,47 @@
     throw lastErr || new Error("Could not decode");
   }
 
+  async function loadConfig() {
+    if (configReady) return;
+    try {
+      const [notesRes, stagesRes] = await Promise.all([
+        fetch("audio/notes.json"),
+        fetch("audio/stages.json")
+      ]);
+      if (notesRes.ok) {
+        const list = await notesRes.json();
+        (Array.isArray(list) ? list : []).forEach((n) => {
+          if (!n || !n.id) return;
+          const prev = NOTE_BY_ID[n.id] || {};
+          NOTE_BY_ID[n.id] = {
+            id: n.id,
+            name: n.name || n.display || prev.name || n.id,
+            color: n.color || prev.color || "#888888",
+            face: n.face || prev.face || "sun"
+          };
+        });
+      }
+      if (stagesRes.ok) {
+        const data = await stagesRes.json();
+        const fromPlayable = Array.isArray(data.playable) ? data.playable : [];
+        const fromStage = data.stages && data.stages[0] && Array.isArray(data.stages[0].notes)
+          ? data.stages[0].notes : [];
+        const next = (fromPlayable.length ? fromPlayable : fromStage).filter((id) => NOTE_BY_ID[id]);
+        if (next.length) PLAYABLE = next.slice();
+      }
+    } catch (e) {
+      PLAYABLE = DEFAULT_PLAYABLE.slice();
+    }
+    configReady = true;
+  }
+
   async function loadAllAudio() {
-    const jobs = NOTES.map(async (n) => {
-      if (buffers[n.id]) return;
-      buffers[n.id] = await decodeFromUrls([
-        "audio/" + n.id + ".m4a",
-        "audio/" + n.id + ".mp3"
+    await loadConfig();
+    const jobs = PLAYABLE.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls([
+        "audio/" + id + ".m4a",
+        "audio/" + id + ".mp3"
       ]);
     });
     await Promise.all(jobs);
@@ -276,7 +289,7 @@
   }
 
   function playNote(id) {
-    if (FLATS.includes(id) && !allNaturalsUnlocked()) return;
+    if (PLAYABLE.indexOf(id) < 0) return;
     const buf = buffers[id];
     if (!buf || !audioCtx) return;
     stopSound();
@@ -297,17 +310,11 @@
 
   /* ---------- Board / HUD ---------- */
   function unlockedIds() {
-    return new Set(STAGES[clampStage(state.stage) - 1].notes);
+    return new Set(PLAYABLE);
   }
 
-  function addedNotes(fromStage, toStage) {
-    const prev = new Set((STAGES[fromStage - 1] || { notes: [] }).notes);
-    return (STAGES[toStage - 1] || { notes: [] }).notes.filter((id) => !prev.has(id));
-  }
-
-  function friendButton(n, open) {
-    const locked = !open.has(n.id);
-    return `<button type="button" class="friend${locked ? " locked" : ""}" data-note="${n.id}" aria-label="${n.name}${locked ? " (locked)" : ""}" ${locked ? "tabindex='-1'" : ""} style="--friend:${n.color}">
+  function friendButton(n) {
+    return `<button type="button" class="friend" data-note="${n.id}" aria-label="${n.name}" style="--friend:${n.color}">
         <div class="art">${faceSvg(n)}</div>
         <div class="label">${n.name}</div>
         <div class="sparks" aria-hidden="true"></div>
@@ -316,18 +323,24 @@
 
   function renderBoard() {
     const board = $("board");
-    const open = unlockedIds();
-    const naturalBtns = NATURALS.map((id) => friendButton(NOTE_BY_ID[id], open));
-    const flatBtns = FLATS.map((id) => friendButton(NOTE_BY_ID[id], open));
-    board.innerHTML =
-      '<div class="group naturals">' +
-        '<div class="group-row four">' + naturalBtns.slice(0, 4).join("") + "</div>" +
-        '<div class="group-row three">' + naturalBtns.slice(4).join("") + "</div>" +
-      "</div>" +
-      '<div class="group flats">' +
-        '<div class="group-row five">' + flatBtns.join("") + "</div>" +
-      "</div>";
-    board.querySelectorAll(".friend:not(.locked)").forEach((btn) => {
+    const ids = PLAYABLE.slice();
+    const byId = (id) => friendButton(NOTE_BY_ID[id]);
+    const naturalOrder = DEFAULT_PLAYABLE.filter((id) => ids.indexOf(id) >= 0);
+    const extras = ids.filter((id) => naturalOrder.indexOf(id) < 0);
+    // Keyboard-like layout for the seven everyday notes: C D E F on top, G A B below.
+    if (naturalOrder.length === 7 && extras.length === 0) {
+      const btns = naturalOrder.map(byId);
+      board.innerHTML =
+        '<div class="group naturals">' +
+          '<div class="group-row four">' + btns.slice(0, 4).join("") + "</div>" +
+          '<div class="group-row three">' + btns.slice(4).join("") + "</div>" +
+        "</div>";
+    } else {
+      const btns = ids.map((id) => byId(id));
+      board.innerHTML = '<div class="group naturals"><div class="group-row playable">' + btns.join("") + "</div></div>";
+    }
+    board.setAttribute("data-count", String(ids.length));
+    board.querySelectorAll(".friend").forEach((btn) => {
       btn.addEventListener("click", () => onTap(btn.dataset.note));
     });
     updateHud();
@@ -344,7 +357,7 @@
   function markPlaying(id) {
     clearPlaying();
     const el = friendEl(id);
-    if (el && !el.classList.contains("locked")) el.classList.add("playing");
+    if (el) el.classList.add("playing");
   }
 
   function celebrateTap(id) {
@@ -361,7 +374,7 @@
         s.style.setProperty("--dy", Math.sin(ang) * 46 + "px");
         s.style.left = "50%";
         s.style.top = "40%";
-        s.style.background = NOTE_BY_ID[id].color;
+        s.style.background = (NOTE_BY_ID[id] || {}).color || "#f0b400";
         sparks.appendChild(s);
       }
     }
@@ -370,19 +383,10 @@
 
   function updateHud() {
     $("star-count").textContent = String(state.stars);
-    if (state.allUnlocked || state.stage >= STAGES.length) {
-      $("stage-chip").textContent = "All notes";
-    } else {
-      $("stage-chip").textContent = "Stage " + state.stage;
-    }
     const dots = $("streak-dots").querySelectorAll("i");
-    dots.forEach((el, i) => el.classList.toggle("on", i < state.streak));
+    dots.forEach((el, i) => el.classList.toggle("on", i < Math.min(state.streak, STREAK_SHOW)));
     $("streak-dots").setAttribute("aria-valuenow", String(state.streak));
-    if (state.allUnlocked) {
-      $("streak-dots").setAttribute("aria-label", "Streak " + state.streak);
-    } else {
-      $("streak-dots").setAttribute("aria-label", state.streak + " of " + STREAK_NEED + " to new notes");
-    }
+    $("streak-dots").setAttribute("aria-label", "Streak " + state.streak);
   }
 
   function popScore() {
@@ -395,46 +399,20 @@
 
   function fillStartStats() {
     const el = $("start-stats");
-    if (state.stars > 0 || state.stage > 1) {
+    if (state.stars > 0) {
       el.hidden = false;
-      const bits = [];
-      if (state.allUnlocked) bits.push("All notes unlocked");
-      else bits.push("Stage " + state.stage + " of " + STAGES.length);
-      bits.push(state.stars + (state.stars === 1 ? " star" : " stars"));
-      el.textContent = bits.join(" · ");
+      el.textContent = state.stars + (state.stars === 1 ? " star" : " stars");
     } else {
       el.hidden = true;
     }
   }
 
   /* ---------- Game ---------- */
-  function allNaturalsUnlocked() {
-    const open = unlockedIds();
-    return NATURALS.every((id) => open.has(id));
-  }
-
   function pickTarget() {
-    let pool = STAGES[clampStage(state.stage) - 1].notes.slice();
-    if (!allNaturalsUnlocked()) {
-      pool = pool.filter((id) => !FLATS.includes(id));
-    }
-    if (!pool.length) pool = ["C4", "G4"];
-    let pick = null;
-    if (focusNewUntil > 0 && newNoteIds.length) {
-      focusNewUntil -= 1;
-      if (Math.random() < 0.7) {
-        let focusPool = newNoteIds.slice();
-        if (!allNaturalsUnlocked()) focusPool = focusPool.filter((id) => !FLATS.includes(id));
-        if (focusPool.length) pick = focusPool[Math.floor(Math.random() * focusPool.length)];
-      }
-    }
-    if (pick && FLATS.includes(pick) && !allNaturalsUnlocked()) pick = null;
-    if (!pick) {
-      const candidates = pool.length > 1 ? pool.filter((id) => id !== targetId) : pool;
-      pick = candidates[Math.floor(Math.random() * candidates.length)];
-    }
-    if (FLATS.includes(pick) && !allNaturalsUnlocked()) pick = pool[0] || "C4";
-    return pick;
+    const pool = PLAYABLE.slice();
+    if (!pool.length) return null;
+    const candidates = pool.length > 1 ? pool.filter((id) => id !== targetId) : pool;
+    return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
   function nextFind() {
@@ -445,68 +423,11 @@
     });
   }
 
-  function tryAdvance() {
-    if (state.streak < STREAK_NEED) return false;
-    if (state.stage < STAGES.length) {
-      const from = state.stage;
-      const to = from + 1;
-      state.stage = to;
-      state.streak = 0;
-      if (to >= STAGES.length) state.allUnlocked = true;
-      newNoteIds = addedNotes(from, to);
-      focusNewUntil = 4;
-      saveState();
-      pendingAdvance = { from, to, newIds: newNoteIds.slice(), all: to >= STAGES.length };
-      return true;
-    }
-    return false;
-  }
-
-  function showUnlock(info) {
-    celebrating = true;
-    findBusy = true;
-    if (autoUnlockTimer) { clearTimeout(autoUnlockTimer); autoUnlockTimer = 0; }
-    if (info.all) {
-      $("unlock-kicker").textContent = "All notes";
-      $("unlock-title").textContent = "You found all the friends!";
-      $("unlock-blurb").textContent = "All twelve notes are unlocked. Keep playing for stars.";
-      $("new-friends").innerHTML = info.newIds.map((id) => {
-        const n = NOTE_BY_ID[id];
-        return `<div class="new-friend"><div class="art">${faceSvg(n)}</div><div class="label">${n.name}</div></div>`;
-      }).join("");
-    } else {
-      $("unlock-kicker").textContent = "Stage " + info.to;
-      $("unlock-title").textContent = info.newIds.length === 1 ? "A new friend!" : "New friends!";
-      const names = info.newIds.map((id) => NOTE_BY_ID[id].name).join(" and ");
-      $("unlock-blurb").textContent = "Meet " + names + ". Listen for " +
-        (info.newIds.length === 1 ? "this new note" : "these new notes") + " too.";
-      $("new-friends").innerHTML = info.newIds.map((id) => {
-        const n = NOTE_BY_ID[id];
-        return `<div class="new-friend"><div class="art">${faceSvg(n)}</div><div class="label">${n.name}</div></div>`;
-      }).join("");
-    }
-    showScreen("unlock");
-    if (!testMode) {
-      autoUnlockTimer = setTimeout(() => finishUnlock(), 1800);
-    }
-  }
-
-  function finishUnlock() {
-    if (autoUnlockTimer) { clearTimeout(autoUnlockTimer); autoUnlockTimer = 0; }
-    pendingAdvance = null;
-    celebrating = false;
-    findBusy = false;
-    renderBoard();
-    updateHud();
-    showScreen("play");
-    nextFind();
-  }
-
   function onTap(id) {
     if (!unlocked) return;
     if (currentScreen !== "play") return;
-    if (findBusy || celebrating || !targetId) return;
-    if (!unlockedIds().has(id)) return;
+    if (findBusy || !targetId) return;
+    if (PLAYABLE.indexOf(id) < 0) return;
     if (id === targetId) {
       findBusy = true;
       state.stars += 1;
@@ -517,12 +438,8 @@
       playNote(id);
       celebrateTap(id);
       later(testMode ? 0 : 700, () => {
-        if (tryAdvance()) {
-          showUnlock(pendingAdvance);
-        } else {
-          findBusy = false;
-          if (currentScreen === "play") nextFind();
-        }
+        findBusy = false;
+        if (currentScreen === "play") nextFind();
       });
     } else {
       state.streak = 0;
@@ -544,7 +461,6 @@
       console.error(err);
       return;
     }
-    celebrating = false;
     findBusy = false;
     renderBoard();
     updateHud();
@@ -557,13 +473,10 @@
   $("btn-replay").addEventListener("click", () => {
     if (targetId && currentScreen === "play") playNote(targetId);
   });
-  $("btn-keep-playing").addEventListener("click", () => finishUnlock());
 
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
-
-
 
   /* Boot */
   $("start-friends").innerHTML =
@@ -602,41 +515,35 @@
     getTarget: () => targetId,
     getScreen: () => currentScreen,
     buffers: () => Object.keys(buffers),
-    isBusy: () => !!(findBusy || celebrating),
-    isCelebrating: () => celebrating,
+    isBusy: () => !!findBusy,
+    isCelebrating: () => false,
     startGame: () => startGame(),
     tap: (id) => onTap(id),
-    continueUnlock: () => finishUnlock(),
-    unlockedIds: () => Array.from(unlockedIds()),
+    unlockedIds: () => PLAYABLE.slice(),
     version: () => APP_VERSION,
     storeKey: () => STORE_KEY,
-    noteName: (id) => (NOTE_BY_ID[id] || {}).name
+    noteName: (id) => (NOTE_BY_ID[id] || {}).name,
+    playable: () => PLAYABLE.slice()
   };
+
+  const boot = loadConfig().then(() => loadAllAudio());
 
   if (testMode) {
     unlocked = true;
     if (params.get("fresh") === "1") {
       state = defaultState();
     }
-    const stage = Number(params.get("stage") || 0);
-    if (stage >= 1 && stage <= STAGES.length) {
-      state.stage = stage;
-      state.streak = 0;
-      state.allUnlocked = stage >= STAGES.length;
-    }
     const hash = (location.hash || "#start").slice(1);
-    loadAllAudio().catch(() => {});
-    if (hash === "play" || hash === "game") {
-      renderBoard();
-      updateHud();
-      showScreen("play");
-      nextFind();
-    } else if (hash === "unlock") {
-      pendingAdvance = { from: 1, to: 2, newIds: ["A4"], all: false };
-      showUnlock(pendingAdvance);
-    } else {
-      fillStartStats();
-      showScreen("start");
-    }
+    boot.then(() => {
+      if (hash === "play" || hash === "game") {
+        renderBoard();
+        updateHud();
+        showScreen("play");
+        nextFind();
+      } else {
+        fillStartStats();
+        showScreen("start");
+      }
+    }).catch(() => {});
   }
 })();

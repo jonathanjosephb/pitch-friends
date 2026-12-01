@@ -1,4 +1,13 @@
 {
+  "playable": [
+    "C4",
+    "D4",
+    "E4",
+    "F4",
+    "G4",
+    "A4",
+    "B4"
+  ],
   "naturals": [
     "C4",
     "D4",
@@ -8,156 +17,27 @@
     "A4",
     "B4"
   ],
-  "stages": [
-    {
-      "id": 1,
-      "notes": [
-        "C4",
-        "G4"
-      ],
-      "adds": [
-        "C4",
-        "G4"
-      ],
-      "label": "C and G"
-    },
-    {
-      "id": 2,
-      "notes": [
-        "C4",
-        "E4",
-        "G4"
-      ],
-      "adds": [
-        "E4"
-      ],
-      "label": "Adds E"
-    },
-    {
-      "id": 3,
-      "notes": [
-        "C4",
-        "E4",
-        "G4",
-        "A4"
-      ],
-      "adds": [
-        "A4"
-      ],
-      "label": "Adds A"
-    },
-    {
-      "id": 4,
-      "notes": [
-        "C4",
-        "D4",
-        "E4",
-        "G4",
-        "A4"
-      ],
-      "adds": [
-        "D4"
-      ],
-      "label": "Adds D"
-    },
-    {
-      "id": 5,
-      "notes": [
-        "C4",
-        "D4",
-        "E4",
-        "F4",
-        "G4",
-        "A4"
-      ],
-      "adds": [
-        "F4"
-      ],
-      "label": "Adds F"
-    },
-    {
-      "id": 6,
-      "notes": [
-        "C4",
-        "D4",
-        "E4",
-        "F4",
-        "G4",
-        "A4",
-        "B4"
-      ],
-      "adds": [
-        "B4"
-      ],
-      "label": "Adds B — all seven naturals"
-    },
-    {
-      "id": 7,
-      "notes": [
-        "C4",
-        "Cs4",
-        "D4",
-        "E4",
-        "F4",
-        "Fs4",
-        "G4",
-        "A4",
-        "B4"
-      ],
-      "adds": [
-        "Cs4",
-        "Fs4"
-      ],
-      "label": "Adds D♭ and G♭"
-    },
-    {
-      "id": 8,
-      "notes": [
-        "C4",
-        "Cs4",
-        "D4",
-        "Ds4",
-        "E4",
-        "F4",
-        "Fs4",
-        "G4",
-        "Gs4",
-        "A4",
-        "B4"
-      ],
-      "adds": [
-        "Ds4",
-        "Gs4"
-      ],
-      "label": "Adds E♭ and A♭"
-    },
-    {
-      "id": 9,
-      "notes": [
-        "C4",
-        "Cs4",
-        "D4",
-        "Ds4",
-        "E4",
-        "F4",
-        "Fs4",
-        "G4",
-        "Gs4",
-        "A4",
-        "As4",
-        "B4"
-      ],
-      "adds": [
-        "As4"
-      ],
-      "label": "Adds B♭ — all twelve notes"
-    }
-  ],
-  "flats": [
+  "unused": [
     "Cs4",
     "Ds4",
     "Fs4",
     "Gs4",
     "As4"
+  ],
+  "comment": "Only playable notes are in the game. To bring unused pitches back later, add their ids to playable and to stages[0].notes.",
+  "stages": [
+    {
+      "id": 1,
+      "notes": [
+        "C4",
+        "D4",
+        "E4",
+        "F4",
+        "G4",
+        "A4",
+        "B4"
+      ],
+      "label": "C D E F G A B"
+    }
   ]
 }
