@@ -3,25 +3,38 @@
   "use strict";
 
   const NOTES = [
-    { id: "C4", name: "C", color: "#E23B2F", face: "sun" },
-    { id: "D4", name: "D", color: "#F08A1F", face: "fox" },
-    { id: "E4", name: "E", color: "#E6C800", face: "chick" },
-    { id: "F4", name: "F", color: "#7CB342", face: "leaf" },
-    { id: "G4", name: "G", color: "#1AA8A1", face: "fish" },
-    { id: "A4", name: "A", color: "#4B5FE0", face: "flower" },
-    { id: "B4", name: "B", color: "#D94A9A", face: "berry" }
+    { id: "C4",  name: "C",  color: "#E23B2F", image: "friends/C.png" },
+    { id: "Cs4", name: "D♭", color: "#1AA8A1", image: "friends/Db.png" },
+    { id: "D4",  name: "D",  color: "#F08A1F", image: "friends/D.png" },
+    { id: "Ds4", name: "E♭", color: "#7CB342", image: "friends/Eb.png" },
+    { id: "E4",  name: "E",  color: "#4DA6E8", image: "friends/E.png" },
+    { id: "F4",  name: "F",  color: "#F06AA8", image: "friends/F.png" },
+    { id: "Fs4", name: "G♭", color: "#E07A2F", image: "friends/Gb.png" },
+    { id: "G4",  name: "G",  color: "#F0A01A", image: "friends/G.png" },
+    { id: "Gs4", name: "A♭", color: "#3D9B4A", image: "friends/Ab.png" },
+    { id: "A4",  name: "A",  color: "#E23B2F", image: "friends/A.png" },
+    { id: "As4", name: "B♭", color: "#9AA0A8", image: "friends/Bb.png" },
+    { id: "B4",  name: "B",  color: "#8A5A32", image: "friends/B.png" }
   ];
 
   const NOTE_BY_ID = Object.fromEntries(NOTES.map((n) => [n.id, n]));
-  const DEFAULT_PLAYABLE = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  const MODE_NOTES = {
+    naturals: ["C4", "D4", "E4", "F4", "G4", "A4", "B4"],
+    chromatic: ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"]
+  };
+  const DEFAULT_PLAYABLE = MODE_NOTES.naturals;
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6";
+  const APP_VERSION = "6b";
   const STREAK_SHOW = 3;
 
+  function normalizeMode(mode) {
+    return mode === "chromatic" ? "chromatic" : "naturals";
+  }
+
   function defaultState() {
-    return { stars: 0, streak: 0 };
+    return { stars: 0, streak: 0, mode: "naturals" };
   }
 
   function loadState() {
@@ -29,7 +42,11 @@
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        return { stars: Number(parsed.stars) || 0, streak: Number(parsed.streak) || 0 };
+        return {
+          stars: Number(parsed.stars) || 0,
+          streak: Number(parsed.streak) || 0,
+          mode: normalizeMode(parsed.mode)
+        };
       }
     } catch (e) { /* ignore */ }
     return defaultState();
@@ -39,7 +56,13 @@
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
   }
 
+  function applyMode(mode) {
+    state.mode = normalizeMode(mode);
+    PLAYABLE = MODE_NOTES[state.mode].slice();
+  }
+
   let state = loadState();
+  applyMode(state.mode);
   let unlocked = false;
   let audioCtx = null;
   let masterGain = null;
@@ -245,7 +268,8 @@
             id: n.id,
             name: n.name || n.display || prev.name || n.id,
             color: n.color || prev.color || "#888888",
-            face: n.face || prev.face || "sun"
+            face: n.face || prev.face || "sun",
+            image: prev.image || n.image
           };
         });
       }
@@ -257,9 +281,8 @@
         const next = (fromPlayable.length ? fromPlayable : fromStage).filter((id) => NOTE_BY_ID[id]);
         if (next.length) PLAYABLE = next.slice();
       }
-    } catch (e) {
-      PLAYABLE = DEFAULT_PLAYABLE.slice();
-    }
+    } catch (e) { /* keep built-in notes */ }
+    applyMode(state.mode);
     configReady = true;
   }
 
@@ -313,9 +336,16 @@
     return new Set(PLAYABLE);
   }
 
+  function friendArt(n) {
+    if (n && n.image) {
+      return `<img src="${n.image}" alt="" width="512" height="512" draggable="false">`;
+    }
+    return faceSvg(n || NOTES[0]);
+  }
+
   function friendButton(n) {
     return `<button type="button" class="friend" data-note="${n.id}" aria-label="${n.name}" style="--friend:${n.color}">
-        <div class="art">${faceSvg(n)}</div>
+        <div class="art">${friendArt(n)}</div>
         <div class="label">${n.name}</div>
         <div class="sparks" aria-hidden="true"></div>
       </button>`;
@@ -325,18 +355,22 @@
     const board = $("board");
     const ids = PLAYABLE.slice();
     const byId = (id) => friendButton(NOTE_BY_ID[id]);
-    const naturalOrder = DEFAULT_PLAYABLE.filter((id) => ids.indexOf(id) >= 0);
-    const extras = ids.filter((id) => naturalOrder.indexOf(id) < 0);
-    // Keyboard-like layout for the seven everyday notes: C D E F on top, G A B below.
-    if (naturalOrder.length === 7 && extras.length === 0) {
-      const btns = naturalOrder.map(byId);
+    const btns = ids.map(byId);
+    if (state.mode === "chromatic" && ids.length === 12) {
+      board.innerHTML =
+        '<div class="group naturals chromatic">' +
+          '<div class="group-row six">' + btns.slice(0, 6).join("") + "</div>" +
+          '<div class="group-row six">' + btns.slice(6).join("") + "</div>" +
+        "</div>";
+    } else if (ids.length === 7) {
+      const ordered = DEFAULT_PLAYABLE.filter((id) => ids.indexOf(id) >= 0);
+      const orderedBtns = ordered.map(byId);
       board.innerHTML =
         '<div class="group naturals">' +
-          '<div class="group-row four">' + btns.slice(0, 4).join("") + "</div>" +
-          '<div class="group-row three">' + btns.slice(4).join("") + "</div>" +
+          '<div class="group-row four">' + orderedBtns.slice(0, 4).join("") + "</div>" +
+          '<div class="group-row three">' + orderedBtns.slice(4).join("") + "</div>" +
         "</div>";
     } else {
-      const btns = ids.map((id) => byId(id));
       board.innerHTML = '<div class="group naturals"><div class="group-row playable">' + btns.join("") + "</div></div>";
     }
     board.setAttribute("data-count", String(ids.length));
@@ -449,18 +483,21 @@
     }
   }
 
-  async function startGame() {
-    $("btn-play").disabled = true;
-    $("btn-play").textContent = "Loading sounds…";
+  async function startGame(mode) {
+    if (mode) applyMode(mode);
+    saveState();
+    updatePicker();
+    const cards = document.querySelectorAll(".mode-card");
+    cards.forEach((el) => { el.disabled = true; });
     try {
       await unlockAudio();
       await loadAllAudio();
     } catch (err) {
-      $("btn-play").disabled = false;
-      $("btn-play").textContent = "Play";
+      cards.forEach((el) => { el.disabled = false; });
       console.error(err);
       return;
     }
+    cards.forEach((el) => { el.disabled = false; });
     findBusy = false;
     renderBoard();
     updateHud();
@@ -469,19 +506,45 @@
   }
 
   /* ---------- Events ---------- */
-  $("btn-play").addEventListener("click", () => { startGame(); });
+  document.querySelectorAll(".mode-card").forEach((el) => {
+    el.addEventListener("click", () => startGame(el.getAttribute("data-mode")));
+  });
   $("btn-replay").addEventListener("click", () => {
     if (targetId && currentScreen === "play") playNote(targetId);
+  });
+  $("btn-modes").addEventListener("click", () => {
+    stopSound();
+    findBusy = false;
+    targetId = null;
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
   });
 
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
 
+  function previewRow(ids) {
+    return ids.map((id) => {
+      const n = NOTE_BY_ID[id];
+      return n && n.image ? `<img src="${n.image}" alt="">` : "";
+    }).join("");
+  }
+
+  function updatePicker() {
+    document.querySelectorAll(".mode-card").forEach((el) => {
+      el.classList.toggle("selected", el.getAttribute("data-mode") === state.mode);
+    });
+  }
+
   /* Boot */
   $("start-friends").innerHTML =
-    '<div class="logo-bubble">' + faceSvg(NOTE_BY_ID.C4) + "</div>" +
-    '<div class="logo-bubble">' + faceSvg(NOTE_BY_ID.G4) + "</div>";
+    '<div class="logo-bubble">' + friendArt(NOTE_BY_ID.C4) + "</div>" +
+    '<div class="logo-bubble">' + friendArt(NOTE_BY_ID.G4) + "</div>";
+  $("preview-naturals").innerHTML = previewRow(MODE_NOTES.naturals);
+  $("preview-chromatic").innerHTML = previewRow(MODE_NOTES.chromatic);
+  updatePicker();
   fillStartStats();
 
   const params = new URLSearchParams(location.search);
@@ -517,13 +580,15 @@
     buffers: () => Object.keys(buffers),
     isBusy: () => !!findBusy,
     isCelebrating: () => false,
-    startGame: () => startGame(),
+    startGame: (mode) => startGame(mode),
     tap: (id) => onTap(id),
     unlockedIds: () => PLAYABLE.slice(),
     version: () => APP_VERSION,
     storeKey: () => STORE_KEY,
     noteName: (id) => (NOTE_BY_ID[id] || {}).name,
-    playable: () => PLAYABLE.slice()
+    playable: () => PLAYABLE.slice(),
+    mode: () => state.mode,
+    goToPicker: () => $("btn-modes").click()
   };
 
   const boot = loadConfig().then(() => loadAllAudio());
@@ -533,6 +598,7 @@
     if (params.get("fresh") === "1") {
       state = defaultState();
     }
+    if (params.get("mode")) applyMode(params.get("mode"));
     const hash = (location.hash || "#start").slice(1);
     boot.then(() => {
       if (hash === "play" || hash === "game") {
@@ -542,6 +608,7 @@
         nextFind();
       } else {
         fillStartStats();
+        updatePicker();
         showScreen("start");
       }
     }).catch(() => {});

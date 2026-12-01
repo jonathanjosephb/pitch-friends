@@ -1,15 +1,15 @@
 /* Pitch Friends service worker — network-first for the app shell so iPhone
    updates reliably; cache-first for audio and icons. Offline fallback. */
-const VERSION = 'pitch-friends-v6';
+const VERSION = 'pitch-friends-v6b';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './css/app.css',
-  './css/app.css?v=6',
+  './css/app.css?v=6b',
   './js/app.js',
-  './js/app.js?v=6',
+  './js/app.js?v=6b',
   './audio/notes.json',
   './audio/stages.json',
   './audio/C4.m4a', './audio/C4.mp3',
@@ -25,6 +25,18 @@ const ASSETS = [
   './audio/As4.m4a', './audio/As4.mp3',
   './audio/B4.m4a', './audio/B4.mp3',
   './audio/C3.m4a', './audio/C3.mp3',
+  './friends/C.png', './friends/C.webp',
+  './friends/D.png', './friends/D.webp',
+  './friends/E.png', './friends/E.webp',
+  './friends/F.png', './friends/F.webp',
+  './friends/G.png', './friends/G.webp',
+  './friends/A.png', './friends/A.webp',
+  './friends/B.png', './friends/B.webp',
+  './friends/Db.png', './friends/Db.webp',
+  './friends/Eb.png', './friends/Eb.webp',
+  './friends/Gb.png', './friends/Gb.webp',
+  './friends/Ab.png', './friends/Ab.webp',
+  './friends/Bb.png', './friends/Bb.webp',
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
   './icons/icon-192.png',

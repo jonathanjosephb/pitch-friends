@@ -12,12 +12,12 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v6 -->
+  <!-- pitch-friends-v6b -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=6">
+  <link rel="stylesheet" href="css/app.css?v=6b">
 </head>
 <body>
   <div id="app">
@@ -26,11 +26,23 @@
       <h1>Pitch Friends</h1>
       <p class="tag">Listen, then tap the friend who sang it.</p>
       <p class="start-stats" id="start-stats" hidden></p>
-      <button type="button" class="btn" id="btn-play">Play</button>
+      <div class="mode-picker" id="mode-picker">
+        <button type="button" class="mode-card" data-mode="naturals" id="mode-naturals">
+          <span class="mode-title">Seven notes</span>
+          <span class="mode-letters">C D E F G A B</span>
+          <span class="mode-preview" id="preview-naturals"></span>
+        </button>
+        <button type="button" class="mode-card" data-mode="chromatic" id="mode-chromatic">
+          <span class="mode-title">With flats</span>
+          <span class="mode-letters">C D♭ D E♭ E F G♭ G A♭ A B♭ B</span>
+          <span class="mode-preview" id="preview-chromatic"></span>
+        </button>
+      </div>
     </section>
 
     <section id="screen-play" class="screen">
       <header class="hud">
+        <button type="button" class="back-btn" id="btn-modes" aria-label="Change notes">Notes</button>
         <div class="score-box" id="score-box" aria-label="Stars">
           <span class="star-icon" aria-hidden="true">★</span>
           <span id="star-count">0</span>
@@ -45,8 +57,7 @@
         <div class="board" id="board" data-count="7"></div>
       </div>
     </section>
-
   </div>
-  <script src="js/app.js?v=6" defer></script>
+  <script src="js/app.js?v=6b" defer></script>
 </body>
 </html>
