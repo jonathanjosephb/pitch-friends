@@ -1,15 +1,15 @@
 /* Pitch Friends service worker — network-first for the app shell so iPhone
    updates reliably; cache-first for audio and icons. Offline fallback. */
-const VERSION = 'pitch-friends-v6j';
+const VERSION = 'pitch-friends-v6k';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './css/app.css',
-  './css/app.css?v=6j',
+  './css/app.css?v=6k',
   './js/app.js',
-  './js/app.js?v=6j',
+  './js/app.js?v=6k',
   './audio/notes.json',
   './audio/stages.json',
   './audio/C4.m4a', './audio/C4.mp3',
@@ -25,6 +25,7 @@ const ASSETS = [
   './audio/As4.m4a', './audio/As4.mp3',
   './audio/B4.m4a', './audio/B4.mp3',
   './audio/C3.m4a', './audio/C3.mp3',
+  './audio/voice/C4.m4a', './audio/voice/C4.mp3', './audio/voice/D4.m4a', './audio/voice/D4.mp3', './audio/voice/E4.m4a', './audio/voice/E4.mp3', './audio/voice/F4.m4a', './audio/voice/F4.mp3', './audio/voice/G4.m4a', './audio/voice/G4.mp3', './audio/voice/A4.m4a', './audio/voice/A4.mp3', './audio/voice/B4.m4a', './audio/voice/B4.mp3',
   './friends/C.png', './friends/C.webp',
   './friends/D.png', './friends/D.webp',
   './friends/E.png', './friends/E.webp',

@@ -547,7 +547,7 @@ button { font: inherit; color: inherit; }
 }
 
 
-/* ----- Friend cards: one full-screen animated card at a time ----- */
+/* ----- Friend cards: one full-screen, very animated card at a time ----- */
 .screen.cards {
   position: fixed;
   inset: 0;
@@ -555,7 +555,7 @@ button { font: inherit; color: inherit; }
   width: 100%;
   height: 100%;
   padding: 0;
-  background: var(--bg);
+  background: #222;
   overflow: hidden;
   touch-action: manipulation;
 }
@@ -567,94 +567,243 @@ button { font: inherit; color: inherit; }
   -webkit-appearance: none;
   border: 0;
   margin: 0;
-  padding: calc(var(--safe-t) + 56px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 24px) calc(var(--safe-l) + 16px);
+  padding: 0;
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: hidden;
+  cursor: pointer;
+  color: #fff;
+  background: var(--c);
+  transform-origin: 50% 50%;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* --- animated background: color-shifting washes, spinning rays, floaters --- */
+.solo-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.solo-hue { position: absolute; inset: 0; }
+.solo-hue.h1 {
+  background:
+    radial-gradient(120% 80% at 50% 40%, color-mix(in srgb, var(--c) 30%, #fff) 0%, transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 75%, #fff) 0%, var(--c) 100%);
+}
+.solo-hue.h2 {
+  background: linear-gradient(160deg, #ff5fa2 0%, #ffd23f 35%, #5be37d 62%, #3ec9ff 100%);
+  opacity: 0;
+  animation: huepulse 5s ease-in-out infinite;
+}
+@keyframes huepulse {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 0.5; }
+}
+.solo-rays {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 115vmax;
+  height: 115vmax;
+  margin: -57.5vmax 0 0 -57.5vmax;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.28) 0deg 9deg, rgba(255, 255, 255, 0) 9deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 70%);
+  animation: spincw 16s linear infinite;
+  will-change: transform;
+}
+.solo-rays.r2 {
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.2) 0deg 4deg, rgba(255, 255, 255, 0) 4deg 24deg);
+  animation: spinccw 11s linear infinite;
+}
+@keyframes spincw { to { transform: rotate(360deg); } }
+@keyframes spinccw { to { transform: rotate(-360deg); } }
+
+.solo-floaters { position: absolute; inset: 0; }
+.fl {
+  position: absolute;
+  top: 100%;
+  width: var(--sz);
+  height: var(--sz);
+  margin-left: calc(var(--sz) / -2);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: flup var(--dur) linear var(--del) infinite;
+}
+.fl.bub { border-radius: 50%; background: rgba(255, 255, 255, 0.3); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.55); }
+.fl.ring { border-radius: 50%; border: 5px solid var(--fc); background: transparent; }
+.fl.dia { background: var(--fc); transform: rotate(45deg); border-radius: 18%; }
+.fl.star { background: #fff7b0; clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 80% 100%, 50% 76%, 20% 100%, 30% 60%, 0 38%, 38% 36%); }
+.fl.heart { background: #ff7fa8; clip-path: polygon(50% 100%, 6% 56%, 2% 28%, 20% 6%, 40% 8%, 50% 24%, 60% 8%, 80% 6%, 98% 28%, 94% 56%); }
+@keyframes flup {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.6); opacity: 0; }
+  10% { opacity: 0.95; }
+  50% { transform: translate3d(var(--sw), -55vh, 0) rotate(180deg) scale(1.1); }
+  90% { opacity: 0.9; }
+  100% { transform: translate3d(calc(var(--sw) * -0.6), -118vh, 0) rotate(360deg) scale(0.8); opacity: 0; }
+}
+.tw {
+  position: absolute;
+  width: var(--sz);
+  height: var(--sz);
+  margin: calc(var(--sz) / -2) 0 0 calc(var(--sz) / -2);
+  background: #fff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  opacity: 0;
+  animation: twinkle var(--dur) ease-in-out var(--del) infinite;
+}
+@keyframes twinkle {
+  0%, 100% { transform: scale(0) rotate(0); opacity: 0; }
+  50% { transform: scale(1.2) rotate(90deg); opacity: 1; }
+}
+
+/* --- content --- */
+.solo-content {
+  position: absolute;
+  inset: 0;
+  padding: calc(var(--safe-t) + 56px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 24px) calc(var(--safe-l) + 16px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: clamp(8px, 2.5vh, 24px);
-  cursor: pointer;
-  overflow: hidden;
-  color: #fff;
-  background:
-    radial-gradient(120% 80% at 50% 38%, color-mix(in srgb, var(--c) 30%, #fff) 0%, transparent 62%),
-    linear-gradient(180deg, color-mix(in srgb, var(--c) 78%, #fff) 0%, var(--c) 100%);
-  transform-origin: 50% 50%;
-  will-change: transform, opacity;
-  outline: none;
+  pointer-events: none;
 }
-@media (prefers-color-scheme: dark) {
-  .solo-card {
-    background:
-      radial-gradient(120% 80% at 50% 38%, color-mix(in srgb, var(--c) 55%, #000) 0%, transparent 62%),
-      linear-gradient(180deg, color-mix(in srgb, var(--c) 50%, #000) 0%, color-mix(in srgb, var(--c) 72%, #000) 100%);
-  }
-}
-
-/* floating background bubbles */
-.solo-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.solo-bg i {
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.22);
-  animation: solofloat 6s ease-in-out infinite;
-}
-.solo-bg i:nth-child(1) { width: 38vmin; height: 38vmin; left: -10vmin; top: 8%; animation-delay: -1s; }
-.solo-bg i:nth-child(2) { width: 22vmin; height: 22vmin; right: -4vmin; top: 22%; animation-delay: -3s; }
-.solo-bg i:nth-child(3) { width: 30vmin; height: 30vmin; right: 8%; bottom: -8vmin; animation-delay: -2s; }
-.solo-bg i:nth-child(4) { width: 16vmin; height: 16vmin; left: 12%; bottom: 14%; animation-delay: -4s; }
-.solo-bg i:nth-child(5) { width: 12vmin; height: 12vmin; left: 52%; top: 6%; animation-delay: -5s; }
-@keyframes solofloat {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-4vmin) scale(1.08); }
-}
-
 .solo-art {
   position: relative;
   z-index: 1;
   flex: 0 1 auto;
-  width: min(86vw, 62vh, 640px);
-  height: min(86vw, 62vh, 640px);
-  min-height: 0;
+  width: min(72vw, 54vh, 600px);
+  height: min(72vw, 54vh, 600px);
   display: block;
-  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.28));
-  transform-origin: 50% 85%;
+  transform-origin: 50% 80%;
 }
-.solo-art img, .solo-art svg {
+.solo-glow {
+  position: absolute;
+  inset: -22%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.35) 38%, rgba(255, 255, 255, 0) 68%);
+  animation: glowpulse 1.1s ease-in-out infinite;
+}
+@keyframes glowpulse {
+  0%, 100% { transform: scale(0.9); opacity: 0.55; }
+  50% { transform: scale(1.12); opacity: 0.95; }
+}
+.solo-ringwrap {
+  position: absolute;
+  inset: -9%;
+  animation: ringpulse 1.1s ease-in-out infinite;
+}
+.solo-rainring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#ff4d6d, #ff9f1c, #ffd23f, #5be37d, #3ec9ff, #8a6bff, #ff6fd8, #ff4d6d);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 16px), #000 calc(100% - 15px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 16px), #000 calc(100% - 15px));
+  animation: spincw 5s linear infinite;
+  will-change: transform;
+}
+@keyframes ringpulse {
+  0%, 100% { transform: scale(0.97); opacity: 0.85; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+.solo-dance, .solo-spin { position: absolute; inset: 0; display: block; transform-origin: 50% 85%; }
+.solo-spin img, .solo-spin svg {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
   pointer-events: none;
+  filter: drop-shadow(0 18px 20px rgba(0, 0, 0, 0.3));
 }
+.solo-dance { animation: dance 1.5s ease-in-out 0.8s infinite; will-change: transform; }
+.solo-spin { animation: spinflip 6.5s ease-in-out 1.5s infinite; will-change: transform; }
+
+@keyframes dance {
+  0%   { transform: translate3d(-3%, 0, 0) rotate(-7deg) scale(1, 1); }
+  12%  { transform: translate3d(-2%, 3%, 0) rotate(-5deg) scale(1.14, 0.84); }
+  30%  { transform: translate3d(0, -12%, 0) rotate(4deg) scale(0.88, 1.16); }
+  46%  { transform: translate3d(3%, 2%, 0) rotate(7deg) scale(1.14, 0.86); }
+  58%  { transform: translate3d(3%, 0, 0) rotate(7deg) scale(1, 1); }
+  72%  { transform: translate3d(0, -10%, 0) rotate(-4deg) scale(0.9, 1.14); }
+  88%  { transform: translate3d(-3%, 3%, 0) rotate(-7deg) scale(1.12, 0.88); }
+  100% { transform: translate3d(-3%, 0, 0) rotate(-7deg) scale(1, 1); }
+}
+@keyframes spinflip {
+  0%, 62% { transform: rotate(0) scale(1); }
+  74% { transform: rotate(180deg) scale(1.22); }
+  86% { transform: rotate(360deg) scale(1.1); }
+  92% { transform: rotate(360deg) scale(0.92, 1.1); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+/* --- letter --- */
 .solo-label {
   position: relative;
   z-index: 1;
   flex: 0 0 auto;
-  font-size: clamp(3rem, 15vmin, 8rem);
+  display: block;
+  font-size: clamp(3.4rem, 17vmin, 9rem);
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.03em;
-  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.18), 0 10px 24px rgba(0, 0, 0, 0.25);
-  transform-origin: 50% 60%;
+  text-shadow: 0 5px 0 rgba(0, 0, 0, 0.2), 0 12px 24px rgba(0, 0, 0, 0.28);
+  animation: labelbob 1.5s ease-in-out infinite;
 }
-.solo-ring {
+.solo-label .t { position: relative; display: block; transform-origin: 50% 60%; }
+.solo-label::before {
+  content: attr(data-t);
   position: absolute;
-  left: 50%;
-  top: 46%;
-  width: 40vmin;
-  height: 40vmin;
-  margin: -20vmin 0 0 -20vmin;
-  border-radius: 50%;
-  border: 8px solid rgba(255, 255, 255, 0.9);
-  opacity: 0;
-  pointer-events: none;
+  inset: 0;
+  text-align: center;
+  color: #fff;
+  filter: blur(0.14em);
+  opacity: 0.6;
+  text-shadow: none;
+  animation: letterglow 0.9s ease-in-out infinite;
 }
-.solo-burst { position: absolute; left: 50%; top: 46%; width: 0; height: 0; z-index: 2; pointer-events: none; }
+@keyframes labelbob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-6%) rotate(3deg); }
+}
+@keyframes letterglow {
+  0%, 100% { transform: scale(1); opacity: 0.35; }
+  50% { transform: scale(1.35); opacity: 1; }
+}
+.solo-yay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--safe-t) + 70px);
+  text-align: center;
+  font-size: clamp(2.4rem, 12vmin, 6rem);
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 5px 0 rgba(0, 0, 0, 0.25), 0 0 26px rgba(255, 255, 255, 0.8);
+  opacity: 0;
+  transform: scale(0);
+}
+
+/* --- shock waves + burst --- */
+.solo-waves { position: absolute; inset: 0; pointer-events: none; }
+.solo-waves i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 8px solid var(--wc, #fff);
+  opacity: 0;
+  animation: wave 1.2s ease-out forwards;
+}
+.solo-waves i.big { border-width: 14px; animation: wavebig 1s ease-out both; }
+@keyframes wave {
+  0% { transform: scale(0.8); opacity: 0.9; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+@keyframes wavebig {
+  0% { transform: scale(0.6); opacity: 1; }
+  100% { transform: scale(3.6); opacity: 0; }
+}
+.solo-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 3; pointer-events: none; }
 .solo-burst span {
   position: absolute;
   left: -9px;
@@ -662,90 +811,156 @@ button { font: inherit; color: inherit; }
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  animation: soloburst 0.95s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  animation: soloburst var(--d, 1.2s) both;
 }
-.solo-burst span.star {
-  border-radius: 3px;
-  width: 16px;
-  height: 16px;
-  left: -8px;
-  top: -8px;
+.solo-burst span.sq { border-radius: 3px; }
+.solo-burst span.rb { border-radius: 3px; width: 8px; height: 26px; left: -4px; top: -13px; }
+.solo-burst span.st {
+  border-radius: 0;
+  width: 24px;
+  height: 24px;
+  left: -12px;
+  top: -12px;
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 80% 100%, 50% 76%, 20% 100%, 30% 60%, 0 38%, 38% 36%);
+}
+.solo-burst span.bigstar {
+  border-radius: 0;
+  width: var(--sz);
+  height: var(--sz);
+  left: calc(var(--sz) / -2);
+  top: calc(var(--sz) / -2);
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 80% 100%, 50% 76%, 20% 100%, 30% 60%, 0 38%, 38% 36%);
+  animation: bigstar 1.3s ease-out both;
 }
 @keyframes soloburst {
-  0% { transform: translate(0, 0) scale(0.2) rotate(0); opacity: 1; }
-  70% { opacity: 1; }
-  100% { transform: translate(var(--dx), var(--dy)) scale(var(--s)) rotate(var(--rot)); opacity: 0; }
+  0% { transform: translate3d(0, 0, 0) scale(0.2) rotate(0); opacity: 1; animation-timing-function: cubic-bezier(0.1, 0.8, 0.3, 1); }
+  45% { transform: translate3d(var(--dx), var(--dy), 0) scale(var(--s)) rotate(calc(var(--rot) * 0.6)); opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  100% { transform: translate3d(calc(var(--dx) * 1.15), calc(var(--dy) + 60vh), 0) scale(var(--s)) rotate(var(--rot)); opacity: 0; }
+}
+@keyframes bigstar {
+  0% { transform: translate3d(0, 0, 0) scale(0) rotate(0); opacity: 1; }
+  55% { transform: translate3d(var(--dx), var(--dy), 0) scale(1.2) rotate(var(--rot)); opacity: 1; }
+  100% { transform: translate3d(calc(var(--dx) * 1.1), calc(var(--dy) * 1.1), 0) scale(0.2) rotate(calc(var(--rot) * 1.5)); opacity: 0; }
+}
+.solo-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
 }
 
-/* entrance: bouncy pop-in */
-.solo-card.entering { animation: cardin 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
-.solo-card.entering .solo-art { animation: artin 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 0.06s both; }
-.solo-card.entering .solo-label { animation: labelin 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 0.2s both; }
+/* --- entrance: card swells in, friend drops in, letter slams in --- */
+.solo-card.entering { animation: cardin 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.solo-card.entering .solo-art { animation: artdrop 0.95s cubic-bezier(0.3, 0.9, 0.4, 1) both; }
+.solo-card.entering .solo-label { animation: labelslam 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) 0.3s both; }
 @keyframes cardin {
-  0% { transform: scale(0.35) rotate(-6deg); opacity: 0; border-radius: 50%; }
-  60% { opacity: 1; }
+  0% { transform: scale(0.3) rotate(-8deg); opacity: 0; border-radius: 50%; }
+  55% { opacity: 1; }
   100% { transform: scale(1) rotate(0); opacity: 1; border-radius: 0; }
 }
-@keyframes artin {
-  0% { transform: scale(0.1) rotate(-25deg) translateY(30%); opacity: 0; }
-  100% { transform: scale(1) rotate(0) translateY(0); opacity: 1; }
+@keyframes artdrop {
+  0% { transform: translate3d(0, -90vh, 0) rotate(-540deg) scale(0.4); opacity: 0; }
+  35% { opacity: 1; }
+  52% { transform: translate3d(0, 4%, 0) rotate(0) scale(1.25, 0.78); }
+  68% { transform: translate3d(0, -14%, 0) scale(0.88, 1.18); }
+  82% { transform: translate3d(0, 1%, 0) scale(1.1, 0.92); }
+  100% { transform: translate3d(0, 0, 0) rotate(0) scale(1); opacity: 1; }
 }
-@keyframes labelin {
-  0% { transform: scale(0) translateY(40px); opacity: 0; }
-  100% { transform: scale(1) translateY(0); opacity: 1; }
-}
-
-/* idle: bobbing, wiggling friend and breathing label */
-.solo-card.idle .solo-art { animation: artidle 2.2s ease-in-out infinite; }
-.solo-card.idle .solo-label { animation: labelidle 2.2s ease-in-out infinite; }
-.solo-card.idle .solo-ring { animation: ringhint 2.2s ease-out infinite 0.6s; }
-@keyframes artidle {
-  0%, 100% { transform: translateY(0) rotate(-3deg) scale(1); }
-  25% { transform: translateY(-3%) rotate(0deg) scale(1.03, 0.98); }
-  50% { transform: translateY(0) rotate(3deg) scale(0.98, 1.03); }
-  75% { transform: translateY(-3%) rotate(0deg) scale(1.03, 0.98); }
-}
-@keyframes labelidle {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.08); }
-}
-@keyframes ringhint {
-  0% { transform: scale(0.7); opacity: 0.55; }
-  100% { transform: scale(1.5); opacity: 0; }
+@keyframes labelslam {
+  0% { transform: scale(5) rotate(-12deg); opacity: 0; }
+  60% { transform: scale(0.9) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
 }
 
-/* tap: squish, jump, ring, then hold while the note rings */
-.solo-card.tapped .solo-art { animation: arttap 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
-.solo-card.tapped .solo-label { animation: labeltap 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
-.solo-card.tapped .solo-ring { animation: ringtap 0.7s ease-out both; }
-.solo-card.tapped { animation: cardtap 0.35s ease-out both; }
-@keyframes cardtap {
+/* --- rhythmic beat, synced to the repeating note --- */
+.solo-card.beat .solo-art { animation: beatpump 0.55s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.solo-card.beat .solo-label .t { animation: labelbeat 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.solo-card.beat .solo-glow { animation: glowbeat 0.6s ease-out, glowpulse 1.1s ease-in-out 0.6s infinite; }
+@keyframes beatpump {
   0% { transform: scale(1); }
-  35% { transform: scale(0.97); }
+  30% { transform: scale(1.14, 0.92); }
+  60% { transform: scale(0.96, 1.07); }
   100% { transform: scale(1); }
 }
-@keyframes arttap {
-  0% { transform: scale(1.05, 0.9) translateY(4%); }
-  30% { transform: scale(0.92, 1.12) translateY(-12%) rotate(-6deg); }
-  55% { transform: scale(1.1, 0.94) translateY(2%) rotate(5deg); }
-  75% { transform: scale(0.98, 1.04) translateY(-3%) rotate(-2deg); }
-  100% { transform: scale(1.06) translateY(0) rotate(0); }
+@keyframes labelbeat {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.4) rotate(-5deg); }
+  100% { transform: scale(1); }
+}
+@keyframes glowbeat {
+  0% { transform: scale(0.9); opacity: 0.6; }
+  30% { transform: scale(1.4); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0.8; }
+}
+.solo-card.talking .solo-label .t { animation: labeltalk 0.4s ease-in-out infinite; }
+@keyframes labeltalk {
+  0%, 100% { transform: scale(1) rotate(0); }
+  50% { transform: scale(1.18) rotate(-4deg); }
+}
+
+/* --- tap: shake, flash, celebrating friend, huge burst --- */
+.solo-card.tapped { animation: cardtap 0.4s ease-out both; }
+.solo-card.tapped .solo-content { animation: shake 0.55s ease-out both; }
+.solo-card.tapped .solo-flash { animation: flash 0.5s ease-out both; }
+.solo-card.tapped .solo-dance, .solo-card.tapped .solo-spin { animation: none; }
+.solo-card.tapped .solo-art { animation: celebrate 1.2s cubic-bezier(0.3, 1.2, 0.5, 1) both; }
+.solo-card.tapped .solo-label .t { animation: labeltap 1s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.solo-card.tapped .solo-hue.h2 { animation: huetap 0.6s ease-out both; }
+.solo-card.tapped .solo-yay { animation: yay 1.3s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.solo-card.tapped .solo-glow { animation: glowtap 0.9s ease-out both; }
+@keyframes cardtap {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+@keyframes shake {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0); }
+  10% { transform: translate3d(-16px, 6px, 0) rotate(-1.5deg); }
+  22% { transform: translate3d(14px, -8px, 0) rotate(1.5deg); }
+  34% { transform: translate3d(-12px, 5px, 0) rotate(-1deg); }
+  46% { transform: translate3d(10px, -4px, 0) rotate(1deg); }
+  60% { transform: translate3d(-6px, 3px, 0); }
+  78% { transform: translate3d(4px, -2px, 0); }
+}
+@keyframes flash {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+@keyframes celebrate {
+  0% { transform: scale(0.85, 1.1); }
+  25% { transform: translate3d(0, -18%, 0) rotate(360deg) scale(1.3); }
+  50% { transform: translate3d(0, 4%, 0) rotate(720deg) scale(1.5, 1.3); }
+  65% { transform: translate3d(0, -6%, 0) rotate(720deg) scale(1.3, 1.5); }
+  100% { transform: translate3d(0, 0, 0) rotate(720deg) scale(1.38); }
 }
 @keyframes labeltap {
   0% { transform: scale(1); }
-  40% { transform: scale(1.35) rotate(-4deg); }
-  100% { transform: scale(1.12) rotate(0); }
+  35% { transform: scale(1.6) rotate(-8deg); }
+  60% { transform: scale(1.3) rotate(6deg); }
+  100% { transform: scale(1.4) rotate(0); }
 }
-@keyframes ringtap {
-  0% { transform: scale(0.6); opacity: 0.95; }
-  100% { transform: scale(2.4); opacity: 0; }
+@keyframes huetap {
+  0% { opacity: 0.9; }
+  100% { opacity: 0.4; }
+}
+@keyframes yay {
+  0% { transform: translateY(40px) scale(0) rotate(-10deg); opacity: 0; }
+  30% { transform: translateY(0) scale(1.3) rotate(4deg); opacity: 1; }
+  60% { transform: translateY(0) scale(1) rotate(-2deg); opacity: 1; }
+  100% { transform: translateY(-30px) scale(1) rotate(0); opacity: 1; }
+}
+@keyframes glowtap {
+  0% { transform: scale(0.9); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0.85; }
 }
 
 /* exit: whoosh away */
 .solo-card.leaving { animation: cardout 0.26s cubic-bezier(0.5, 0, 0.9, 0.4) both; }
 @keyframes cardout {
   0% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1.35) rotate(3deg); opacity: 0; }
+  100% { transform: scale(1.4) rotate(4deg); opacity: 0; }
 }
 
 /* small, hold-to-exit corner button */
@@ -784,15 +999,10 @@ button { font: inherit; color: inherit; }
 .cards-exit:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  .solo-card {
-    flex-direction: row;
-    gap: 4vw;
-    padding-top: calc(var(--safe-t) + 12px);
-    padding-bottom: calc(var(--safe-b) + 12px);
-  }
-  .solo-art { width: min(70vh, 46vw); height: min(70vh, 46vw); }
-  .solo-label { font-size: clamp(3rem, 22vh, 7rem); }
-  .solo-ring, .solo-burst { left: 36%; top: 50%; }
+  .solo-content { flex-direction: row; gap: 4vw; padding-top: calc(var(--safe-t) + 12px); padding-bottom: calc(var(--safe-b) + 12px); }
+  .solo-art { width: min(62vh, 42vw); height: min(62vh, 42vw); }
+  .solo-label { font-size: clamp(3rem, 24vh, 7rem); }
+  .solo-yay { top: calc(var(--safe-t) + 10px); }
 }
 
 .mode-card.mode-cards {
@@ -801,8 +1011,10 @@ button { font: inherit; color: inherit; }
 .mode-card.mode-cards .mode-preview img { width: 40px; height: 40px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .solo-card.entering, .solo-card.entering .solo-art, .solo-card.entering .solo-label,
-  .solo-card.idle .solo-art, .solo-card.idle .solo-label, .solo-card.idle .solo-ring,
-  .solo-bg i { animation-duration: 0.01s; animation-iteration-count: 1; }
-  .solo-card.tapped .solo-art, .solo-card.tapped .solo-label { animation-duration: 0.3s; }
+  .solo-hue.h2, .solo-rays, .solo-floaters, .solo-glow, .solo-ringwrap, .solo-rainring,
+  .solo-dance, .solo-spin, .solo-label, .solo-label::before { animation: none !important; }
+  .solo-card.entering, .solo-card.entering .solo-art, .solo-card.entering .solo-label { animation-duration: 0.01s; }
+  .solo-card.tapped .solo-content, .solo-card.tapped .solo-flash { animation: none !important; }
+  .solo-card.tapped .solo-art, .solo-card.tapped .solo-label .t { animation-duration: 0.3s; }
+  .solo-card.beat .solo-art, .solo-card.beat .solo-label .t { animation: none; }
 }

@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6j";
+  const APP_VERSION = "6k";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -578,17 +578,26 @@
   /* ---------- Friend cards: one full-screen animated card at a time ----------
      Separate from the quiz modes. Never touches state.mode, stars or streak.
      Order: the seven natural notes in a shuffled bag (each friend once per
-     round, never the same friend twice in a row). Tap = note + burst, then the
-     next friend pops in. */
+     round, never the same friend twice in a row).
+     Each card pops in, SAYS its letter, then plays its note, and repeats
+     "letter, note" every CARD_CYCLE_MS while it waits (audio was unlocked by
+     the menu tap). Tap = note + letter + huge celebration, then the next friend. */
   const CARD_IDS = MODE_NOTES.naturals.slice();
-  const CARD_HOLD_MS = 1150;
+  const CARD_HOLD_MS = 1500;
   const CARD_LEAVE_MS = 260;
+  const CARD_FIRST_SAY_MS = 420;
+  const CARD_NOTE_AFTER_SAY_MS = 800;
+  const CARD_CYCLE_MS = 3400;
   const EXIT_HOLD_MS = 600;
+  const RAINBOW = ["#ff4d6d", "#ff9f1c", "#ffd23f", "#5be37d", "#3ec9ff", "#8a6bff", "#ff6fd8"];
+  const CHEERS = ["Yay!", "Wow!", "Yes!", "Hooray!", "Great!", "Woo-hoo!"];
+  const voices = {};
+  let cardVoice = null;
   let cardBag = [];
   let cardLast = null;
   let cardEl = null;
-  let cardBusy = false;
   let cardTimers = [];
+  let cardLoopTimers = [];
   let cardsRunning = false;
 
   function cardLater(ms, fn) {
@@ -601,10 +610,36 @@
     return id;
   }
 
+  function loopLater(ms, fn) {
+    const id = setTimeout(() => {
+      cardLoopTimers = cardLoopTimers.filter((x) => x !== id);
+      fn();
+    }, ms);
+    cardLoopTimers.push(id);
+    return id;
+  }
+
+  function clearLoopTimers() {
+    cardLoopTimers.forEach(clearTimeout);
+    cardLoopTimers = [];
+  }
+
   function clearCardTimers() {
     cardTimers.forEach(clearTimeout);
     cardTimers = [];
+    clearLoopTimers();
   }
+
+  function resumeCtx() {
+    try {
+      if (audioCtx && audioCtx.state !== "running") {
+        const p = audioCtx.resume();
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
 
   function nextCardId() {
     if (!cardBag.length) {
@@ -622,7 +657,7 @@
     return id;
   }
 
-  function playCardNote(id) {
+  function playCardNote(id, vol) {
     const buf = buffers[id];
     if (!buf || !audioCtx) return;
     stopSound();
@@ -630,7 +665,7 @@
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
       const gain = audioCtx.createGain();
-      gain.gain.value = 1;
+      gain.gain.value = vol == null ? 1 : vol;
       src.connect(gain);
       gain.connect(masterGain);
       currentVoice = { src, gain, id, token: actionToken };
@@ -639,26 +674,134 @@
     } catch (e) { /* ignore */ }
   }
 
+  function stopCardVoice() {
+    if (!cardVoice) return;
+    try { cardVoice.onended = null; cardVoice.stop(); } catch (e) { /* ignore */ }
+    cardVoice = null;
+  }
+
+  function sayCardLetter(id, vol) {
+    const buf = voices[id];
+    if (!buf || !audioCtx) return;
+    stopCardVoice();
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol == null ? 1 : vol;
+      src.connect(gain);
+      gain.connect(masterGain);
+      src.onended = () => { if (cardVoice === src) cardVoice = null; };
+      cardVoice = src;
+      src.start(0);
+    } catch (e) { /* ignore */ }
+  }
+
+  async function loadCardVoices() {
+    await Promise.all(CARD_IDS.map(async (id) => {
+      if (voices[id]) return;
+      try {
+        voices[id] = await decodeFromUrls(["audio/voice/" + id + ".m4a", "audio/voice/" + id + ".mp3"]);
+      } catch (e) { /* the note alone still works */ }
+    }));
+  }
+
+  /* One rhythmic beat: pump the friend and letter, send out rainbow shock rings. */
+  function cardBeat(card) {
+    card.classList.remove("beat");
+    void card.offsetWidth;
+    card.classList.add("beat");
+    const waves = card.querySelector(".solo-waves");
+    if (!waves) return;
+    const w = document.createElement("i");
+    w.style.setProperty("--wc", RAINBOW[Math.floor(Math.random() * RAINBOW.length)]);
+    waves.appendChild(w);
+    setTimeout(() => { if (w.parentNode) w.parentNode.removeChild(w); }, 1300);
+  }
+
+  function sayAndPlay(card, id) {
+    if (!cardsRunning || cardEl !== card || card.classList.contains("tapped")) return;
+    resumeCtx();
+    sayCardLetter(id, 1);
+    card.classList.add("talking");
+    loopLater(CARD_NOTE_AFTER_SAY_MS, () => {
+      if (cardEl !== card || card.classList.contains("tapped")) return;
+      card.classList.remove("talking");
+      playCardNote(id, 1);
+      cardBeat(card);
+    });
+    if (!testMode) loopLater(CARD_CYCLE_MS, () => sayAndPlay(card, id));
+  }
+
+  function makeFloaters(card) {
+    const layer = card.querySelector(".solo-floaters");
+    const kinds = ["bub", "bub", "star", "star", "dia", "ring", "heart"];
+    let html = "";
+    for (let i = 0; i < 26; i++) {
+      const k = kinds[i % kinds.length];
+      const sz = Math.round(rand(14, 56));
+      html += '<i class="fl ' + k + '" style="left:' + rand(2, 96).toFixed(1) + '%;--sz:' + sz + 'px;--dur:' + rand(5, 10).toFixed(1) +
+        's;--del:-' + rand(0, 9).toFixed(1) + 's;--sw:' + Math.round(rand(-70, 70)) + 'px;--fc:' + RAINBOW[i % RAINBOW.length] + '"></i>';
+    }
+    for (let i = 0; i < 12; i++) {
+      const ang = rand(0, Math.PI * 2);
+      const r = rand(22, 46);
+      html += '<i class="tw" style="left:' + (50 + Math.cos(ang) * r * 0.85).toFixed(1) + '%;top:' + (44 + Math.sin(ang) * r * 0.8).toFixed(1) +
+        '%;--sz:' + Math.round(rand(14, 34)) + 'px;--dur:' + rand(0.9, 1.7).toFixed(2) + 's;--del:-' + rand(0, 1.6).toFixed(2) + 's"></i>';
+    }
+    layer.innerHTML = html;
+  }
+
   function cardBurst(card, color) {
     const layer = card.querySelector(".solo-burst");
     if (!layer) return;
-    const palette = [color, "#f0b400", "#ffffff", "#ff6f9c", "#4DA6E8"];
-    for (let i = 0; i < 22; i++) {
+    const palette = [color].concat(RAINBOW).concat(["#ffffff", "#ffffff"]);
+    const shapes = ["", "", "sq", "rb", "st"];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 64; i++) {
       const s = document.createElement("span");
-      const ang = (i / 22) * Math.PI * 2 + Math.random() * 0.3;
-      const dist = 90 + Math.random() * 130;
-      s.style.setProperty("--dx", Math.cos(ang) * dist + "px");
-      s.style.setProperty("--dy", Math.sin(ang) * dist + "px");
-      s.style.setProperty("--rot", Math.round(Math.random() * 360) + "deg");
-      s.style.setProperty("--s", (0.7 + Math.random() * 0.9).toFixed(2));
+      const ang = (i / 64) * Math.PI * 2 + rand(-0.2, 0.2);
+      const dist = rand(120, 330);
+      s.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(0) + "px");
+      s.style.setProperty("--dy", (Math.sin(ang) * dist * 0.9 - 50).toFixed(0) + "px");
+      s.style.setProperty("--rot", Math.round(rand(-720, 720)) + "deg");
+      s.style.setProperty("--s", rand(0.7, 1.6).toFixed(2));
+      s.style.setProperty("--d", rand(0.9, 1.5).toFixed(2) + "s");
       s.style.background = palette[i % palette.length];
-      if (i % 3 === 0) s.className = "star";
-      layer.appendChild(s);
+      const shape = shapes[i % shapes.length];
+      if (shape) s.className = shape;
+      frag.appendChild(s);
+    }
+    for (let i = 0; i < 10; i++) {
+      const s = document.createElement("span");
+      const ang = (i / 10) * Math.PI * 2 + rand(-0.15, 0.15);
+      const dist = rand(150, 300);
+      s.className = "bigstar";
+      s.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(0) + "px");
+      s.style.setProperty("--dy", (Math.sin(ang) * dist * 0.9 - 40).toFixed(0) + "px");
+      s.style.setProperty("--rot", Math.round(rand(-360, 360)) + "deg");
+      s.style.setProperty("--sz", Math.round(rand(40, 84)) + "px");
+      s.style.background = i % 2 ? "#ffd23f" : "#ffffff";
+      frag.appendChild(s);
+    }
+    layer.appendChild(frag);
+    const cheer = card.querySelector(".solo-yay");
+    if (cheer) cheer.textContent = CHEERS[Math.floor(Math.random() * CHEERS.length)];
+    const waves = card.querySelector(".solo-waves");
+    if (waves) {
+      for (let i = 0; i < 3; i++) {
+        const w = document.createElement("i");
+        w.className = "big";
+        w.style.setProperty("--wc", RAINBOW[(i * 2 + Math.floor(rand(0, 7))) % RAINBOW.length]);
+        w.style.animationDelay = (i * 0.12) + "s";
+        waves.appendChild(w);
+      }
     }
   }
 
   function showCard() {
     if (!cardsRunning) return;
+    clearLoopTimers();
     const id = nextCardId();
     const n = NOTE_BY_ID[id];
     const stage = $("cards-stage");
@@ -670,35 +813,44 @@
     card.setAttribute("aria-label", n.name + ". Tap me!");
     card.style.setProperty("--c", n.color);
     card.innerHTML =
-      '<span class="solo-bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' +
-      '<span class="solo-art">' + friendArt(n) + '</span>' +
-      '<span class="solo-label">' + n.name + '</span>' +
-      '<span class="solo-ring" aria-hidden="true"></span>' +
-      '<span class="solo-burst" aria-hidden="true"></span>';
+      '<span class="solo-bg" aria-hidden="true">' +
+        '<span class="solo-hue h1"></span><span class="solo-hue h2"></span>' +
+        '<span class="solo-rays"></span><span class="solo-rays r2"></span>' +
+        '<span class="solo-floaters"></span>' +
+      '</span>' +
+      '<span class="solo-content">' +
+        '<span class="solo-art">' +
+          '<span class="solo-glow" aria-hidden="true"></span>' +
+          '<span class="solo-ringwrap" aria-hidden="true"><span class="solo-rainring"></span></span>' +
+          '<span class="solo-dance"><span class="solo-spin">' + friendArt(n) + '</span></span>' +
+          '<span class="solo-waves" aria-hidden="true"></span>' +
+          '<span class="solo-burst" aria-hidden="true"></span>' +
+        '</span>' +
+        '<span class="solo-label" data-t="' + n.name + '"><span class="t">' + n.name + '</span></span>' +
+        '<span class="solo-yay" aria-hidden="true"></span>' +
+      '</span>' +
+      '<span class="solo-flash" aria-hidden="true"></span>';
+    makeFloaters(card);
     stage.appendChild(card);
     cardEl = card;
-    cardBusy = true;
-    const ready = () => {
-      if (cardEl !== card) return;
-      card.classList.remove("entering");
-      card.classList.add("idle");
-      cardBusy = false;
-    };
-    cardLater(560, ready);
-    /* A tap during the pop-in still counts. */
+    cardLater(900, () => { if (cardEl === card) card.classList.remove("entering"); });
     card.addEventListener("click", () => onCardTap(card, id));
+    /* Say the letter and ring the note before anyone touches anything. */
+    loopLater(CARD_FIRST_SAY_MS, () => sayAndPlay(card, id));
   }
 
   function onCardTap(card, id) {
     if (!cardsRunning || cardEl !== card || card.classList.contains("tapped") || card.classList.contains("leaving")) return;
     if (!unlocked) return;
-    cardBusy = true;
-    card.classList.remove("entering", "idle");
+    resumeCtx();
+    clearLoopTimers();
+    card.classList.remove("entering", "talking", "beat");
     void card.offsetWidth;
     card.classList.add("tapped");
-    playCardNote(id);
+    playCardNote(id, 0.9);
+    sayCardLetter(id, 1);
     cardBurst(card, (NOTE_BY_ID[id] || {}).color || "#f0b400");
-    try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) { /* ignore */ }
+    try { if (navigator.vibrate) navigator.vibrate([25, 30, 40]); } catch (e) { /* ignore */ }
     cardLater(CARD_HOLD_MS, () => {
       if (cardEl !== card) return;
       card.classList.add("leaving");
@@ -711,7 +863,7 @@
     picks.forEach((el) => { el.disabled = true; });
     try {
       await unlockAudio();
-      await loadAllAudio();
+      await Promise.all([loadAllAudio(), loadCardVoices()]);
     } catch (err) {
       picks.forEach((el) => { el.disabled = false; });
       console.error(err);
@@ -736,8 +888,8 @@
     cardsRunning = false;
     clearCardTimers();
     stopSound();
+    stopCardVoice();
     cardEl = null;
-    cardBusy = false;
     $("cards-stage").innerHTML = "";
     beginAction();
     updatePicker();
@@ -835,6 +987,7 @@
     startCards: () => startCards(),
     exitCards: () => exitCards(),
     cardNote: () => (cardEl ? cardEl.dataset.note : null),
+    cardVoices: () => Object.keys(voices),
     tapCard: () => { if (cardEl) onCardTap(cardEl, cardEl.dataset.note); },
     tap: (id) => onTap(id),
     unlockedIds: () => PLAYABLE.slice(),
