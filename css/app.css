@@ -38,6 +38,8 @@
 html, body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  max-width: 100%;
   height: 100%;
   height: 100vh;
   height: -webkit-fill-available;
@@ -47,6 +49,7 @@ html, body {
   max-height: -webkit-fill-available;
   max-height: 100dvh;
   overflow: hidden;
+  overflow-x: hidden;
   overscroll-behavior: none;
   background: var(--bg);
   color: var(--ink);
@@ -61,6 +64,8 @@ button { font: inherit; color: inherit; }
 
 #app {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 100%;
   height: 100vh;
   height: -webkit-fill-available;
@@ -74,9 +79,9 @@ button { font: inherit; color: inherit; }
   flex-direction: column;
   box-sizing: border-box;
   padding-top: calc(var(--safe-t) + 8px);
-  padding-right: calc(var(--safe-r) + 16px);
-  padding-bottom: calc(var(--safe-b) + 2px);
-  padding-left: calc(var(--safe-l) + 16px);
+  padding-right: calc(var(--safe-r) + 8px);
+  padding-bottom: calc(var(--safe-b) + 8px);
+  padding-left: calc(var(--safe-l) + 8px);
   overflow: hidden;
   background:
     radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 50%),
@@ -85,7 +90,7 @@ button { font: inherit; color: inherit; }
 }
 
 [hidden] { display: none !important; }
-.screen { display: none; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; }
+.screen { display: none; flex: 1; min-height: 0; min-width: 0; max-width: 100%; width: 100%; flex-direction: column; overflow: hidden; }
 .screen.start { overflow: auto; }
 .screen.active { display: flex; }
 
@@ -216,69 +221,90 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
-/* ----- Board: fill the space under the HUD; cards fill their cells ----- */
+/* ----- Board: pack ~3:4 cards, center them, leave equal inset for scale+ring -----
+   v6g stretched cards to fill the row height (tall pills, small-looking art) and
+   sized them with width: calc(100%/1.05) flush to #app's content box. .screen
+   overflow:hidden then clipped the rightmost card's scale(1.05)+5px ring, while
+   the unscaled left card still showed ~18px of padding — looking asymmetric.
+   Grid tracks are minmax(0, 1fr) so a 512px image cannot inflate min-content. */
 .board-wrap {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
   overflow: visible;
-  padding: 0;
+  padding: 12px;
+  box-sizing: border-box;
+  container-type: size;
+  container-name: board;
 }
 .board {
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 0;
+  justify-content: center;
+  align-items: stretch;
+  gap: 10px;
   overflow: visible;
 }
 .group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-height: 0;
-  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
   width: 100%;
   overflow: visible;
 }
-.naturals { flex: 1 1 0; min-height: 0; }
+.naturals { flex: 0 1 auto; min-height: 0; min-width: 0; }
 .group-row {
   display: grid;
   gap: 8px;
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-height: 0;
   min-width: 0;
-  align-items: stretch;
-  justify-items: stretch;
+  max-width: 100%;
+  width: 100%;
+  align-items: center;
+  justify-items: center;
   overflow: visible;
   padding: 0;
 }
-.group-row.four { grid-template-columns: repeat(4, 1fr); }
+.group-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .group-row.three {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   width: 75%;
   max-width: 100%;
   align-self: center;
 }
-.group-row.five { grid-template-columns: repeat(5, 1fr); }
-.group-row.six { grid-template-columns: repeat(6, 1fr); }
+.group-row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.group-row.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
 @media (orientation: landscape) {
   .hud { gap: 6px; }
   .board[data-count="7"] .naturals .group-row { display: contents; }
   .board[data-count="7"] .naturals {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 8px;
-    flex: 1 1 0;
+    flex: 0 1 auto;
     width: 100%;
-    height: 100%;
+    height: auto;
+    max-height: 100%;
     min-height: 0;
-    align-items: stretch;
-    justify-items: stretch;
+    min-width: 0;
+    align-items: center;
+    justify-items: center;
     overflow: visible;
     padding: 0;
   }
@@ -287,30 +313,43 @@ button { font: inherit; color: inherit; }
 .friend {
   appearance: none;
   border: 0;
-  margin: 0;
-  padding: 6px;
+  margin: 0 auto;
+  padding: 4px 0 6px;
   border-radius: var(--radius);
   background: var(--card);
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 2px;
   min-width: 0;
   min-height: 0;
-  width: calc(100% / 1.05);
-  height: calc((100% - 22px) / 1.05);
+  width: 100%;
   max-width: 100%;
-  max-height: 100%;
-  margin: auto;
+  height: auto;
+  box-sizing: border-box;
   cursor: pointer;
   transition: transform 0.22s ease, box-shadow 0.28s ease, filter 0.16s ease, opacity 0.2s ease;
   position: relative;
   overflow: hidden;
 }
+/* Two packed rows must fit in the board; shrink width (and therefore square art) if needed. */
+@supports (width: 1cqh) {
+  .friend {
+    width: min(100%, calc((100cqh - 10px - 56px) / 2 / 0.92));
+  }
+  @media (orientation: landscape) {
+    .board[data-count="7"] .friend {
+      width: min(100%, calc((100cqh - 28px) / 0.92));
+    }
+  }
+}
 .friend .art {
-  width: 100%;
-  flex: 1;
+  width: 92%;
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+  min-width: 0;
   min-height: 0;
   display: flex;
   align-items: center;
@@ -429,7 +468,14 @@ button { font: inherit; color: inherit; }
   pointer-events: none;
   display: block;
 }
-.friend .art img { width: 92%; height: 92%; }
+.friend .art img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  object-fit: contain;
+}
 
 .board[data-count="12"] .label { font-size: clamp(0.7rem, 2.6vw, 1rem); }
 
@@ -523,18 +569,3 @@ button { font: inherit; color: inherit; }
   .logo-bubble { width: 64px; height: 64px; }
 }
 
-.board[data-count="12"] {
-  justify-content: stretch;
-  gap: 8px;
-}
-.board[data-count="12"] .naturals {
-  flex: 1 1 0;
-  min-height: 0;
-  gap: 8px;
-  width: 100%;
-}
-.board[data-count="12"] .group-row.six {
-  flex: 1 1 0;
-  height: auto;
-  min-height: 0;
-}
