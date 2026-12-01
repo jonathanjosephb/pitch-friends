@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6h";
+  const APP_VERSION = "6i";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -410,25 +410,12 @@
     const board = $("board");
     const ids = PLAYABLE.slice();
     const byId = (id) => friendButton(NOTE_BY_ID[id]);
-    const btns = ids.map(byId);
-    if (state.mode === "chromatic" && ids.length === 12) {
-      board.innerHTML =
-        '<div class="group naturals chromatic">' +
-          '<div class="group-row six">' + btns.slice(0, 6).join("") + "</div>" +
-          '<div class="group-row six">' + btns.slice(6).join("") + "</div>" +
-        "</div>";
-    } else if (ids.length === 7) {
-      const ordered = DEFAULT_PLAYABLE.filter((id) => ids.indexOf(id) >= 0);
-      const orderedBtns = ordered.map(byId);
-      board.innerHTML =
-        '<div class="group naturals">' +
-          '<div class="group-row four">' + orderedBtns.slice(0, 4).join("") + "</div>" +
-          '<div class="group-row three">' + orderedBtns.slice(4).join("") + "</div>" +
-        "</div>";
-    } else {
-      board.innerHTML = '<div class="group naturals"><div class="group-row playable">' + btns.join("") + "</div></div>";
-    }
-    board.setAttribute("data-count", String(ids.length));
+    const order = (ids.length === 7)
+      ? DEFAULT_PLAYABLE.filter((id) => ids.indexOf(id) >= 0)
+      : ids;
+    board.innerHTML = order.map(byId).join("");
+    board.setAttribute("data-count", String(order.length));
+    board.setAttribute("data-mode", state.mode === "chromatic" ? "chromatic" : "naturals");
     board.querySelectorAll(".friend").forEach((btn) => {
       btn.addEventListener("click", () => onTap(btn.dataset.note));
     });
