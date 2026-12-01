@@ -1,15 +1,15 @@
 /* Pitch Friends service worker — network-first for the app shell so iPhone
    updates reliably; cache-first for audio and icons. Offline fallback. */
-const VERSION = 'pitch-friends-v6k';
+const VERSION = 'pitch-friends-v6l';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './apple-touch-icon.png',
   './css/app.css',
-  './css/app.css?v=6k',
+  './css/app.css?v=6l',
   './js/app.js',
-  './js/app.js?v=6k',
+  './js/app.js?v=6l',
   './audio/notes.json',
   './audio/stages.json',
   './audio/C4.m4a', './audio/C4.mp3',
