@@ -26,8 +26,12 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6b";
+  const APP_VERSION = "6c";
   const STREAK_SHOW = 3;
+  const HIGHLIGHT_MIN_MS = 1200;
+  const HIGHLIGHT_HOLD_MS = 300;
+  const CORRECT_HOLD_MS = 1400;
+  const NEXT_NOTE_GAP_MS = 200;
 
   function normalizeMode(mode) {
     return mode === "chromatic" ? "chromatic" : "naturals";
@@ -73,6 +77,9 @@
   let testMode = false;
   let currentScreen = "start";
   let configReady = false;
+  let actionToken = 0;
+  let highlightTimer = 0;
+  let roundTimer = 0;
 
 
   const $ = (id) => document.getElementById(id);
@@ -298,10 +305,47 @@
     await Promise.all(jobs);
   }
 
+  function cancelRoundTimers() {
+    if (highlightTimer) { clearTimeout(highlightTimer); highlightTimer = 0; }
+    if (roundTimer) { clearTimeout(roundTimer); roundTimer = 0; }
+  }
+
+  function beginAction() {
+    actionToken += 1;
+    cancelRoundTimers();
+    return actionToken;
+  }
+
+  function isCurrent(token) {
+    return token === actionToken;
+  }
+
+  function schedule(token, ms, fn) {
+    const delay = Math.max(0, ms);
+    const id = setTimeout(() => {
+      if (roundTimer === id) roundTimer = 0;
+      if (!isCurrent(token)) return;
+      fn();
+    }, delay);
+    roundTimer = id;
+    return id;
+  }
+
+  function noteDurationMs(id) {
+    const buf = buffers[id];
+    const ms = buf && buf.duration ? Math.round(buf.duration * 1000) : 0;
+    return Math.max(HIGHLIGHT_MIN_MS, ms);
+  }
+
+  function highlightMs(id) {
+    return noteDurationMs(id) + HIGHLIGHT_HOLD_MS;
+  }
+
   function stopSound() {
     if (!currentVoice || !audioCtx) { currentVoice = null; return; }
     const { src, gain } = currentVoice;
     currentVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
     try {
       const t = audioCtx.currentTime;
       gain.gain.cancelScheduledValues(t);
@@ -311,10 +355,12 @@
     } catch (e) { /* already stopped */ }
   }
 
-  function playNote(id) {
-    if (PLAYABLE.indexOf(id) < 0) return;
+  function playNote(id, opts) {
+    opts = opts || {};
+    if (PLAYABLE.indexOf(id) < 0) return 0;
     const buf = buffers[id];
-    if (!buf || !audioCtx) return;
+    if (!buf || !audioCtx) return 0;
+    const token = (opts.token != null) ? opts.token : beginAction();
     stopSound();
     const src = audioCtx.createBufferSource();
     src.buffer = buf;
@@ -322,13 +368,22 @@
     gain.gain.value = 1;
     src.connect(gain);
     gain.connect(masterGain);
-    currentVoice = { src, gain, id };
+    currentVoice = { src, gain, id, token };
     src.onended = () => {
       if (currentVoice && currentVoice.src === src) currentVoice = null;
-      clearPlaying();
+      /* Highlight is owned by the action token / highlightTimer, not onended. */
     };
     src.start(0);
-    markPlaying(id);
+    markPlaying(id, { celebrate: !!opts.celebrate });
+    const lit = highlightMs(id);
+    if (!opts.keepUntilNext) {
+      highlightTimer = setTimeout(() => {
+        highlightTimer = 0;
+        if (!isCurrent(token)) return;
+        clearPlaying();
+      }, lit);
+    }
+    return lit;
   }
 
   /* ---------- Board / HUD ---------- */
@@ -385,34 +440,37 @@
   }
 
   function clearPlaying() {
-    document.querySelectorAll(".friend.playing").forEach((el) => el.classList.remove("playing"));
+    document.querySelectorAll(".friend.playing, .friend.yes").forEach((el) => {
+      el.classList.remove("playing", "yes");
+    });
   }
 
-  function markPlaying(id) {
-    clearPlaying();
-    const el = friendEl(id);
-    if (el) el.classList.add("playing");
-  }
-
-  function celebrateTap(id) {
+  function markPlaying(id, opts) {
+    opts = opts || {};
+    document.querySelectorAll(".friend.playing, .friend.yes").forEach((el) => {
+      if (el.dataset.note !== id) el.classList.remove("playing", "yes");
+    });
     const el = friendEl(id);
     if (!el) return;
-    el.classList.add("yes");
-    const sparks = el.querySelector(".sparks");
-    if (sparks) {
-      sparks.innerHTML = "";
-      for (let i = 0; i < 8; i++) {
-        const s = document.createElement("span");
-        const ang = (i / 8) * Math.PI * 2;
-        s.style.setProperty("--dx", Math.cos(ang) * 46 + "px");
-        s.style.setProperty("--dy", Math.sin(ang) * 46 + "px");
-        s.style.left = "50%";
-        s.style.top = "40%";
-        s.style.background = (NOTE_BY_ID[id] || {}).color || "#f0b400";
-        sparks.appendChild(s);
+    if (!el.classList.contains("playing")) el.classList.add("playing");
+    if (opts.celebrate) {
+      if (!el.classList.contains("yes")) el.classList.add("yes");
+      const sparks = el.querySelector(".sparks");
+      if (sparks && !sparks.childElementCount) {
+        for (let i = 0; i < 8; i++) {
+          const s = document.createElement("span");
+          const ang = (i / 8) * Math.PI * 2;
+          s.style.setProperty("--dx", Math.cos(ang) * 46 + "px");
+          s.style.setProperty("--dy", Math.sin(ang) * 46 + "px");
+          s.style.left = "50%";
+          s.style.top = "40%";
+          s.style.background = (NOTE_BY_ID[id] || {}).color || "#f0b400";
+          sparks.appendChild(s);
+        }
       }
+    } else if (el.classList.contains("yes")) {
+      el.classList.remove("yes");
     }
-    later(700, () => el.classList.remove("yes"));
   }
 
   function updateHud() {
@@ -450,10 +508,14 @@
   }
 
   function nextFind() {
+    const token = beginAction();
     targetId = pickTarget();
-    findBusy = false;
-    later(testMode ? 0 : 280, () => {
-      if (targetId && currentScreen === "play") playNote(targetId);
+    findBusy = true;
+    schedule(token, NEXT_NOTE_GAP_MS, () => {
+      if (targetId && currentScreen === "play") {
+        playNote(targetId, { token: token });
+      }
+      findBusy = false;
     });
   }
 
@@ -469,17 +531,18 @@
       saveState();
       updateHud();
       popScore();
-      playNote(id);
-      celebrateTap(id);
-      later(testMode ? 0 : 700, () => {
-        findBusy = false;
+      const token = beginAction();
+      const lit = playNote(id, { token: token, celebrate: true, keepUntilNext: true });
+      const wait = Math.max(CORRECT_HOLD_MS, lit || 0);
+      schedule(token, wait, () => {
         if (currentScreen === "play") nextFind();
       });
     } else {
       state.streak = 0;
       saveState();
       updateHud();
-      playNote(targetId);
+      const token = beginAction();
+      playNote(targetId, { token: token });
     }
   }
 
@@ -498,6 +561,7 @@
       return;
     }
     cards.forEach((el) => { el.disabled = false; });
+    beginAction();
     findBusy = false;
     renderBoard();
     updateHud();
@@ -510,10 +574,13 @@
     el.addEventListener("click", () => startGame(el.getAttribute("data-mode")));
   });
   $("btn-replay").addEventListener("click", () => {
+    if (findBusy) return;
     if (targetId && currentScreen === "play") playNote(targetId);
   });
   $("btn-modes").addEventListener("click", () => {
+    beginAction();
     stopSound();
+    clearPlaying();
     findBusy = false;
     targetId = null;
     updatePicker();
@@ -579,7 +646,7 @@
     getScreen: () => currentScreen,
     buffers: () => Object.keys(buffers),
     isBusy: () => !!findBusy,
-    isCelebrating: () => false,
+    isCelebrating: () => !!document.querySelector(".friend.yes"),
     startGame: (mode) => startGame(mode),
     tap: (id) => onTap(id),
     unlockedIds: () => PLAYABLE.slice(),
@@ -588,7 +655,18 @@
     noteName: (id) => (NOTE_BY_ID[id] || {}).name,
     playable: () => PLAYABLE.slice(),
     mode: () => state.mode,
-    goToPicker: () => $("btn-modes").click()
+    goToPicker: () => $("btn-modes").click(),
+    highlighted: () => [...document.querySelectorAll(".friend.playing")].map((el) => el.dataset.note),
+    celebrated: () => [...document.querySelectorAll(".friend.yes")].map((el) => el.dataset.note),
+    noteDurationMs: (id) => noteDurationMs(id),
+    highlightMs: (id) => highlightMs(id),
+    timings: () => ({
+      min: HIGHLIGHT_MIN_MS,
+      hold: HIGHLIGHT_HOLD_MS,
+      correct: CORRECT_HOLD_MS,
+      gap: NEXT_NOTE_GAP_MS
+    }),
+    actionToken: () => actionToken
   };
 
   const boot = loadConfig().then(() => loadAllAudio());
