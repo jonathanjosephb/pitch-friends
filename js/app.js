@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6i";
+  const APP_VERSION = "6j";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -85,7 +85,8 @@
   const $ = (id) => document.getElementById(id);
   const screens = {
     start: $("screen-start"),
-    play: $("screen-play")
+    play: $("screen-play"),
+    cards: $("screen-cards")
   };
 
   function later(ms, fn) {
@@ -556,7 +557,7 @@
   }
 
   /* ---------- Events ---------- */
-  document.querySelectorAll(".mode-card").forEach((el) => {
+  document.querySelectorAll(".mode-card[data-mode]").forEach((el) => {
     el.addEventListener("click", () => startGame(el.getAttribute("data-mode")));
   });
   $("btn-replay").addEventListener("click", () => {
@@ -573,6 +574,202 @@
     fillStartStats();
     showScreen("start");
   });
+
+  /* ---------- Friend cards: one full-screen animated card at a time ----------
+     Separate from the quiz modes. Never touches state.mode, stars or streak.
+     Order: the seven natural notes in a shuffled bag (each friend once per
+     round, never the same friend twice in a row). Tap = note + burst, then the
+     next friend pops in. */
+  const CARD_IDS = MODE_NOTES.naturals.slice();
+  const CARD_HOLD_MS = 1150;
+  const CARD_LEAVE_MS = 260;
+  const EXIT_HOLD_MS = 600;
+  let cardBag = [];
+  let cardLast = null;
+  let cardEl = null;
+  let cardBusy = false;
+  let cardTimers = [];
+  let cardsRunning = false;
+
+  function cardLater(ms, fn) {
+    const t = testMode ? Math.min(ms, 30) : ms;
+    const id = setTimeout(() => {
+      cardTimers = cardTimers.filter((x) => x !== id);
+      fn();
+    }, t);
+    cardTimers.push(id);
+    return id;
+  }
+
+  function clearCardTimers() {
+    cardTimers.forEach(clearTimeout);
+    cardTimers = [];
+  }
+
+  function nextCardId() {
+    if (!cardBag.length) {
+      cardBag = CARD_IDS.slice();
+      for (let i = cardBag.length - 1; i > 0; i--) {
+        const k = Math.floor(Math.random() * (i + 1));
+        const tmp = cardBag[i]; cardBag[i] = cardBag[k]; cardBag[k] = tmp;
+      }
+      if (cardBag[cardBag.length - 1] === cardLast && cardBag.length > 1) {
+        const tmp = cardBag[0]; cardBag[0] = cardBag[cardBag.length - 1]; cardBag[cardBag.length - 1] = tmp;
+      }
+    }
+    const id = cardBag.pop();
+    cardLast = id;
+    return id;
+  }
+
+  function playCardNote(id) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return;
+    stopSound();
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 1;
+      src.connect(gain);
+      gain.connect(masterGain);
+      currentVoice = { src, gain, id, token: actionToken };
+      src.onended = () => { if (currentVoice && currentVoice.src === src) currentVoice = null; };
+      src.start(0);
+    } catch (e) { /* ignore */ }
+  }
+
+  function cardBurst(card, color) {
+    const layer = card.querySelector(".solo-burst");
+    if (!layer) return;
+    const palette = [color, "#f0b400", "#ffffff", "#ff6f9c", "#4DA6E8"];
+    for (let i = 0; i < 22; i++) {
+      const s = document.createElement("span");
+      const ang = (i / 22) * Math.PI * 2 + Math.random() * 0.3;
+      const dist = 90 + Math.random() * 130;
+      s.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+      s.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+      s.style.setProperty("--rot", Math.round(Math.random() * 360) + "deg");
+      s.style.setProperty("--s", (0.7 + Math.random() * 0.9).toFixed(2));
+      s.style.background = palette[i % palette.length];
+      if (i % 3 === 0) s.className = "star";
+      layer.appendChild(s);
+    }
+  }
+
+  function showCard() {
+    if (!cardsRunning) return;
+    const id = nextCardId();
+    const n = NOTE_BY_ID[id];
+    const stage = $("cards-stage");
+    stage.innerHTML = "";
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "solo-card entering";
+    card.dataset.note = id;
+    card.setAttribute("aria-label", n.name + ". Tap me!");
+    card.style.setProperty("--c", n.color);
+    card.innerHTML =
+      '<span class="solo-bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' +
+      '<span class="solo-art">' + friendArt(n) + '</span>' +
+      '<span class="solo-label">' + n.name + '</span>' +
+      '<span class="solo-ring" aria-hidden="true"></span>' +
+      '<span class="solo-burst" aria-hidden="true"></span>';
+    stage.appendChild(card);
+    cardEl = card;
+    cardBusy = true;
+    const ready = () => {
+      if (cardEl !== card) return;
+      card.classList.remove("entering");
+      card.classList.add("idle");
+      cardBusy = false;
+    };
+    cardLater(560, ready);
+    /* A tap during the pop-in still counts. */
+    card.addEventListener("click", () => onCardTap(card, id));
+  }
+
+  function onCardTap(card, id) {
+    if (!cardsRunning || cardEl !== card || card.classList.contains("tapped") || card.classList.contains("leaving")) return;
+    if (!unlocked) return;
+    cardBusy = true;
+    card.classList.remove("entering", "idle");
+    void card.offsetWidth;
+    card.classList.add("tapped");
+    playCardNote(id);
+    cardBurst(card, (NOTE_BY_ID[id] || {}).color || "#f0b400");
+    try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) { /* ignore */ }
+    cardLater(CARD_HOLD_MS, () => {
+      if (cardEl !== card) return;
+      card.classList.add("leaving");
+      cardLater(CARD_LEAVE_MS, () => { if (cardEl === card) showCard(); });
+    });
+  }
+
+  async function startCards() {
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    CARD_IDS.forEach((id) => { const n = NOTE_BY_ID[id]; if (n && n.image) { const im = new Image(); im.src = n.image; } });
+    clearCardTimers();
+    cardsRunning = true;
+    cardBag = [];
+    cardLast = null;
+    showScreen("cards");
+    showCard();
+  }
+
+  function exitCards() {
+    if (!cardsRunning) return;
+    cardsRunning = false;
+    clearCardTimers();
+    stopSound();
+    cardEl = null;
+    cardBusy = false;
+    $("cards-stage").innerHTML = "";
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireCards() {
+    $("mode-cards").addEventListener("click", () => startCards());
+    const btn = $("cards-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitCards(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && currentScreen === "cards") exitCards();
+    });
+  })();
 
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
@@ -597,6 +794,7 @@
     '<div class="logo-bubble">' + friendArt(NOTE_BY_ID.G4) + "</div>";
   $("preview-naturals").innerHTML = previewRow(MODE_NOTES.naturals);
   $("preview-chromatic").innerHTML = previewRow(MODE_NOTES.chromatic);
+  $("preview-cards").innerHTML = previewRow(["C4", "E4", "G4"]);
   updatePicker();
   fillStartStats();
 
@@ -634,6 +832,10 @@
     isBusy: () => !!findBusy,
     isCelebrating: () => !!document.querySelector(".friend.yes"),
     startGame: (mode) => startGame(mode),
+    startCards: () => startCards(),
+    exitCards: () => exitCards(),
+    cardNote: () => (cardEl ? cardEl.dataset.note : null),
+    tapCard: () => { if (cardEl) onCardTap(cardEl, cardEl.dataset.note); },
     tap: (id) => onTap(id),
     unlockedIds: () => PLAYABLE.slice(),
     version: () => APP_VERSION,
@@ -665,7 +867,9 @@
     if (params.get("mode")) applyMode(params.get("mode"));
     const hash = (location.hash || "#start").slice(1);
     boot.then(() => {
-      if (hash === "play" || hash === "game") {
+      if (hash === "cards") {
+        startCards();
+      } else if (hash === "play" || hash === "game") {
         renderBoard();
         updateHud();
         showScreen("play");
