@@ -26,12 +26,12 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6c";
+  const APP_VERSION = "6d";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
-  const CORRECT_HOLD_MS = 1400;
-  const NEXT_NOTE_GAP_MS = 200;
+  const CORRECT_HOLD_MS = 1000;
+  const NEXT_NOTE_GAP_MS = 100;
 
   function normalizeMode(mode) {
     return mode === "chromatic" ? "chromatic" : "naturals";
@@ -532,9 +532,8 @@
       updateHud();
       popScore();
       const token = beginAction();
-      const lit = playNote(id, { token: token, celebrate: true, keepUntilNext: true });
-      const wait = Math.max(CORRECT_HOLD_MS, lit || 0);
-      schedule(token, wait, () => {
+      playNote(id, { token: token, celebrate: true, keepUntilNext: true });
+      schedule(token, CORRECT_HOLD_MS, () => {
         if (currentScreen === "play") nextFind();
       });
     } else {
