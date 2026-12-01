@@ -74,9 +74,9 @@ button { font: inherit; color: inherit; }
   flex-direction: column;
   box-sizing: border-box;
   padding-top: calc(var(--safe-t) + 8px);
-  padding-right: calc(var(--safe-r) + 10px);
+  padding-right: calc(var(--safe-r) + 16px);
   padding-bottom: calc(var(--safe-b) + 2px);
-  padding-left: calc(var(--safe-l) + 10px);
+  padding-left: calc(var(--safe-l) + 16px);
   overflow: hidden;
   background:
     radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 50%),
@@ -268,7 +268,6 @@ button { font: inherit; color: inherit; }
 
 @media (orientation: landscape) {
   .hud { gap: 6px; }
-  .board-wrap { padding-left: 4px; padding-right: 4px; }
   .board[data-count="7"] .naturals .group-row { display: contents; }
   .board[data-count="7"] .naturals {
     display: grid;
@@ -299,12 +298,11 @@ button { font: inherit; color: inherit; }
   justify-content: center;
   min-width: 0;
   min-height: 0;
-  width: 100%;
-  height: calc((100% - 14px) / 1.05);
+  width: calc(100% / 1.05);
+  height: calc((100% - 22px) / 1.05);
   max-width: 100%;
   max-height: 100%;
-  margin-block: auto;
-  margin-inline: 0;
+  margin: auto;
   cursor: pointer;
   transition: transform 0.22s ease, box-shadow 0.28s ease, filter 0.16s ease, opacity 0.2s ease;
   position: relative;
