@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6o";
+  const APP_VERSION = "6p";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -580,9 +580,10 @@
      Separate from the quiz modes. Never touches state.mode, stars or streak.
      Order: the seven natural notes in a shuffled bag (each friend once per
      round, never the same friend twice in a row).
-     Each card pops in, SAYS its letter, then plays its note, and repeats
-     "letter, note" every CARD_CYCLE_MS while it waits (audio was unlocked by
-     the menu tap). Tap = note + letter + huge celebration, then the next friend. */
+     Each card pops in, plays its note on its own, and repeats the note every
+     CARD_CYCLE_MS while it waits (audio was unlocked by the menu tap). Tap =
+     note + huge celebration, then the next friend. Only jj's own note
+     recordings are ever played; there is no generated or spoken audio. */
   const CARD_IDS = MODE_NOTES.naturals.slice();
   const CARD_HOLD_MS = 1500;
   const CARD_LEAVE_MS = 260;
@@ -592,8 +593,6 @@
   const EXIT_HOLD_MS = 600;
   const RAINBOW = ["#ff4d6d", "#ff9f1c", "#ffd23f", "#5be37d", "#3ec9ff", "#8a6bff", "#ff6fd8"];
   const CHEERS = ["Yay!", "Wow!", "Yes!", "Hooray!", "Great!", "Woo-hoo!"];
-  const voices = {};
-  let cardVoice = null;
   let cardBag = [];
   let cardLast = null;
   let cardEl = null;
@@ -675,38 +674,6 @@
     } catch (e) { /* ignore */ }
   }
 
-  function stopCardVoice() {
-    if (!cardVoice) return;
-    try { cardVoice.onended = null; cardVoice.stop(); } catch (e) { /* ignore */ }
-    cardVoice = null;
-  }
-
-  function sayCardLetter(id, vol) {
-    const buf = voices[id];
-    if (!buf || !audioCtx) return;
-    stopCardVoice();
-    try {
-      const src = audioCtx.createBufferSource();
-      src.buffer = buf;
-      const gain = audioCtx.createGain();
-      gain.gain.value = vol == null ? 1 : vol;
-      src.connect(gain);
-      gain.connect(masterGain);
-      src.onended = () => { if (cardVoice === src) cardVoice = null; };
-      cardVoice = src;
-      src.start(0);
-    } catch (e) { /* ignore */ }
-  }
-
-  async function loadCardVoices() {
-    await Promise.all(CARD_IDS.map(async (id) => {
-      if (voices[id]) return;
-      try {
-        voices[id] = await decodeFromUrls(["audio/voice/" + id + ".m4a", "audio/voice/" + id + ".mp3"]);
-      } catch (e) { /* the note alone still works */ }
-    }));
-  }
-
   /* One rhythmic beat: pump the friend and letter, send out rainbow shock rings. */
   function cardBeat(card) {
     card.classList.remove("beat");
@@ -723,7 +690,6 @@
   function sayAndPlay(card, id) {
     if (!cardsRunning || cardEl !== card || card.classList.contains("tapped")) return;
     resumeCtx();
-    sayCardLetter(id, 1);
     card.classList.add("talking");
     loopLater(CARD_NOTE_AFTER_SAY_MS, () => {
       if (cardEl !== card || card.classList.contains("tapped")) return;
@@ -849,7 +815,6 @@
     void card.offsetWidth;
     card.classList.add("tapped");
     playCardNote(id, 0.9);
-    sayCardLetter(id, 1);
     cardBurst(card, (NOTE_BY_ID[id] || {}).color || "#f0b400");
     try { if (navigator.vibrate) navigator.vibrate([25, 30, 40]); } catch (e) { /* ignore */ }
     cardLater(CARD_HOLD_MS, () => {
@@ -864,7 +829,7 @@
     picks.forEach((el) => { el.disabled = true; });
     try {
       await unlockAudio();
-      await Promise.all([loadAllAudio(), loadCardVoices()]);
+      await loadAllAudio();
     } catch (err) {
       picks.forEach((el) => { el.disabled = false; });
       console.error(err);
@@ -889,7 +854,6 @@
     cardsRunning = false;
     clearCardTimers();
     stopSound();
-    stopCardVoice();
     cardEl = null;
     $("cards-stage").innerHTML = "";
     beginAction();
@@ -926,10 +890,10 @@
 
   /* ---------- Pop the Friends: a floating party, tap anywhere to pop ----------
      Fourth mode. Three giant friends drift around the screen. A tap ANYWHERE
-     pops the nearest friend (so there are no misses): it plays the friend's
-     letter voice plus jj's own note recording, bursts into confetti, and a new
+     pops the nearest friend (so there are no misses): it plays
+     jj's own note recording, bursts into confetti, and a new
      friend floats in. Five pops fill the star meter and set off a party burst.
-     If nobody taps, a hand points at a friend and its note and letter play
+     If nobody taps, a hand points at a friend and its note plays
      (hint after PARTY_HINT_MS; the friend pops itself after PARTY_AUTO_MS). */
   const PARTY_COUNT = 3;
   const PARTY_HINT_MS = 4000;
@@ -1135,8 +1099,7 @@
     partyFriends.forEach((o) => o.el.classList.toggle("hint", o === f));
     $("party-hand").classList.add("on");
     resumeCtx();
-    sayCardLetter(f.id, 1);
-    setTimeout(() => { if (partyRunning && partyHintFriend === f && !f.dead) playCardNote(f.id, 0.9); }, 800);
+    playCardNote(f.id, 0.9);
     partyIdleTimer = setTimeout(partyHint, PARTY_HINT_REPEAT_MS);
   }
 
@@ -1156,7 +1119,6 @@
     f.el.classList.remove("entering", "hint");
     f.el.classList.add("popped");
     playCardNote(f.id, 0.9);
-    sayCardLetter(f.id, 1);
     partyFx(cx, cy, (NOTE_BY_ID[f.id] || {}).color || "#f0b400", false);
     partyWord(cx, cy - f.size * 0.35, CHEERS[Math.floor(Math.random() * CHEERS.length)]);
     try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) { /* ignore */ }
@@ -1215,7 +1177,7 @@
     picks.forEach((el) => { el.disabled = true; });
     try {
       await unlockAudio();
-      await Promise.all([loadAllAudio(), loadCardVoices()]);
+      await loadAllAudio();
     } catch (err) {
       picks.forEach((el) => { el.disabled = false; });
       console.error(err);
@@ -1258,8 +1220,7 @@
     partyHintFriend = null;
     if (!silent) {
       stopSound();
-      stopCardVoice();
-      $("party-friends").innerHTML = "";
+        $("party-friends").innerHTML = "";
       $("party-fx").innerHTML = "";
       partyFriends = [];
       $("party-hand").classList.remove("on");
@@ -1393,7 +1354,6 @@
     partyTap: (x, y) => partyPointer(x, y),
     partyHint: () => partyHint(),
     cardNote: () => (cardEl ? cardEl.dataset.note : null),
-    cardVoices: () => Object.keys(voices),
     tapCard: () => { if (cardEl) onCardTap(cardEl, cardEl.dataset.note); },
     tap: (id) => onTap(id),
     unlockedIds: () => PLAYABLE.slice(),
