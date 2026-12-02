@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6p";
+  const APP_VERSION = "6q";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -87,7 +87,8 @@
     start: $("screen-start"),
     play: $("screen-play"),
     cards: $("screen-cards"),
-    party: $("screen-party")
+    party: $("screen-party"),
+    pals: $("screen-pals")
   };
 
   function later(ms, fn) {
@@ -1284,6 +1285,388 @@
     });
   })();
 
+  /* ---------- Wiggle Pals: seven brand-new characters that really move ----------
+     Fifth mode. Never touches state.mode, stars or streak. One big pal at a
+     time runs onto the stage and does its thing (Zorp jumps, Bolt dances, Boo
+     plays peekaboo, Twirl spins, Drummy drums, Cloudy makes rainbows, Rory
+     blasts off). Each pal is one of jj's seven note recordings (C D E F G A B):
+     the note rings on its own as the pal arrives and repeats every
+     PAL_CYCLE_MS until someone taps. A tap ANYWHERE on the screen sets off the
+     pal's big move, plays the note again and throws confetti, then the next pal
+     runs on. After all seven there is a finale: the whole gang on stage plays
+     the scale C D E F G A B. Only jj's own recordings ever play; no generated
+     or spoken audio. All art is drawn in code (js/pals-art.js). */
+  const PAL_CYCLE_MS = 3400;
+  const PAL_FIRST_NOTE_MS = 380;
+  const PAL_HOLD_MS = 2400;
+  const PAL_RETAP_HOLD_MS = 1700;
+  const PAL_LEAVE_MS = 520;
+  const PAL_HEAD = ["Yay!", "Wow!", "Yes!", "Hooray!", "Woo-hoo!", "Wheee!"];
+  let palsRunning = false;
+  let palBag = [];
+  let palLast = null;
+  let palEl = null;
+  let palId = null;
+  let palSide = 0;
+  let palCount = 0;
+  let palFinaleOn = false;
+  let palTimers = [];
+  let palLoop = [];
+  let palLeaveTimer = 0;
+  let palLog = [];
+
+  function palArt() { return window.PalsArt || null; }
+
+  function palLater(ms, fn) {
+    const id = setTimeout(() => { palTimers = palTimers.filter((x) => x !== id); fn(); }, ms);
+    palTimers.push(id);
+    return id;
+  }
+
+  function palLoopLater(ms, fn) {
+    const id = setTimeout(() => { palLoop = palLoop.filter((x) => x !== id); fn(); }, ms);
+    palLoop.push(id);
+    return id;
+  }
+
+  function palClearLoop() { palLoop.forEach(clearTimeout); palLoop = []; }
+
+  function palClearAll() {
+    palClearLoop();
+    palTimers.forEach(clearTimeout);
+    palTimers = [];
+    if (palLeaveTimer) { clearTimeout(palLeaveTimer); palLeaveTimer = 0; }
+  }
+
+  function palNextId() {
+    const art = palArt();
+    if (!palBag.length) {
+      palBag = art.ORDER.slice();
+      for (let i = palBag.length - 1; i > 0; i--) {
+        const k = Math.floor(Math.random() * (i + 1));
+        const t = palBag[i]; palBag[i] = palBag[k]; palBag[k] = t;
+      }
+      if (palBag[palBag.length - 1] === palLast && palBag.length > 1) {
+        const t = palBag[0]; palBag[0] = palBag[palBag.length - 1]; palBag[palBag.length - 1] = t;
+      }
+    }
+    const id = palBag.pop();
+    palLast = id;
+    return id;
+  }
+
+  function palNoteMs(id) {
+    const b = buffers[id];
+    return b && b.duration ? Math.round(b.duration * 1000) : 1500;
+  }
+
+  function palPlay(id, vol) {
+    palLog.push(id);
+    playCardNote(id, vol);
+  }
+
+  function palCenter(el) {
+    const st = $("pals-stage").getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { x: r.left - st.left + r.width / 2, y: r.top - st.top + r.height * 0.52, w: r.width };
+  }
+
+  function palRing(x, y, color, size, delay) {
+    const fx = $("pals-fx");
+    const d = document.createElement("div");
+    d.className = "ring";
+    d.style.width = d.style.height = size + "px";
+    d.style.left = (x - size / 2) + "px";
+    d.style.top = (y - size / 2) + "px";
+    d.style.borderColor = color;
+    fx.appendChild(d);
+    const done = () => { if (d.parentNode) d.parentNode.removeChild(d); };
+    if (d.animate) {
+      const a = d.animate([{ transform: "scale(0.3)", opacity: 0.95 }, { transform: "scale(1.7)", opacity: 0 }],
+        { duration: 900, delay: delay || 0, easing: "cubic-bezier(.1,.6,.3,1)", fill: "both" });
+      a.onfinish = done;
+    } else setTimeout(done, 900);
+  }
+
+  function palBurst(x, y, count, spread) {
+    const fx = $("pals-fx");
+    const palette = RAINBOW.concat(["#ffffff", "#ffd23f"]);
+    const shapes = ["", "", "sq", "st"];
+    const frag = document.createDocumentFragment();
+    const items = [];
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement("span");
+      s.className = "p " + shapes[i % shapes.length];
+      s.style.background = palette[i % palette.length];
+      s.style.left = (x - 9) + "px";
+      s.style.top = (y - 9) + "px";
+      frag.appendChild(s);
+      const ang = (i / count) * Math.PI * 2 + rand(-0.25, 0.25);
+      const dist = rand(0.45, 1) * spread;
+      items.push({ el: s, dx: Math.cos(ang) * dist, dy: Math.sin(ang) * dist * 0.9 - spread * 0.15, rot: rand(-540, 540), sc: rand(0.8, 1.8), dur: rand(800, 1400) });
+    }
+    fx.appendChild(frag);
+    items.forEach((it) => {
+      const done = () => { if (it.el.parentNode) it.el.parentNode.removeChild(it.el); };
+      if (it.el.animate) {
+        const a = it.el.animate([
+          { transform: "translate(0,0) scale(0.2) rotate(0deg)", opacity: 1 },
+          { transform: "translate(" + it.dx * 0.8 + "px," + it.dy * 0.8 + "px) scale(" + it.sc + ") rotate(" + it.rot * 0.7 + "deg)", opacity: 1, offset: 0.55 },
+          { transform: "translate(" + it.dx + "px," + (it.dy + spread * 0.35) + "px) scale(" + it.sc * 0.7 + ") rotate(" + it.rot + "deg)", opacity: 0 }
+        ], { duration: it.dur, easing: "cubic-bezier(.15,.7,.3,1)", fill: "both" });
+        a.onfinish = done;
+      } else setTimeout(done, it.dur);
+    });
+  }
+
+  function palYay(text, top) {
+    const y = $("pals-yay");
+    y.classList.toggle("top", !!top);
+    y.textContent = text || PAL_HEAD[Math.floor(Math.random() * PAL_HEAD.length)];
+    y.classList.remove("go");
+    void y.offsetWidth;
+    y.classList.add("go");
+  }
+
+  function palFlash() {
+    const s = $("screen-pals");
+    s.classList.remove("flash");
+    void s.offsetWidth;
+    s.classList.add("flash");
+  }
+
+  function palBeat(el, id, color) {
+    el.classList.remove("beat");
+    void el.offsetWidth;
+    el.classList.add("beat");
+    const c = palCenter(el);
+    palRing(c.x, c.y, color || "#fff", c.w * 0.9, 0);
+    palRing(c.x, c.y, "rgba(255,255,255,.85)", c.w * 0.9, 140);
+    const b = $("pals-badge");
+    b.classList.remove("ping");
+    void b.offsetWidth;
+    b.classList.add("ping");
+  }
+
+  function palSing(el, id) {
+    el.classList.add("sing");
+    palLoopLater(palNoteMs(id) * 0.9, () => { if (el) el.classList.remove("sing"); });
+  }
+
+  /* The pal says its note on its own, again and again, before anyone touches the screen. */
+  function palSay(el, id) {
+    if (!palsRunning || palEl !== el || el.classList.contains("tapped") || el.classList.contains("leaving")) return;
+    resumeCtx();
+    palPlay(id, 1);
+    palSing(el, id);
+    palBeat(el, id, palColor(id));
+    palLoopLater(PAL_CYCLE_MS, () => palSay(el, id));
+  }
+
+  function palColor(id) {
+    const art = palArt();
+    return art && art.PALS[id] ? art.PALS[id].color : "#fff";
+  }
+
+  function palShow() {
+    if (!palsRunning) return;
+    const art = palArt();
+    if (palCount >= art.ORDER.length) { palFinale(); return; }
+    palClearLoop();
+    const id = palNextId();
+    const def = art.PALS[id];
+    palId = id;
+    palCount += 1;
+    $("pals-stage").style.setProperty("--c", def.color);
+    const actor = $("pals-actor");
+    const side = (palSide++ % 2) ? "r" : "l";
+    actor.dataset.side = side;
+    actor.className = "pals-actor in-" + side;
+    actor.innerHTML = '<div class="pal" data-note="' + id + '" data-pal="' + def.key + '"><div class="pal-beat">' + art.svg(id) + "</div></div>";
+    const el = actor.firstChild;
+    palEl = el;
+    const badge = $("pals-badge");
+    badge.textContent = (NOTE_BY_ID[id] || {}).name || "";
+    badge.classList.remove("off");
+    palLoopLater(PAL_FIRST_NOTE_MS, () => palSay(el, id));
+  }
+
+  function palTap(x, y) {
+    if (!palsRunning) return;
+    resumeCtx();
+    if (palFinaleOn) {
+      palBurst(x, y, 14, 150);
+      palRing(x, y, "#fff", 120, 0);
+      return;
+    }
+    const el = palEl;
+    if (!el || el.classList.contains("leaving")) return;
+    const id = palId;
+    const color = palColor(id);
+    const first = !el.classList.contains("tapped");
+    palClearLoop();
+    el.classList.remove("sing");
+    el.classList.add("tapped");
+    void el.offsetWidth;
+    palPlay(id, 0.95);
+    palSing(el, id);
+    const c = palCenter(el);
+    palBurst(c.x, c.y, first ? 56 : 28, first ? c.w * 0.95 : c.w * 0.7);
+    palBeat(el, id, color);
+    if (first) { palYay(); palFlash(); }
+    try { if (navigator.vibrate) navigator.vibrate([25, 30, 40]); } catch (e) { /* ignore */ }
+    if (palLeaveTimer) clearTimeout(palLeaveTimer);
+    palLeaveTimer = setTimeout(() => {
+      palLeaveTimer = 0;
+      if (!palsRunning || palEl !== el) return;
+      el.classList.add("leaving");
+      const actor = $("pals-actor");
+      actor.className = "pals-actor out-" + (actor.dataset.side === "l" ? "r" : "l");
+      palLater(PAL_LEAVE_MS, () => palShow());
+    }, first ? PAL_HOLD_MS : PAL_RETAP_HOLD_MS);
+  }
+
+  /* After all seven: the whole gang on stage plays the scale, one pal at a time. */
+  function palFinale() {
+    const art = palArt();
+    palClearLoop();
+    palEl = null;
+    palId = null;
+    palFinaleOn = true;
+    $("pals-actor").className = "pals-actor";
+    $("pals-actor").innerHTML = "";
+    $("pals-badge").classList.add("off");
+    $("pals-stage").style.setProperty("--c", "#ff7a2f");
+    const fin = $("pals-finale");
+    fin.innerHTML = art.ORDER.map((id) => '<div class="pal" data-note="' + id + '"><div class="pal-beat">' + art.svg(id) + "</div></div>").join("");
+    const kids = Array.prototype.slice.call(fin.children);
+    palYay("Pal party!", true);
+    palFlash();
+    let t = 1300;
+    art.ORDER.forEach((id, i) => {
+      const kid = kids[i];
+      palLater(t, () => {
+        kids.forEach((k) => k.classList.remove("spot", "tapped", "sing"));
+        resumeCtx();
+        kid.classList.add("spot", "tapped");
+        palPlay(id, 1);
+        kid.classList.add("sing");
+        const c = palCenter(kid);
+        palBurst(c.x, c.y, 26, c.w * 1.2);
+        palRing(c.x, c.y, palColor(id), c.w * 1.1, 0);
+      });
+      t += Math.min(1700, Math.max(1000, Math.round(palNoteMs(id) * 0.92)));
+    });
+    palLater(t + 300, () => {
+      kids.forEach((k) => k.classList.remove("spot", "sing"));
+      kids.forEach((k) => k.classList.add("tapped"));
+      palYay("Hooray!", true);
+      palFlash();
+      const st = $("pals-stage").getBoundingClientRect();
+      palBurst(st.width / 2, st.height * 0.55, 80, Math.min(st.width, st.height) * 0.6);
+    });
+    palLater(t + 3200, () => {
+      fin.innerHTML = "";
+      palFinaleOn = false;
+      palCount = 0;
+      palBag = [];
+      palShow();
+    });
+  }
+
+  async function startPals() {
+    if (!palArt()) { console.error("Wiggle Pals art missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    palClearAll();
+    palLog = [];
+    palsRunning = true;
+    palFinaleOn = false;
+    palBag = [];
+    palLast = null;
+    palCount = 0;
+    palSide = 0;
+    $("pals-fx").innerHTML = "";
+    $("pals-finale").innerHTML = "";
+    if (!$("pals-bg").dataset.ready) {
+      $("pals-bg").dataset.ready = "1";
+      makeFloaters($("pals-bg"));
+    }
+    showScreen("pals");
+    palShow();
+  }
+
+  function exitPals() {
+    if (!palsRunning) return;
+    palsRunning = false;
+    palFinaleOn = false;
+    palClearAll();
+    stopSound();
+    palEl = null;
+    palId = null;
+    $("pals-actor").className = "pals-actor";
+    $("pals-actor").innerHTML = "";
+    $("pals-finale").innerHTML = "";
+    $("pals-fx").innerHTML = "";
+    $("pals-yay").classList.remove("go");
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wirePals() {
+    $("mode-pals").addEventListener("click", () => startPals());
+    $("screen-pals").addEventListener("pointerdown", (e) => {
+      if (e.target.closest && e.target.closest("#pals-exit")) return;
+      e.preventDefault();
+      const r = $("pals-stage").getBoundingClientRect();
+      palTap(e.clientX - r.left, e.clientY - r.top);
+    });
+    const btn = $("pals-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitPals(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "pals") return;
+      if (e.key === "Escape") exitPals();
+      else if ((e.key === " " || e.key === "Enter") && document.activeElement !== btn) {
+        e.preventDefault();
+        const r = $("pals-stage").getBoundingClientRect();
+        palTap(r.width / 2, r.height / 2);
+      }
+    });
+  })();
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -1309,6 +1692,9 @@
   $("preview-chromatic").innerHTML = previewRow(MODE_NOTES.chromatic);
   $("preview-cards").innerHTML = previewRow(["C4", "E4", "G4"]);
   $("preview-party").innerHTML = previewRow(["F4", "A4", "D4"]);
+  if (window.PalsArt) {
+    $("preview-pals").innerHTML = window.PalsArt.ORDER.map((id) => '<span class="pal-mini">' + window.PalsArt.svg(id) + "</span>").join("");
+  }
   updatePicker();
   fillStartStats();
 
@@ -1353,6 +1739,10 @@
     partyState: () => ({ running: partyRunning, ids: partyFriends.filter((f) => !f.dead).map((f) => f.id), pops: partyPops, meter: partyMeter, hint: partyHintFriend ? partyHintFriend.id : null }),
     partyTap: (x, y) => partyPointer(x, y),
     partyHint: () => partyHint(),
+    startPals: () => startPals(),
+    exitPals: () => exitPals(),
+    palState: () => ({ running: palsRunning, id: palId, count: palCount, finale: palFinaleOn, tapped: !!(palEl && palEl.classList.contains("tapped")), played: palLog.slice() }),
+    tapPal: () => { const r = $("pals-stage").getBoundingClientRect(); palTap(r.width / 2, r.height / 2); },
     cardNote: () => (cardEl ? cardEl.dataset.note : null),
     tapCard: () => { if (cardEl) onCardTap(cardEl, cardEl.dataset.note); },
     tap: (id) => onTap(id),

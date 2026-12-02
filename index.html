@@ -12,12 +12,13 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v6p -->
+  <!-- pitch-friends-v6q -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=6p">
+  <link rel="stylesheet" href="css/app.css?v=6q">
+  <link rel="stylesheet" href="css/pals.css?v=6q">
 </head>
 <body>
   <div id="app">
@@ -46,6 +47,11 @@
           <span class="mode-title">Pop the friends</span>
           <span class="mode-letters">Big friends float by. Tap anywhere to pop them!</span>
           <span class="mode-preview" id="preview-party"></span>
+        </button>
+        <button type="button" class="mode-card mode-pals" data-action="pals" id="mode-pals">
+          <span class="mode-title">Wiggle Pals</span>
+          <span class="mode-letters">Brand-new pals jump, dance and drum. Tap anywhere!</span>
+          <span class="mode-preview pals-preview" id="preview-pals"></span>
         </button>
       </div>
     </section>
@@ -93,6 +99,28 @@
       <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
     </button>
   </section>
-  <script src="js/app.js?v=6p" defer></script>
+  <section id="screen-pals" class="screen pals" aria-label="Wiggle Pals">
+    <div class="pals-stage" id="pals-stage">
+      <div class="solo-bg" id="pals-bg" aria-hidden="true">
+        <span class="solo-hue h1"></span><span class="solo-hue h2"></span>
+        <span class="solo-rays"></span><span class="solo-rays r2"></span>
+        <span class="solo-floaters"></span>
+      </div>
+      <div class="pals-drift" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="pals-hills" aria-hidden="true"><i class="a"></i><i class="b"></i></div>
+      <div class="pals-ground" aria-hidden="true"></div>
+      <div class="pals-actor" id="pals-actor"></div>
+      <div class="pals-finale" id="pals-finale" aria-hidden="true"></div>
+      <div class="pals-badge" id="pals-badge" aria-hidden="true"></div>
+      <div class="pals-fx" id="pals-fx" aria-hidden="true"></div>
+      <div class="pals-yay" id="pals-yay" aria-hidden="true"></div>
+    </div>
+    <button type="button" class="cards-exit pals-exit" id="pals-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+  <script src="js/pals-art.js?v=6q" defer></script>
+  <script src="js/app.js?v=6q" defer></script>
 </body>
 </html>
