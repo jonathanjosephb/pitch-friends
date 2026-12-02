@@ -1018,3 +1018,228 @@ button { font: inherit; color: inherit; }
   .solo-card.tapped .solo-art, .solo-card.tapped .solo-label .t { animation-duration: 0.3s; }
   .solo-card.beat .solo-art, .solo-card.beat .solo-label .t { animation: none; }
 }
+
+/* ----- Pop the friends: floating party, tap anywhere ----- */
+.screen.party {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #3a2a7a;
+  overflow: hidden;
+  touch-action: none;
+}
+.screen.party.active { display: block; }
+.party-stage {
+  --c: #7c5cff;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.party-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 7;
+}
+.screen.partytime .party-stage::after { animation: flash 0.7s ease-out both; }
+.screen.partytime .party-friends { animation: shake 0.55s ease-out both; }
+.screen.partytime .solo-hue.h2 { animation: none; opacity: 0.85; }
+.party-friends, .party-fx { position: absolute; inset: 0; pointer-events: none; }
+.party-fx { z-index: 5; }
+
+.pf {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.pf-glow {
+  position: absolute;
+  inset: -18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.25) 42%, rgba(255, 255, 255, 0) 68%);
+  animation: glowpulse 1.3s ease-in-out infinite;
+  animation-delay: var(--wd, 0s);
+}
+.pf-ring {
+  position: absolute;
+  inset: -4%;
+  border-radius: 50%;
+  background: conic-gradient(#ff4d6d, #ff9f1c, #ffd23f, #5be37d, #3ec9ff, #8a6bff, #ff6fd8, #ff4d6d);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+  animation: spincw 6s linear infinite;
+  opacity: 0.8;
+}
+.pf-bob, .pf-spin { position: absolute; inset: 0; display: block; transform-origin: 50% 85%; }
+.pf-bob { animation: dance 1.6s ease-in-out infinite; animation-delay: var(--wd, 0s); }
+.pf-spin { animation: spinflip 7s ease-in-out infinite; animation-delay: var(--wd, 0s); }
+.pf-spin img, .pf-spin svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.3));
+}
+.pf-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -6%;
+  transform: translateX(-50%);
+  min-width: calc(var(--sz, 160px) * 0.36);
+  height: calc(var(--sz, 160px) * 0.36);
+  padding: 0 calc(var(--sz, 160px) * 0.05);
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: var(--c);
+  font-weight: 900;
+  font-size: calc(var(--sz, 160px) * 0.26);
+  line-height: 1;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+}
+.pf.entering .pf-bob { animation: pfin 0.65s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.pf.entering .pf-badge { animation: labelslam 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) 0.2s both; }
+@keyframes pfin {
+  0% { transform: scale(0) rotate(-200deg); opacity: 0; }
+  60% { transform: scale(1.25) rotate(12deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.pf.hint .pf-ring { animation: spincw 2.5s linear infinite, ringpulse 0.6s ease-in-out infinite; opacity: 1; }
+.pf.hint .pf-glow { animation: glowpulse 0.6s ease-in-out infinite; }
+.pf.hint .pf-bob { animation: hintjump 0.8s ease-in-out infinite; }
+@keyframes hintjump {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1, 1); }
+  20% { transform: translate3d(0, 4%, 0) scale(1.12, 0.88); }
+  50% { transform: translate3d(0, -16%, 0) scale(0.92, 1.12) rotate(6deg); }
+  80% { transform: translate3d(0, 2%, 0) scale(1.08, 0.92); }
+}
+.pf.cheer .pf-spin { animation: cheerspin 0.9s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+@keyframes cheerspin {
+  0% { transform: rotate(0) scale(1); }
+  50% { transform: rotate(360deg) scale(1.3); }
+  100% { transform: rotate(720deg) scale(1); }
+}
+.pf.popped .pf-bob { animation: popout 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+.pf.popped .pf-glow, .pf.popped .pf-ring, .pf.popped .pf-badge { animation: popfade 0.4s ease-out both; }
+@keyframes popout {
+  0% { transform: scale(1); opacity: 1; }
+  35% { transform: scale(1.5) rotate(10deg); opacity: 1; }
+  100% { transform: scale(2.2) rotate(-14deg); opacity: 0; }
+}
+@keyframes popfade { to { opacity: 0; transform: translateX(-50%) scale(1.5); } }
+.pf.popped .pf-glow, .pf.popped .pf-ring { animation-name: popfade2; }
+@keyframes popfade2 { to { opacity: 0; transform: scale(1.8); } }
+
+.pfx { position: absolute; width: 0; height: 0; pointer-events: none; }
+.pfx .solo-waves { position: absolute; left: -110px; top: -110px; width: 220px; height: 220px; }
+
+.pf-word {
+  position: absolute;
+  z-index: 6;
+  font-size: clamp(2.2rem, 11vmin, 5rem);
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.25), 0 0 22px rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: wordfloat 1.2s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes wordfloat {
+  0% { transform: translate(-50%, -50%) scale(0) rotate(-10deg); opacity: 0; }
+  25% { transform: translate(-50%, -80%) scale(1.25) rotate(4deg); opacity: 1; }
+  70% { transform: translate(-50%, -120%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -170%) scale(0.9); opacity: 0; }
+}
+.pf-ripple {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 6px solid rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+  animation: ripple 0.6s ease-out both;
+}
+@keyframes ripple {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; }
+}
+
+.party-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 92px;
+  height: 92px;
+  margin: -12px 0 0 -32px;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  will-change: transform;
+}
+.party-hand.on { opacity: 1; }
+.party-hand svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35)); animation: handtap 0.8s ease-in-out infinite; transform-origin: 30% 10%; }
+@keyframes handtap {
+  0%, 100% { transform: translate(14px, 22px) scale(1); }
+  45% { transform: translate(0, 0) scale(0.9); }
+  60% { transform: translate(0, 0) scale(0.85); }
+}
+.party-meter {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--safe-t) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.party-meter i {
+  width: 34px;
+  height: 34px;
+  background: rgba(255, 255, 255, 0.35);
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 80% 100%, 50% 76%, 20% 100%, 30% 60%, 0 38%, 38% 36%);
+  transition: background 0.2s;
+}
+.party-meter i.on { background: #ffd23f; animation: starpop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1); }
+@keyframes starpop { 0% { transform: scale(0.2) rotate(-90deg); } 100% { transform: scale(1) rotate(0); } }
+.party-banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40%;
+  z-index: 8;
+  text-align: center;
+  font-size: clamp(3.5rem, 20vmin, 9rem);
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: -0.02em;
+  text-shadow: 0 6px 0 rgba(0, 0, 0, 0.25), 0 0 40px rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+  opacity: 0;
+}
+.party-banner.on { animation: banner 1.4s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes banner {
+  0% { transform: scale(0) rotate(-12deg); opacity: 0; }
+  25% { transform: scale(1.2) rotate(3deg); opacity: 1; }
+  75% { transform: scale(1) rotate(-2deg); opacity: 1; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+.mode-card.mode-party { border-color: color-mix(in srgb, #7c5cff 60%, var(--card-edge)); }
+.mode-card.mode-party .mode-preview img { width: 40px; height: 40px; }
+@media (prefers-reduced-motion: reduce) {
+  .pf-bob, .pf-spin, .pf-ring, .pf-glow, .party-hand svg { animation: none !important; }
+  .screen.partytime .party-friends, .screen.partytime .party-stage::after { animation: none !important; }
+}

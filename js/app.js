@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6n";
+  const APP_VERSION = "6o";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -86,7 +86,8 @@
   const screens = {
     start: $("screen-start"),
     play: $("screen-play"),
-    cards: $("screen-cards")
+    cards: $("screen-cards"),
+    party: $("screen-party")
   };
 
   function later(ms, fn) {
@@ -923,6 +924,405 @@
     });
   })();
 
+  /* ---------- Pop the Friends: a floating party, tap anywhere to pop ----------
+     Fourth mode. Three giant friends drift around the screen. A tap ANYWHERE
+     pops the nearest friend (so there are no misses): it plays the friend's
+     letter voice plus jj's own note recording, bursts into confetti, and a new
+     friend floats in. Five pops fill the star meter and set off a party burst.
+     If nobody taps, a hand points at a friend and its note and letter play
+     (hint after PARTY_HINT_MS; the friend pops itself after PARTY_AUTO_MS). */
+  const PARTY_COUNT = 3;
+  const PARTY_HINT_MS = 4000;
+  const PARTY_HINT_REPEAT_MS = 4200;
+  const PARTY_AUTO_MS = 11000;
+  const PARTY_METER = 5;
+  let partyRunning = false;
+  let partyFriends = [];
+  let partyRaf = 0;
+  let partyLast = 0;
+  let partyW = 0;
+  let partyH = 0;
+  let partyMeter = 0;
+  let partyIdleTimer = 0;
+  let partyHintTimer = 0;
+  let partyHintFriend = null;
+  let partyIdleSince = 0;
+  let partyPops = 0;
+  const partyTimers = [];
+
+  function partyLater(ms, fn) {
+    const id = setTimeout(() => {
+      const k = partyTimers.indexOf(id);
+      if (k >= 0) partyTimers.splice(k, 1);
+      fn();
+    }, testMode ? Math.min(ms, 30) : ms);
+    partyTimers.push(id);
+    return id;
+  }
+
+  function partySize() {
+    const m = Math.min(partyW, partyH);
+    return Math.max(140, Math.min(m * 0.46, 300));
+  }
+
+  function partyBounds(size) {
+    const cs = getComputedStyle(document.documentElement);
+    const safeT = parseFloat(cs.getPropertyValue("--safe-t")) || 0;
+    const top = 78;
+    return {
+      minX: 8,
+      maxX: Math.max(8, partyW - size - 8),
+      minY: top + safeT * 0,
+      maxY: Math.max(top, partyH - size - 10)
+    };
+  }
+
+  function partyMeasure() {
+    const st = $("party-stage");
+    partyW = st.clientWidth || window.innerWidth;
+    partyH = st.clientHeight || window.innerHeight;
+  }
+
+  function partyLiveIds() {
+    return partyFriends.filter((f) => !f.dead).map((f) => f.id);
+  }
+
+  function partyPickId() {
+    const live = partyLiveIds();
+    const pool = CARD_IDS.filter((id) => live.indexOf(id) < 0);
+    const lastPopped = partyPickId.last;
+    const pool2 = pool.filter((id) => id !== lastPopped);
+    const use = pool2.length ? pool2 : pool;
+    return use[Math.floor(Math.random() * use.length)];
+  }
+
+  function partySpawn(atEdge) {
+    if (!partyRunning) return;
+    const id = partyPickId();
+    const n = NOTE_BY_ID[id];
+    const size = partySize();
+    const b = partyBounds(size);
+    let x = 0, y = 0;
+    for (let tries = 0; tries < 20; tries++) {
+      x = rand(b.minX, b.maxX);
+      y = rand(b.minY, b.maxY);
+      const clear = partyFriends.every((f) => f.dead || Math.hypot(f.x - x, f.y - y) > size * 0.9);
+      if (clear) break;
+    }
+    const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.4 : 1;
+    const sp = rand(55, 95) * (size / 200) * calm;
+    const ang = rand(0, Math.PI * 2);
+    const el = document.createElement("div");
+    el.className = "pf entering";
+    el.style.width = size + "px";
+    el.style.height = size + "px";
+    el.style.setProperty("--sz", size + "px");
+    el.style.setProperty("--c", n.color);
+    el.style.setProperty("--wd", rand(-1.2, 0).toFixed(2) + "s");
+    el.innerHTML =
+      '<span class="pf-glow"></span><span class="pf-ring"></span>' +
+      '<span class="pf-bob"><span class="pf-spin">' + friendArt(n) + '</span></span>' +
+      '<span class="pf-badge">' + n.name + '</span>';
+    $("party-friends").appendChild(el);
+    const f = { id: id, el: el, x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, size: size, dead: false, born: performance.now() };
+    partyFriends.push(f);
+    el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
+    partyLater(650, () => el.classList.remove("entering"));
+  }
+
+  function partyFrame(ts) {
+    if (!partyRunning) return;
+    partyRaf = requestAnimationFrame(partyFrame);
+    const dt = Math.min(0.05, (ts - (partyLast || ts)) / 1000);
+    partyLast = ts;
+    const live = partyFriends.filter((f) => !f.dead);
+    live.forEach((f) => {
+      const b = partyBounds(f.size);
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      if (f.x < b.minX) { f.x = b.minX; f.vx = Math.abs(f.vx); }
+      if (f.x > b.maxX) { f.x = b.maxX; f.vx = -Math.abs(f.vx); }
+      if (f.y < b.minY) { f.y = b.minY; f.vy = Math.abs(f.vy); }
+      if (f.y > b.maxY) { f.y = b.maxY; f.vy = -Math.abs(f.vy); }
+    });
+    for (let i = 0; i < live.length; i++) {
+      for (let j = i + 1; j < live.length; j++) {
+        const a = live[i], c = live[j];
+        const dx = c.x - a.x, dy = c.y - a.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const min = a.size * 0.82;
+        if (d < min) {
+          const nx = dx / d, ny = dy / d;
+          const push = (min - d) / 2;
+          a.x -= nx * push; a.y -= ny * push;
+          c.x += nx * push; c.y += ny * push;
+          const va = a.vx * nx + a.vy * ny, vc = c.vx * nx + c.vy * ny;
+          a.vx += (vc - va) * nx; a.vy += (vc - va) * ny;
+          c.vx += (va - vc) * nx; c.vy += (va - vc) * ny;
+        }
+      }
+    }
+    live.forEach((f) => {
+      f.el.style.transform = "translate3d(" + f.x.toFixed(1) + "px," + f.y.toFixed(1) + "px,0)";
+    });
+    if (partyHintFriend && !partyHintFriend.dead) {
+      const h = $("party-hand");
+      h.style.transform = "translate3d(" + (partyHintFriend.x + partyHintFriend.size * 0.5).toFixed(1) + "px," + (partyHintFriend.y + partyHintFriend.size * 0.45).toFixed(1) + "px,0)";
+    }
+  }
+
+  function partyNearest(px, py) {
+    let best = null, bd = Infinity;
+    partyFriends.forEach((f) => {
+      if (f.dead) return;
+      const d = Math.hypot(f.x + f.size / 2 - px, f.y + f.size / 2 - py);
+      if (d < bd) { bd = d; best = f; }
+    });
+    return best;
+  }
+
+  function partyFx(x, y, color, big) {
+    const fx = $("party-fx");
+    const w = document.createElement("div");
+    w.className = "pfx";
+    w.style.left = x + "px";
+    w.style.top = y + "px";
+    w.innerHTML = '<div class="solo-waves"></div><div class="solo-burst"></div>';
+    fx.appendChild(w);
+    cardBurst(w, color);
+    if (big) {
+      for (let i = 0; i < 3; i++) cardBurst(w, RAINBOW[(i * 2) % RAINBOW.length]);
+    }
+    setTimeout(() => { if (w.parentNode) w.parentNode.removeChild(w); }, 2000);
+  }
+
+  function partyWord(x, y, text) {
+    const el = document.createElement("div");
+    el.className = "pf-word";
+    el.textContent = text;
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+    $("party-fx").appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1300);
+  }
+
+  function partyClearHint() {
+    partyHintFriend = null;
+    $("party-hand").classList.remove("on");
+    partyFriends.forEach((f) => f.el.classList.remove("hint"));
+    if (partyHintTimer) { clearTimeout(partyHintTimer); partyHintTimer = 0; }
+  }
+
+  function partyRearm() {
+    if (partyIdleTimer) { clearTimeout(partyIdleTimer); partyIdleTimer = 0; }
+    partyClearHint();
+    partyIdleSince = Date.now();
+    if (testMode) return;
+    partyIdleTimer = setTimeout(partyHint, PARTY_HINT_MS);
+  }
+
+  /* Idle help: a hand points at a friend while its letter and note play. */
+  function partyHint() {
+    if (!partyRunning) return;
+    const live = partyFriends.filter((f) => !f.dead);
+    if (!live.length) return;
+    if (Date.now() - partyIdleSince >= PARTY_AUTO_MS && partyHintFriend && !partyHintFriend.dead) {
+      partyPop(partyHintFriend, true);
+      return;
+    }
+    const f = partyHintFriend && !partyHintFriend.dead ? partyHintFriend : live[Math.floor(Math.random() * live.length)];
+    partyHintFriend = f;
+    partyFriends.forEach((o) => o.el.classList.toggle("hint", o === f));
+    $("party-hand").classList.add("on");
+    resumeCtx();
+    sayCardLetter(f.id, 1);
+    setTimeout(() => { if (partyRunning && partyHintFriend === f && !f.dead) playCardNote(f.id, 0.9); }, 800);
+    partyIdleTimer = setTimeout(partyHint, PARTY_HINT_REPEAT_MS);
+  }
+
+  function partyMeterRender() {
+    const dots = $("party-meter").children;
+    for (let i = 0; i < dots.length; i++) dots[i].classList.toggle("on", i < partyMeter);
+  }
+
+  function partyPop(f, auto) {
+    if (!partyRunning || f.dead) return;
+    f.dead = true;
+    partyPops += 1;
+    partyPopLast = f.id;
+    partyPickId.last = f.id;
+    resumeCtx();
+    const cx = f.x + f.size / 2, cy = f.y + f.size / 2;
+    f.el.classList.remove("entering", "hint");
+    f.el.classList.add("popped");
+    playCardNote(f.id, 0.9);
+    sayCardLetter(f.id, 1);
+    partyFx(cx, cy, (NOTE_BY_ID[f.id] || {}).color || "#f0b400", false);
+    partyWord(cx, cy - f.size * 0.35, CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+    try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) { /* ignore */ }
+    partyMeter += 1;
+    const party = partyMeter >= PARTY_METER;
+    if (party) {
+      partyMeter = 0;
+      partyLater(120, partyParty);
+    }
+    partyMeterRender();
+    partyRearm();
+    setTimeout(() => {
+      if (f.el.parentNode) f.el.parentNode.removeChild(f.el);
+      const k = partyFriends.indexOf(f);
+      if (k >= 0) partyFriends.splice(k, 1);
+    }, 520);
+    partyLater(650, () => partySpawn());
+  }
+
+  /* Every fifth pop: full-screen party. */
+  function partyParty() {
+    if (!partyRunning) return;
+    const st = $("screen-party");
+    st.classList.remove("partytime");
+    void st.offsetWidth;
+    st.classList.add("partytime");
+    const live = partyFriends.filter((f) => !f.dead);
+    live.forEach((f) => { f.el.classList.remove("cheer"); void f.el.offsetWidth; f.el.classList.add("cheer"); });
+    for (let i = 0; i < 6; i++) {
+      partyFx(rand(partyW * 0.1, partyW * 0.9), rand(partyH * 0.15, partyH * 0.85), RAINBOW[i % RAINBOW.length], false);
+    }
+    const w = $("party-banner");
+    w.textContent = "PARTY!";
+    w.classList.remove("on"); void w.offsetWidth; w.classList.add("on");
+    try { if (navigator.vibrate) navigator.vibrate([40, 40, 40, 40, 80]); } catch (e) { /* ignore */ }
+    setTimeout(() => st.classList.remove("partytime"), 1600);
+  }
+
+  function partyPointer(x, y) {
+    if (!partyRunning) return;
+    const rip = document.createElement("i");
+    rip.className = "pf-ripple";
+    rip.style.left = x + "px";
+    rip.style.top = y + "px";
+    $("party-fx").appendChild(rip);
+    setTimeout(() => { if (rip.parentNode) rip.parentNode.removeChild(rip); }, 700);
+    const f = partyNearest(x, y);
+    if (f) partyPop(f, false);
+    else partyRearm();
+  }
+
+  let partyPopLast = null;
+
+  async function startParty() {
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadCardVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    CARD_IDS.forEach((id) => { const n = NOTE_BY_ID[id]; if (n && n.image) { const im = new Image(); im.src = n.image; } });
+    clearCardTimers();
+    partyStop(true);
+    showScreen("party");
+    partyMeasure();
+    partyRunning = true;
+    partyFriends = [];
+    partyMeter = 0;
+    partyPops = 0;
+    partyPickId.last = null;
+    $("party-friends").innerHTML = "";
+    $("party-fx").innerHTML = "";
+    if (!$("party-bg").dataset.ready) {
+      $("party-bg").dataset.ready = "1";
+      makeFloaters($("party-bg"));
+    }
+    partyMeterRender();
+    for (let i = 0; i < PARTY_COUNT; i++) partyLater(i * 260, () => partySpawn());
+    partyLast = 0;
+    partyRaf = requestAnimationFrame(partyFrame);
+    partyRearm();
+  }
+
+  function partyStop(silent) {
+    partyRunning = false;
+    if (partyRaf) { cancelAnimationFrame(partyRaf); partyRaf = 0; }
+    partyTimers.splice(0).forEach(clearTimeout);
+    if (partyIdleTimer) { clearTimeout(partyIdleTimer); partyIdleTimer = 0; }
+    if (partyHintTimer) { clearTimeout(partyHintTimer); partyHintTimer = 0; }
+    partyHintFriend = null;
+    if (!silent) {
+      stopSound();
+      stopCardVoice();
+      $("party-friends").innerHTML = "";
+      $("party-fx").innerHTML = "";
+      partyFriends = [];
+      $("party-hand").classList.remove("on");
+    }
+  }
+
+  function exitParty() {
+    if (!partyRunning) return;
+    partyStop(false);
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireParty() {
+    $("mode-party").addEventListener("click", () => startParty());
+    const stage = $("screen-party");
+    stage.addEventListener("pointerdown", (e) => {
+      if (e.target.closest && e.target.closest("#party-exit")) return;
+      e.preventDefault();
+      const r = $("party-stage").getBoundingClientRect();
+      partyPointer(e.clientX - r.left, e.clientY - r.top);
+    });
+    window.addEventListener("resize", () => {
+      if (!partyRunning) return;
+      partyMeasure();
+      partyFriends.forEach((f) => {
+        const b = partyBounds(f.size);
+        f.x = Math.min(Math.max(f.x, b.minX), b.maxX);
+        f.y = Math.min(Math.max(f.y, b.minY), b.maxY);
+      });
+    });
+    const btn = $("party-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitParty(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "party") return;
+      if (e.key === "Escape") exitParty();
+      else if ((e.key === " " || e.key === "Enter") && document.activeElement !== btn) {
+        e.preventDefault();
+        const f = partyNearest(partyW / 2, partyH / 2);
+        if (f) partyPop(f, false);
+      }
+    });
+  })();
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -947,6 +1347,7 @@
   $("preview-naturals").innerHTML = previewRow(MODE_NOTES.naturals);
   $("preview-chromatic").innerHTML = previewRow(MODE_NOTES.chromatic);
   $("preview-cards").innerHTML = previewRow(["C4", "E4", "G4"]);
+  $("preview-party").innerHTML = previewRow(["F4", "A4", "D4"]);
   updatePicker();
   fillStartStats();
 
@@ -986,6 +1387,11 @@
     startGame: (mode) => startGame(mode),
     startCards: () => startCards(),
     exitCards: () => exitCards(),
+    startParty: () => startParty(),
+    exitParty: () => exitParty(),
+    partyState: () => ({ running: partyRunning, ids: partyFriends.filter((f) => !f.dead).map((f) => f.id), pops: partyPops, meter: partyMeter, hint: partyHintFriend ? partyHintFriend.id : null }),
+    partyTap: (x, y) => partyPointer(x, y),
+    partyHint: () => partyHint(),
     cardNote: () => (cardEl ? cardEl.dataset.note : null),
     cardVoices: () => Object.keys(voices),
     tapCard: () => { if (cardEl) onCardTap(cardEl, cardEl.dataset.note); },
@@ -1020,7 +1426,9 @@
     if (params.get("mode")) applyMode(params.get("mode"));
     const hash = (location.hash || "#start").slice(1);
     boot.then(() => {
-      if (hash === "cards") {
+      if (hash === "party") {
+        startParty();
+      } else if (hash === "cards") {
         startCards();
       } else if (hash === "play" || hash === "game") {
         renderBoard();

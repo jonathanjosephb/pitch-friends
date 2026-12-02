@@ -12,12 +12,12 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v6n -->
+  <!-- pitch-friends-v6o -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=6n">
+  <link rel="stylesheet" href="css/app.css?v=6o">
 </head>
 <body>
   <div id="app">
@@ -41,6 +41,11 @@
           <span class="mode-title">Friend cards</span>
           <span class="mode-letters">One big friend at a time. Just tap!</span>
           <span class="mode-preview" id="preview-cards"></span>
+        </button>
+        <button type="button" class="mode-card mode-party" data-action="party" id="mode-party">
+          <span class="mode-title">Pop the friends</span>
+          <span class="mode-letters">Big friends float by. Tap anywhere to pop them!</span>
+          <span class="mode-preview" id="preview-party"></span>
         </button>
       </div>
     </section>
@@ -70,6 +75,24 @@
       <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
     </button>
   </section>
-  <script src="js/app.js?v=6n" defer></script>
+  <section id="screen-party" class="screen party" aria-label="Pop the friends">
+    <div class="party-stage" id="party-stage">
+      <div class="solo-bg" id="party-bg" aria-hidden="true">
+        <span class="solo-hue h1"></span><span class="solo-hue h2"></span>
+        <span class="solo-rays"></span><span class="solo-rays r2"></span>
+        <span class="solo-floaters"></span>
+      </div>
+      <div class="party-friends" id="party-friends"></div>
+      <div class="party-fx" id="party-fx" aria-hidden="true"></div>
+      <div class="party-hand" id="party-hand" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M22 6c-3 0-5 2-5 5v26l-5-5c-2-2-6-1-7 2-1 2 0 4 1 5l15 17c3 3 7 5 11 5h9c8 0 13-6 13-14V30c0-3-2-5-5-5s-5 2-5 5v-4c0-3-2-5-5-5s-5 2-5 5v-4c0-3-2-5-5-5-1 0-2 0-3 1V11c0-3-2-5-5-5z" fill="#fff" stroke="#3b2a28" stroke-width="3" stroke-linejoin="round"/></svg></div>
+      <div class="party-meter" id="party-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="party-banner" id="party-banner" aria-hidden="true"></div>
+    </div>
+    <button type="button" class="cards-exit party-exit" id="party-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+  <script src="js/app.js?v=6o" defer></script>
 </body>
 </html>
