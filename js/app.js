@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6r";
+  const APP_VERSION = "6s";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -89,7 +89,8 @@
     cards: $("screen-cards"),
     party: $("screen-party"),
     pals: $("screen-pals"),
-    glow: $("screen-glow")
+    glow: $("screen-glow"),
+    book: $("screen-book")
   };
 
   function later(ms, fn) {
@@ -101,7 +102,7 @@
   function showScreen(name) {
     if (name === "unlock") name = "play";
     currentScreen = name;
-    if (name !== "glow" && beatOn) beatStop(true);
+    if (name === "start" && beat.isOn()) { beatModeActive = false; beat.stop(true); }
     Object.keys(screens).forEach((k) => {
       screens[k].classList.toggle("active", k === name);
     });
@@ -379,6 +380,7 @@
       /* Highlight is owned by the action token / highlightTimer, not onended. */
     };
     src.start(0);
+    beat.duck(buf.duration * 920);
     markPlaying(id, { celebrate: !!opts.celebrate });
     const lit = highlightMs(id);
     if (!opts.keepUntilNext) {
@@ -556,6 +558,7 @@
     findBusy = false;
     renderBoard();
     updateHud();
+    startBeat(BEAT_QUIZ);
     showScreen("play");
     nextFind();
   }
@@ -569,6 +572,7 @@
     if (targetId && currentScreen === "play") playNote(targetId);
   });
   $("btn-modes").addEventListener("click", () => {
+    leaveBeat(false);
     beginAction();
     stopSound();
     clearPlaying();
@@ -674,6 +678,7 @@
       currentVoice = { src, gain, id, token: actionToken };
       src.onended = () => { if (currentVoice && currentVoice.src === src) currentVoice = null; };
       src.start(0);
+      beat.duck(buf.duration * 920);
     } catch (e) { /* ignore */ }
   }
 
@@ -848,6 +853,7 @@
     cardsRunning = true;
     cardBag = [];
     cardLast = null;
+    startBeat(BEAT_PLAY);
     showScreen("cards");
     showCard();
   }
@@ -855,6 +861,7 @@
   function exitCards() {
     if (!cardsRunning) return;
     cardsRunning = false;
+    leaveBeat(false);
     clearCardTimers();
     stopSound();
     cardEl = null;
@@ -1194,6 +1201,7 @@
     CARD_IDS.forEach((id) => { const n = NOTE_BY_ID[id]; if (n && n.image) { const im = new Image(); im.src = n.image; } });
     clearCardTimers();
     partyStop(true);
+    startBeat(BEAT_PLAY);
     showScreen("party");
     partyMeasure();
     partyRunning = true;
@@ -1232,6 +1240,7 @@
 
   function exitParty() {
     if (!partyRunning) return;
+    leaveBeat(false);
     partyStop(false);
     beginAction();
     updatePicker();
@@ -1608,12 +1617,14 @@
       $("pals-bg").dataset.ready = "1";
       makeFloaters($("pals-bg"));
     }
+    startBeat(BEAT_PLAY);
     showScreen("pals");
     palShow();
   }
 
   function exitPals() {
     if (!palsRunning) return;
+    leaveBeat(false);
     guardMenuClicks();
     palsRunning = false;
     palFinaleOn = false;
@@ -1670,188 +1681,73 @@
     });
   })();
 
-  /* ---------- Drum beat: a quiet WebAudio groove behind Glow Gang ----------
-     Pure synthesis (kick, snare, clap, hats), 96 BPM, two-bar loop, scheduled with a
-     small look-ahead on the audio clock. It has its own gain node, so it never touches
-     the note playback path (no added latency) and never plays in any other mode.
-     It sits at BEAT_LEVEL and ducks to BEAT_DUCK while one of jj's recordings plays.
-     Started by the menu tap that already unlocks audio; stopped on exit, when the
-     screen changes, and when the page is hidden. */
-  const BEAT_BPM = 96;
-  const BEAT_STEP_S = 60 / BEAT_BPM / 4;
-  const BEAT_LEVEL = 0.24;
-  const BEAT_DUCK = 0.1;
-  const BEAT_KICKS = [[0, 8, 10], [0, 6, 8]];
-  let beatGain = null;
-  let beatTimer = 0;
-  let beatNext = 0;
-  let beatStep = 0;
-  let beatOn = false;
-
-  function beatNoise(c) {
-    if (!c.__pfNoise) {
-      const len = Math.floor(c.sampleRate * 0.6);
-      const b = c.createBuffer(1, len, c.sampleRate);
-      const d = b.getChannelData(0);
-      let seed = 1234567;
-      for (let i = 0; i < len; i++) { seed = (seed * 16807) % 2147483647; d[i] = (seed / 2147483647) * 2 - 1; }
-      c.__pfNoise = b;
-    }
-    return c.__pfNoise;
-  }
-
-  function beatNoiseHit(c, dest, t, type, freq, q, peak, dur) {
-    const src = c.createBufferSource();
-    src.buffer = beatNoise(c);
-    const f = c.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    f.Q.value = q;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(peak, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f); f.connect(g); g.connect(dest);
-    src.start(t, 0.05);
-    src.stop(t + dur + 0.02);
-  }
-
-  function beatKick(c, dest, t, v) {
-    const o = c.createOscillator();
-    const g = c.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(140, t);
-    o.frequency.exponentialRampToValueAtTime(46, t + 0.13);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.95 * v, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-    o.connect(g); g.connect(dest);
-    o.start(t); o.stop(t + 0.32);
-  }
-
-  function beatSnare(c, dest, t, v) {
-    beatNoiseHit(c, dest, t, "bandpass", 1900, 0.7, 0.55 * v, 0.16);
-    const o = c.createOscillator();
-    const g = c.createGain();
-    o.type = "triangle";
-    o.frequency.setValueAtTime(210, t);
-    o.frequency.exponentialRampToValueAtTime(150, t + 0.08);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.28 * v, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-    o.connect(g); g.connect(dest);
-    o.start(t); o.stop(t + 0.12);
-  }
-
-  function beatClap(c, dest, t, v) {
-    beatNoiseHit(c, dest, t, "bandpass", 1500, 0.9, 0.4 * v, 0.03);
-    beatNoiseHit(c, dest, t + 0.014, "bandpass", 1500, 0.9, 0.4 * v, 0.03);
-    beatNoiseHit(c, dest, t + 0.03, "bandpass", 1400, 0.8, 0.5 * v, 0.14);
-  }
-
-  function beatHat(c, dest, t, v, open) {
-    beatNoiseHit(c, dest, t, "highpass", 7200, 0.7, 0.2 * v, open ? 0.2 : 0.05);
-  }
-
-  /* One 16th-note step of the two-bar loop (step 0..31). */
-  function beatSchedule(c, dest, t, step) {
-    const bar = (step >> 4) & 1;
-    const s = step & 15;
-    if (BEAT_KICKS[bar].indexOf(s) >= 0) beatKick(c, dest, t, s === 0 ? 1 : 0.8);
-    if (s === 4 || s === 12) beatSnare(c, dest, t, 0.9);
-    if (bar === 1 && s === 12) beatClap(c, dest, t, 0.8);
-    if (s % 2 === 0) beatHat(c, dest, t, s % 4 === 0 ? 1 : 0.55, s === 14);
-  }
-
-  function beatTick() {
-    if (!beatOn || !audioCtx) return;
-    const c = audioCtx;
-    if (c.state !== "running") { beatNext = c.currentTime + 0.08; return; }
-    if (beatNext < c.currentTime - 0.05) beatNext = c.currentTime + 0.02;
-    while (beatNext < c.currentTime + 0.16) {
-      beatSchedule(c, beatGain, beatNext, beatStep & 31);
-      beatNext += BEAT_STEP_S;
-      beatStep += 1;
-    }
-  }
-
-  function beatStart() {
-    if (beatOn || !audioCtx) return;
-    try {
-      if (!beatGain) {
-        beatGain = audioCtx.createGain();
-        beatGain.gain.value = 0.0001;
-        beatGain.connect(audioCtx.destination);
-      }
-      resumeCtx();
-      beatOn = true;
-      const now = audioCtx.currentTime;
-      beatGain.gain.cancelScheduledValues(now);
-      beatGain.gain.setValueAtTime(0.0001, now);
-      beatGain.gain.linearRampToValueAtTime(BEAT_LEVEL, now + 0.5);
-      beatNext = now + 0.08;
-      beatStep = 0;
-      beatTimer = setInterval(beatTick, 25);
-      beatTick();
+  /* ---------- Shared drum beat (js/beat.js) ----------
+     One quiet synthesized groove for every mode. It starts from the same menu tap that
+     unlocks audio, never stops or restarts between rounds, ducks under every note
+     (playNote and playCardNote are the only pitch paths), and is cut when leaving a mode,
+     when the screen returns to the menu, and when the page is hidden. The quiz modes get
+     a lower level so it never competes with ear-training. Users can switch it off with the
+     small toggle on the menu (remembered in localStorage, default on). */
+  const BEAT_KEY = "pitchFriends.beat";
+  const BEAT_PLAY = { level: 0.24, duck: 0.1 };
+  const BEAT_QUIZ = { level: 0.16, duck: 0.05 };
+  let beatOpts = BEAT_PLAY;
+  let beatModeActive = false;
+  const beat = window.PFBeat ? window.PFBeat.create({
+    ctx: () => audioCtx,
+    resume: resumeCtx,
+    onChange: (on) => {
       const st = $("glow-stage");
-      if (st) { st.classList.remove("beating"); void st.offsetWidth; st.classList.add("beating"); }
-    } catch (e) { beatOn = false; }
+      if (!st) return;
+      st.classList.remove("beating");
+      if (on && glRunning) { void st.offsetWidth; st.classList.add("beating"); }
+    }
+  }) : {
+    start: () => false, stop: () => {}, duck: () => {}, setEnabled: () => {}, render: () => Promise.resolve(null),
+    isOn: () => false, isEnabled: () => false, state: () => ({ on: false, enabled: false })
+  };
+  try { beat.setEnabled(localStorage.getItem(BEAT_KEY) !== "off"); } catch (e) { /* ignore */ }
+
+  function startBeat(opts) {
+    beatOpts = opts || BEAT_PLAY;
+    beatModeActive = true;
+    beat.start(beatOpts);
   }
 
-  function beatStop(immediate) {
-    if (beatTimer) { clearInterval(beatTimer); beatTimer = 0; }
-    const st = $("glow-stage");
-    if (st) st.classList.remove("beating");
-    if (!beatOn) return;
-    beatOn = false;
-    try {
-      const t = audioCtx.currentTime;
-      beatGain.gain.cancelScheduledValues(t);
-      beatGain.gain.setValueAtTime(Math.max(0.0001, beatGain.gain.value), t);
-      beatGain.gain.linearRampToValueAtTime(0.0001, t + (immediate ? 0.02 : 0.15));
-    } catch (e) { /* ignore */ }
+  function leaveBeat(immediate) {
+    beatModeActive = false;
+    beat.stop(!!immediate);
   }
 
-  /* Lower the beat while a note rings, then bring it back. */
-  function beatDuck(ms) {
-    if (!beatOn || !beatGain || !audioCtx) return;
-    try {
-      const t = audioCtx.currentTime;
-      const g = beatGain.gain;
-      g.cancelScheduledValues(t);
-      g.setValueAtTime(Math.max(0.0001, g.value), t);
-      g.linearRampToValueAtTime(BEAT_DUCK, t + 0.03);
-      g.setValueAtTime(BEAT_DUCK, t + ms / 1000);
-      g.linearRampToValueAtTime(BEAT_LEVEL, t + ms / 1000 + 0.6);
-    } catch (e) { /* ignore */ }
+  function renderBeatToggle() {
+    const b = $("beat-toggle");
+    if (!b) return;
+    const on = beat.isEnabled();
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.textContent = on ? "♪ Beat on" : "♪ Beat off";
+    b.classList.toggle("off", !on);
   }
+
+  (function wireBeatToggle() {
+    const b = $("beat-toggle");
+    if (!b) return;
+    b.addEventListener("click", () => {
+      beat.setEnabled(!beat.isEnabled());
+      try { localStorage.setItem(BEAT_KEY, beat.isEnabled() ? "on" : "off"); } catch (e) { /* ignore */ }
+      renderBeatToggle();
+    });
+    renderBeatToggle();
+  })();
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
-      if (beatOn) beatStop(true);
-    } else if (glRunning && currentScreen === "glow") {
+      if (beat.isOn()) beat.stop(true);
+    } else if (beatModeActive && currentScreen !== "start") {
       resumeCtx();
-      beatStart();
+      beat.start(beatOpts);
     }
   });
-  window.addEventListener("pagehide", () => { if (beatOn) beatStop(true); });
-
-  /* Offline render of the loop for level checks (test hook only). */
-  async function beatRender(secs) {
-    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    const sr = 44100;
-    const oc = new OC(1, Math.floor(sr * secs), sr);
-    const g = oc.createGain();
-    g.gain.value = BEAT_LEVEL;
-    g.connect(oc.destination);
-    let t = 0.05, st = 0;
-    while (t < secs - 0.4) { beatSchedule(oc, g, t, st & 31); t += BEAT_STEP_S; st += 1; }
-    const buf = await oc.startRendering();
-    const d = buf.getChannelData(0);
-    let peak = 0, sum = 0;
-    for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; sum += d[i] * d[i]; }
-    return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(4) };
-  }
+  window.addEventListener("pagehide", () => { if (beat.isOn()) beat.stop(true); });
 
   function noteStats(id) {
     const b = buffers[id];
@@ -1929,7 +1825,6 @@
   function glPlay(id, vol) {
     glLog.push(id);
     playCardNote(id, vol);
-    beatDuck(glNoteMs(id) * 0.92);
   }
 
   function glCenter(el) {
@@ -2168,9 +2063,9 @@
     $("glow-fx").innerHTML = "";
     $("glow-finale").innerHTML = "";
     if (!$("glow-stage").dataset.ready) { $("glow-stage").dataset.ready = "1"; glStars(); }
+    startBeat(BEAT_PLAY);
     showScreen("glow");
     glShow();
-    beatStart();
   }
 
   /* After a hold-to-exit the finger is often still down; don't let its release hit a menu card. */
@@ -2186,7 +2081,7 @@
     glRunning = false;
     glFinaleOn = false;
     glClearAll();
-    beatStop(false);
+    leaveBeat(false);
     stopSound();
     glEl = null;
     glId = null;
@@ -2239,6 +2134,379 @@
     });
   })();
 
+  /* ---------- Cloverhill Tales: storybook elephants (same mode type as Wiggle Pals) ----------
+     Seventh mode. Seven original picture-book elephants, one per natural note, one at a time:
+     Clementine the baker (C), Captain Odo the sailor (D), Tilly the gardener (E),
+     Barnaby the drummer (F), Marguerite the painter (G), Percival the postman (A),
+     Delphine the dancer (B). The note rings on its own as each elephant walks in and repeats
+     every BK_CYCLE_MS until a tap anywhere sets off a big move + a confetti of petals and stars.
+     After all seven, they line up and play the scale C D E F G A B. Only jj's recordings are pitches. */
+  const BK_CYCLE_MS = 3400;
+  const BK_FIRST_NOTE_MS = 420;
+  const BK_HOLD_MS = 2400;
+  const BK_RETAP_HOLD_MS = 1700;
+  const BK_LEAVE_MS = 440;
+  const BK_WORDS = ["Hooray!", "Lovely!", "Splendid!", "Hurrah!", "Wonderful!", "Marvellous!"];
+  const PASTEL = ["#e5a8a6", "#efc766", "#a9c18f", "#a8cde0", "#f3d9d2", "#c9b2d6", "#f6ecd5"];
+  let bkRunning = false;
+  let bkBag = [];
+  let bkLast = null;
+  let bkEl = null;
+  let bkId = null;
+  let bkCount = 0;
+  let bkFinaleOn = false;
+  let bkTimers = [];
+  let bkLoop = [];
+  let bkLeaveTimer = 0;
+  let bkLog = [];
+
+  function bkArt() { return window.BookArt || null; }
+  function bkLater(ms, fn) {
+    const id = setTimeout(() => { bkTimers = bkTimers.filter((x) => x !== id); fn(); }, ms);
+    bkTimers.push(id);
+    return id;
+  }
+  function bkLoopLater(ms, fn) {
+    const id = setTimeout(() => { bkLoop = bkLoop.filter((x) => x !== id); fn(); }, ms);
+    bkLoop.push(id);
+    return id;
+  }
+  function bkClearLoop() { bkLoop.forEach(clearTimeout); bkLoop = []; }
+  function bkClearAll() {
+    bkClearLoop();
+    bkTimers.forEach(clearTimeout);
+    bkTimers = [];
+    if (bkLeaveTimer) { clearTimeout(bkLeaveTimer); bkLeaveTimer = 0; }
+  }
+  function bkColor(id) { const a = bkArt(); return a && a.PALS[id] ? a.PALS[id].color : "#fff"; }
+  function bkNoteMs(id) { const b = buffers[id]; return b && b.duration ? Math.round(b.duration * 1000) : 1500; }
+
+  function bkNextId() {
+    const art = bkArt();
+    if (!bkBag.length) {
+      bkBag = art.ORDER.slice();
+      for (let i = bkBag.length - 1; i > 0; i--) {
+        const k = Math.floor(Math.random() * (i + 1));
+        const t = bkBag[i]; bkBag[i] = bkBag[k]; bkBag[k] = t;
+      }
+      if (bkBag[bkBag.length - 1] === bkLast && bkBag.length > 1) {
+        const t = bkBag[0]; bkBag[0] = bkBag[bkBag.length - 1]; bkBag[bkBag.length - 1] = t;
+      }
+    }
+    const id = bkBag.pop();
+    bkLast = id;
+    return id;
+  }
+
+  /* Play the real recording first (no delay), then lower the beat under it. */
+  function bkPlay(id, vol) {
+    bkLog.push(id);
+    playCardNote(id, vol);
+  }
+
+  function bkCenter(el) {
+    const st = $("book-stage").getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { x: r.left - st.left + r.width / 2, y: r.top - st.top + r.height * 0.5, w: r.width };
+  }
+
+  function bkRing(x, y, color, size, delay) {
+    const d = document.createElement("div");
+    d.className = "ring";
+    d.style.setProperty("--pc", color);
+    d.style.width = d.style.height = size + "px";
+    d.style.left = (x - size / 2) + "px";
+    d.style.top = (y - size / 2) + "px";
+    $("book-fx").appendChild(d);
+    const done = () => { if (d.parentNode) d.parentNode.removeChild(d); };
+    if (d.animate) {
+      const a = d.animate([{ transform: "scale(0.25)", opacity: 1 }, { transform: "scale(1.8)", opacity: 0 }],
+        { duration: 900, delay: delay || 0, easing: "cubic-bezier(.1,.6,.3,1)", fill: "both" });
+      a.onfinish = done;
+    } else setTimeout(done, 900);
+  }
+
+  function bkBurst(x, y, count, spread) {
+    const kinds = ["r", "s", "l", "h", "r", "s", "l"];
+    const frag = document.createDocumentFragment();
+    const items = [];
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement("span");
+      s.className = "p " + kinds[i % kinds.length];
+      s.style.setProperty("--pc", PASTEL[i % PASTEL.length]);
+      const sz = Math.round(rand(10, 28));
+      s.style.setProperty("--s", sz + "px");
+      s.style.left = (x - sz / 2) + "px";
+      s.style.top = (y - sz / 2) + "px";
+      frag.appendChild(s);
+      const ang = (i / count) * Math.PI * 2 + rand(-0.25, 0.25);
+      const dist = rand(0.45, 1) * spread;
+      items.push({ el: s, dx: Math.cos(ang) * dist, dy: Math.sin(ang) * dist * 0.9 - spread * 0.15, rot: rand(-400, 400), sc: rand(0.8, 1.6), dur: rand(800, 1400) });
+    }
+    $("book-fx").appendChild(frag);
+    items.forEach((it) => {
+      const done = () => { if (it.el.parentNode) it.el.parentNode.removeChild(it.el); };
+      if (it.el.animate) {
+        const a = it.el.animate([
+          { transform: "translate(0,0) scale(0.2) rotate(0deg)", opacity: 1 },
+          { transform: "translate(" + it.dx * 0.8 + "px," + it.dy * 0.8 + "px) scale(" + it.sc + ") rotate(" + it.rot * 0.7 + "deg)", opacity: 1, offset: 0.55 },
+          { transform: "translate(" + it.dx + "px," + (it.dy + spread * 0.3) + "px) scale(" + it.sc * 0.6 + ") rotate(" + it.rot + "deg)", opacity: 0 }
+        ], { duration: it.dur, easing: "cubic-bezier(.15,.7,.3,1)", fill: "both" });
+        a.onfinish = done;
+      } else setTimeout(done, it.dur);
+    });
+  }
+
+  function bkYay(text, top) {
+    const y = $("book-yay");
+    y.classList.toggle("top", !!top);
+    y.textContent = text || BK_WORDS[Math.floor(Math.random() * BK_WORDS.length)];
+    y.classList.remove("go");
+    void y.offsetWidth;
+    y.classList.add("go");
+  }
+
+  function bkFlash() {
+    const s = $("screen-book");
+    s.classList.remove("flash");
+    void s.offsetWidth;
+    s.classList.add("flash");
+  }
+
+  function bkBeat(el, id) {
+    el.classList.remove("beat");
+    void el.offsetWidth;
+    el.classList.add("beat");
+    const c = bkCenter(el);
+    bkRing(c.x, c.y, bkColor(id), c.w * 0.9, 0);
+    bkRing(c.x, c.y, "#f6ecd5", c.w * 0.9, 140);
+    const b = $("book-badge");
+    b.classList.remove("ping");
+    void b.offsetWidth;
+    b.classList.add("ping");
+  }
+
+  function bkSing(el, id) {
+    el.classList.add("sing");
+    bkLoopLater(bkNoteMs(id) * 0.9, () => { if (el) el.classList.remove("sing"); });
+  }
+
+  function bkSay(el, id) {
+    if (!bkRunning || bkEl !== el || el.classList.contains("tapped") || el.classList.contains("leaving")) return;
+    resumeCtx();
+    bkPlay(id, 1);
+    bkSing(el, id);
+    bkBeat(el, id);
+    bkLoopLater(BK_CYCLE_MS, () => bkSay(el, id));
+  }
+
+  function bkShow() {
+    if (!bkRunning) return;
+    const art = bkArt();
+    if (bkCount >= art.ORDER.length) { bkFinale(); return; }
+    bkClearLoop();
+    const id = bkNextId();
+    const def = art.PALS[id];
+    bkId = id;
+    bkCount += 1;
+    $("book-stage").style.setProperty("--c", def.color);
+    const actor = $("book-actor");
+    actor.className = "book-actor in" + (bkCount % 2 ? "" : " r");
+    actor.innerHTML = '<div class="bpal" data-note="' + id + '" data-pal="' + def.key + '"><div class="bpal-beat">' + art.svg(id) + "</div></div>";
+    const el = actor.firstChild;
+    bkEl = el;
+    const badge = $("book-badge");
+    badge.textContent = (NOTE_BY_ID[id] || {}).name || "";
+    badge.classList.remove("off");
+    bkLoopLater(BK_FIRST_NOTE_MS, () => bkSay(el, id));
+  }
+
+  function bkTap(x, y) {
+    if (!bkRunning) return;
+    resumeCtx();
+    if (bkFinaleOn) {
+      bkBurst(x, y, 14, 150);
+      bkRing(x, y, "#efc766", 120, 0);
+      return;
+    }
+    const el = bkEl;
+    if (!el || el.classList.contains("leaving")) return;
+    const id = bkId;
+    const first = !el.classList.contains("tapped");
+    bkClearLoop();
+    el.classList.remove("sing");
+    el.classList.add("tapped");
+    void el.offsetWidth;
+    bkPlay(id, 0.95);
+    bkSing(el, id);
+    const c = bkCenter(el);
+    bkBurst(c.x, c.y, first ? 56 : 28, first ? c.w * 0.95 : c.w * 0.7);
+    bkBeat(el, id);
+    if (first) { bkYay(); bkFlash(); }
+    try { if (navigator.vibrate) navigator.vibrate([25, 30, 40]); } catch (e) { /* ignore */ }
+    if (bkLeaveTimer) clearTimeout(bkLeaveTimer);
+    bkLeaveTimer = setTimeout(() => {
+      bkLeaveTimer = 0;
+      if (!bkRunning || bkEl !== el) return;
+      el.classList.add("leaving");
+      $("book-actor").className = "book-actor out" + (bkCount % 2 ? "" : " r");
+      bkLater(BK_LEAVE_MS, () => bkShow());
+    }, first ? BK_HOLD_MS : BK_RETAP_HOLD_MS);
+  }
+
+  function bkFinale() {
+    const art = bkArt();
+    bkClearLoop();
+    bkEl = null;
+    bkId = null;
+    bkFinaleOn = true;
+    $("book-actor").className = "book-actor";
+    $("book-actor").innerHTML = "";
+    $("book-badge").classList.add("off");
+    $("book-stage").style.setProperty("--c", "#a8cde0");
+    const fin = $("book-finale");
+    fin.innerHTML = art.ORDER.map((id) => '<div class="bpal" data-note="' + id + '"><div class="bpal-beat">' + art.svg(id) + "</div></div>").join("");
+    const kids = Array.prototype.slice.call(fin.children);
+    bkYay("Encore!", true);
+    bkFlash();
+    let t = 1300;
+    art.ORDER.forEach((id, i) => {
+      const kid = kids[i];
+      bkLater(t, () => {
+        kids.forEach((k) => k.classList.remove("spot", "tapped", "sing"));
+        resumeCtx();
+        kid.classList.add("spot", "tapped");
+        bkPlay(id, 1);
+        kid.classList.add("sing");
+        const c = bkCenter(kid);
+        bkBurst(c.x, c.y, 26, c.w * 1.2);
+        bkRing(c.x, c.y, bkColor(id), c.w * 1.1, 0);
+      });
+      t += Math.min(1700, Math.max(1000, Math.round(bkNoteMs(id) * 0.92)));
+    });
+    bkLater(t + 300, () => {
+      kids.forEach((k) => { k.classList.remove("spot", "sing"); k.classList.add("tapped"); });
+      bkYay("The End!", true);
+      bkFlash();
+      const st = $("book-stage").getBoundingClientRect();
+      bkBurst(st.width / 2, st.height * 0.55, 80, Math.min(st.width, st.height) * 0.6);
+    });
+    bkLater(t + 3200, () => {
+      fin.innerHTML = "";
+      bkFinaleOn = false;
+      bkCount = 0;
+      bkBag = [];
+      bkShow();
+    });
+  }
+
+  function bkScene() {
+    const st = $("book-stage").getBoundingClientRect();
+    const art = bkArt();
+    if (!art || st.width < 10) return;
+    if (!$("book-balloon").firstChild) {
+      $("book-balloon").innerHTML = art.balloon();
+      $("book-cloud-a").innerHTML = art.cloud();
+      $("book-cloud-b").innerHTML = art.cloud();
+    }
+    $("book-scene").innerHTML = art.scene(Math.round(st.width), Math.round(st.height));
+  }
+
+  async function startBook() {
+    if (!bkArt()) { console.error("Cloverhill Tales art missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    bkClearAll();
+    bkLog = [];
+    bkRunning = true;
+    bkFinaleOn = false;
+    bkBag = [];
+    bkLast = null;
+    bkCount = 0;
+    $("book-fx").innerHTML = "";
+    $("book-finale").innerHTML = "";
+    startBeat(BEAT_PLAY);
+    showScreen("book");
+    bkScene();
+    bkShow();
+  }
+
+  function exitBook() {
+    if (!bkRunning) return;
+    guardMenuClicks();
+    bkRunning = false;
+    bkFinaleOn = false;
+    bkClearAll();
+    leaveBeat(false);
+    stopSound();
+    bkEl = null;
+    bkId = null;
+    $("book-actor").className = "book-actor";
+    $("book-actor").innerHTML = "";
+    $("book-finale").innerHTML = "";
+    $("book-fx").innerHTML = "";
+    $("book-yay").classList.remove("go");
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireBook() {
+    window.addEventListener("resize", () => { if (bkRunning) bkScene(); });
+    window.addEventListener("orientationchange", () => { setTimeout(() => { if (bkRunning) bkScene(); }, 250); });
+    $("mode-book").addEventListener("click", () => startBook());
+    $("screen-book").addEventListener("pointerdown", (e) => {
+      if (e.target.closest && e.target.closest("#book-exit")) return;
+      e.preventDefault();
+      const r = $("book-stage").getBoundingClientRect();
+      bkTap(e.clientX - r.left, e.clientY - r.top);
+    });
+    const btn = $("book-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitBook(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "book") return;
+      if (e.key === "Escape") exitBook();
+      else if ((e.key === " " || e.key === "Enter") && document.activeElement !== btn) {
+        e.preventDefault();
+        const r = $("book-stage").getBoundingClientRect();
+        bkTap(r.width / 2, r.height / 2);
+      }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -2266,6 +2534,9 @@
   $("preview-party").innerHTML = previewRow(["F4", "A4", "D4"]);
   if (window.GlowArt) {
     $("preview-glow").innerHTML = window.GlowArt.ORDER.map((id) => '<span class="gl-mini">' + window.GlowArt.svg(id).replace("gl-svg", "gl-svg gl-static") + "</span>").join("");
+  }
+  if (window.BookArt) {
+    $("preview-book").innerHTML = window.BookArt.ORDER.map((id) => '<span class="bk-mini">' + window.BookArt.svg(id).replace('class="bk-svg', 'class="bk-svg bk-static') + "</span>").join("");
   }
   if (window.PalsArt) {
     $("preview-pals").innerHTML = window.PalsArt.ORDER.map((id) => '<span class="pal-mini">' + window.PalsArt.svg(id) + "</span>").join("");
@@ -2321,9 +2592,14 @@
     startGlow: () => startGlow(),
     exitGlow: () => exitGlow(),
     glowState: () => ({ running: glRunning, id: glId, count: glCount, finale: glFinaleOn, tapped: !!(glEl && glEl.classList.contains("tapped")), played: glLog.slice() }),
+    startBook: () => startBook(),
+    exitBook: () => exitBook(),
+    bookState: () => ({ running: bkRunning, id: bkId, count: bkCount, finale: bkFinaleOn, tapped: !!(bkEl && bkEl.classList.contains("tapped")), played: bkLog.slice() }),
+    tapBook: () => { const r = $("book-stage").getBoundingClientRect(); bkTap(r.width / 2, r.height / 2); },
     tapGlow: () => { const r = $("glow-stage").getBoundingClientRect(); glTap(r.width / 2, r.height / 2); },
-    beatState: () => ({ on: beatOn, step: beatStep, gain: beatGain ? +beatGain.gain.value.toFixed(3) : null, level: BEAT_LEVEL, duck: BEAT_DUCK, bpm: BEAT_BPM }),
-    beatRender: (secs) => beatRender(secs || 8),
+    beatState: () => beat.state(),
+    beatRender: (secs, lvl) => beat.render(secs || 8, lvl),
+    beatEnabled: () => beat.isEnabled(),
     noteStats: (id) => noteStats(id),
     cardNote: () => (cardEl ? cardEl.dataset.note : null),
     tapCard: () => { if (cardEl) onCardTap(cardEl, cardEl.dataset.note); },

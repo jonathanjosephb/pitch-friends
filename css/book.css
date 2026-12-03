@@ -1,0 +1,348 @@
+/* ===== Cloverhill Tales: storybook elephants on cream paper. Whole screen is the tap target. ===== */
+.screen.book {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #efe2c2;
+  overflow: hidden;
+  touch-action: none;
+  --ink: #3a3138;
+}
+.screen.book.active { display: block; }
+.book-stage {
+  --c: #a8cde0;
+  --pw: min(94vw, 56vh, 540px);
+  --ph: calc(var(--pw) * 280 / 240);
+  position: absolute;
+  top: calc(var(--safe-t) + 12px);
+  left: calc(var(--safe-l) + 12px);
+  right: calc(var(--safe-r) + 12px);
+  bottom: calc(var(--safe-b) + 12px);
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 5px 9px 6px 10px / 9px 5px 10px 6px;
+  box-shadow: 3px 4px 0 rgba(90, 60, 30, 0.22);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  background: linear-gradient(180deg, #b9d9e4 0%, #d9e8e2 42%, #f6ecd5 74%);
+}
+@media (orientation: landscape) { .book-stage { --pw: min(82vw, 64vh, 540px); } }
+.book-sky { position: absolute; inset: 0; pointer-events: none; }
+.book-scene { position: absolute; inset: 0; pointer-events: none; }
+.bk-scene-svg { width: 100%; height: 100%; display: block; }
+
+/* drifting clouds + a slow hot-air balloon */
+.book-cloud { position: absolute; left: 0; width: 26vmin; pointer-events: none; opacity: 0.95; }
+.book-cloud svg, .book-balloon svg { width: 100%; height: auto; display: block; overflow: visible; }
+.book-cloud.c1 { top: 7%; animation: bkdrift 46s linear infinite; }
+.book-cloud.c2 { top: 19%; width: 19vmin; animation: bkdrift 62s linear -24s infinite; }
+@keyframes bkdrift { from { transform: translateX(-30vmin); } to { transform: translateX(130vw); } }
+.book-balloon { position: absolute; left: 12%; top: 11%; width: 13vmin; pointer-events: none; animation: bkballoon 7s ease-in-out infinite alternate; }
+@keyframes bkballoon { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-2.6vmin) rotate(3deg); } }
+
+/* paper grain + soft edge shading above everything but the buttons */
+.book-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .32  0 0 0 0 .2  0 0 0 .2 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  box-shadow: inset 0 0 9vmin rgba(120, 85, 40, 0.3);
+}
+
+/* actor */
+.book-actor { position: absolute; inset: 0; pointer-events: none; z-index: 3; transform-origin: 50% 90%; }
+.bpal {
+  position: absolute;
+  left: 50%;
+  bottom: calc(9% - var(--ph) * 0.107);
+  width: var(--pw);
+  height: var(--ph);
+  margin-left: calc(var(--pw) / -2);
+  pointer-events: none;
+}
+.bk-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.bpal-beat { position: absolute; inset: 0; transform-origin: 50% 90%; }
+.bpal.beat .bpal-beat { animation: bkbeat 0.4s ease-out; }
+@keyframes bkbeat { 0% { transform: scale(1); } 30% { transform: scale(1.06, 0.95); } 65% { transform: scale(0.98, 1.03); } 100% { transform: scale(1); } }
+.book-actor.in { animation: bkin 0.8s cubic-bezier(.2,.8,.3,1) both; }
+.book-actor.in.r { animation-name: bkinr; }
+.book-actor.out { animation: bkout 0.44s cubic-bezier(.5,0,.9,.5) both; }
+.book-actor.out.r { animation-name: bkoutr; }
+@keyframes bkin { 0% { opacity: 0; transform: translateX(-70%) rotate(-5deg); } 55% { opacity: 1; transform: translateX(4%) rotate(2deg); } 80% { transform: translateX(-1%) rotate(-1deg); } 100% { opacity: 1; transform: none; } }
+@keyframes bkinr { 0% { opacity: 0; transform: translateX(70%) rotate(5deg); } 55% { opacity: 1; transform: translateX(-4%) rotate(-2deg); } 80% { transform: translateX(1%) rotate(1deg); } 100% { opacity: 1; transform: none; } }
+@keyframes bkout { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(75%) rotate(5deg); } }
+@keyframes bkoutr { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-75%) rotate(-5deg); } }
+
+/* shared elephant motion (every pivot is a fill-box so Safari agrees with Chrome) */
+.bpal .a { transform-box: fill-box; transform-origin: 50% 50%; }
+.bpal .e-all { transform-origin: 50% 100%; animation: bkbob 1.25s ease-in-out infinite; }
+@keyframes bkbob { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 25% { transform: translateY(-6px) rotate(0); } 50% { transform: translateY(0) rotate(1.5deg); } 75% { transform: translateY(-6px) rotate(0); } }
+.bpal .e-earL { transform-origin: 100% 35%; animation: bkearL 1.1s ease-in-out infinite alternate; }
+.bpal .e-earR { transform-origin: 0% 35%; animation: bkearR 1.1s ease-in-out infinite alternate; }
+@keyframes bkearL { from { transform: rotate(5deg); } to { transform: rotate(-17deg); } }
+@keyframes bkearR { from { transform: rotate(-5deg); } to { transform: rotate(17deg); } }
+.bpal.sing .e-earL, .bpal.sing .e-earR { animation-duration: 0.26s; }
+.bpal .e-trunk { transform-origin: 50% 0%; animation: bktrunk 1.7s ease-in-out infinite alternate; }
+@keyframes bktrunk { from { transform: rotate(-7deg); } to { transform: rotate(8deg); } }
+.bpal.sing .e-trunk { animation-duration: 0.5s; }
+.bpal .blink { animation: bkblink 4.6s infinite; animation-delay: -1.3s; }
+@keyframes bkblink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.08); } }
+.bpal .e-legL, .bpal .e-footL { animation: bkstepL 1.25s ease-in-out infinite; }
+.bpal .e-legR, .bpal .e-footR { animation: bkstepR 1.25s ease-in-out infinite; }
+@keyframes bkstepL { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(-5px); } }
+@keyframes bkstepR { 0%, 25%, 75%, 100% { transform: translateY(0); } 75% { transform: translateY(-5px); } }
+.bpal .e-arm-l { transform-origin: 75% 25%; animation: bkarmL 1.25s ease-in-out infinite alternate; }
+.bpal .e-arm-r { transform-origin: 25% 25%; animation: bkarmR 1.25s ease-in-out infinite alternate; }
+@keyframes bkarmL { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
+@keyframes bkarmR { from { transform: rotate(5deg); } to { transform: rotate(-7deg); } }
+
+/* big move when tapped */
+.bpal.tapped .e-all { animation: bkhop 0.95s ease-in-out infinite; }
+@keyframes bkhop {
+  0%, 100% { transform: translateY(0) rotate(-3deg) scale(1, 1); }
+  20% { transform: translateY(0) rotate(0) scale(1.06, 0.93); }
+  45% { transform: translateY(-52px) rotate(4deg) scale(0.97, 1.05); }
+  72% { transform: translateY(0) rotate(-4deg) scale(1.05, 0.95); }
+}
+.bpal.tapped .e-earL, .bpal.tapped .e-earR { animation-duration: 0.3s; }
+.bpal.tapped .e-trunk { animation-duration: 0.45s; }
+.bpal.tapped .e-legL, .bpal.tapped .e-footL, .bpal.tapped .e-legR, .bpal.tapped .e-footR { animation-duration: 0.5s; }
+
+/* 1. Clementine: juggles three buns */
+.bpal .ck-arm-l { transform-origin: 75% 25%; animation: ckcatchL 1.05s ease-in-out infinite alternate; }
+.bpal .ck-arm-r { transform-origin: 25% 25%; animation: ckcatchR 1.05s ease-in-out infinite alternate; }
+@keyframes ckcatchL { from { transform: rotate(-16deg); } to { transform: rotate(8deg); } }
+@keyframes ckcatchR { from { transform: rotate(16deg); } to { transform: rotate(-8deg); } }
+.bpal .bk-bun { animation: ckjug 2.1s ease-in-out infinite; }
+.bpal .bk-bun.b2 { animation-delay: -0.7s; }
+.bpal .bk-bun.b3 { animation-delay: -1.4s; }
+@keyframes ckjug { 0% { transform: translate(0, 0); } 22% { transform: translate(50px, -98px); } 50% { transform: translate(100px, 2px); } 75% { transform: translate(50px, -54px); } 100% { transform: translate(0, 0); } }
+.bpal.tapped .bk-bun { animation-name: ckjugbig; animation-duration: 1.2s; }
+.bpal.tapped .bk-bun.b2 { animation-delay: -0.4s; }
+.bpal.tapped .bk-bun.b3 { animation-delay: -0.8s; }
+@keyframes ckjugbig { 0% { transform: translate(0, 0); } 22% { transform: translate(50px, -150px); } 50% { transform: translate(100px, 2px); } 75% { transform: translate(50px, -100px); } 100% { transform: translate(0, 0); } }
+.bpal.tapped .ck-arm-l, .bpal.tapped .ck-arm-r { animation-duration: 0.45s; }
+
+/* 2. Captain Odo: trunk fountain */
+.bpal .od-trunk { transform-origin: 30% 100%; animation: odtrunk 0.9s ease-in-out infinite alternate; }
+@keyframes odtrunk { from { transform: rotate(-4deg); } to { transform: rotate(6deg); } }
+.bpal .od-drop { animation: oddrop 1.1s ease-in infinite; opacity: 0; }
+.bpal .od-drop.d1 { animation-delay: -0.18s; } .bpal .od-drop.d2 { animation-delay: -0.37s; } .bpal .od-drop.d3 { animation-delay: -0.55s; }
+.bpal .od-drop.d4 { animation-delay: -0.74s; } .bpal .od-drop.d5 { animation-delay: -0.92s; }
+@keyframes oddrop {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
+  10% { opacity: 1; }
+  45% { transform: translate(var(--dx), -34px) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx2), var(--dy)) scale(0.85); opacity: 0.1; }
+}
+.bpal.tapped .od-drop { animation-duration: 0.6s; }
+.bpal.tapped .od-trunk { animation-duration: 0.3s; }
+.bpal .od-arm-r { transform-origin: 25% 85%; animation: odwave 0.6s ease-in-out infinite alternate; }
+@keyframes odwave { from { transform: rotate(-9deg); } to { transform: rotate(11deg); } }
+
+/* 3. Tilly: waters flowers that bloom */
+.bpal .tl-trunk { transform-origin: 10% 25%; animation: tltrunk 1.25s ease-in-out infinite alternate; }
+@keyframes tltrunk { from { transform: rotate(-4deg); } to { transform: rotate(7deg); } }
+.bpal .tl-can { transform-origin: 30% 60%; animation: tlpour 1.25s ease-in-out infinite alternate; }
+@keyframes tlpour { from { transform: rotate(-3deg); } to { transform: rotate(18deg); } }
+.bpal .tl-drop { animation: tldrop 0.85s ease-in infinite; opacity: 0; }
+.bpal .tl-drop.d1 { animation-delay: -0.21s; } .bpal .tl-drop.d2 { animation-delay: -0.42s; } .bpal .tl-drop.d3 { animation-delay: -0.64s; }
+@keyframes tldrop { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(6px, 124px) scale(0.9); opacity: 0.1; } }
+.bpal .tl-fl { transform-origin: 50% 100%; animation: tlgrow 3.6s ease-in-out infinite; }
+.bpal .tl-fl.f2 { animation-delay: -1.2s; }
+.bpal .tl-fl.f3 { animation-delay: -2.4s; }
+@keyframes tlgrow { 0%, 100% { transform: scale(0.35); } 30%, 80% { transform: scale(1); } 55% { transform: scale(1.12, 1.04) rotate(3deg); } }
+.bpal.tapped .tl-fl { animation: tlbloom 0.7s ease-in-out infinite alternate; }
+.bpal.tapped .tl-fl.f2 { animation-delay: -0.2s; } .bpal.tapped .tl-fl.f3 { animation-delay: -0.4s; }
+@keyframes tlbloom { from { transform: scale(1, 1) rotate(-6deg); } to { transform: scale(1.22, 1.14) rotate(6deg); } }
+.bpal.tapped .tl-can { animation-duration: 0.4s; }
+.bpal.tapped .tl-drop { animation-duration: 0.45s; }
+
+/* 4. Barnaby: marches and drums */
+.bpal .bd-arm-l { transform-origin: 45% 20%; animation: bdhitL 0.625s ease-in-out infinite alternate; }
+.bpal .bd-arm-r { transform-origin: 55% 20%; animation: bdhitR 0.625s ease-in-out infinite alternate; }
+@keyframes bdhitL { from { transform: rotate(18deg); } to { transform: rotate(-10deg); } }
+@keyframes bdhitR { from { transform: rotate(10deg); } to { transform: rotate(-18deg); } }
+.bpal .bd-drum { transform-origin: 50% 50%; animation: bddrum 0.625s ease-in-out infinite alternate; }
+@keyframes bddrum { from { transform: scale(1, 1); } to { transform: scale(1.04, 0.95); } }
+.bpal .bd-plume { transform-origin: 50% 100%; animation: bdplume 0.625s ease-in-out infinite alternate; }
+@keyframes bdplume { from { transform: rotate(-14deg) translateY(0); } to { transform: rotate(14deg) translateY(-3px); } }
+.bpal .bk-svg.barn .e-legL, .bpal .bk-svg.barn .e-footL, .bpal .bk-svg.barn .e-legR, .bpal .bk-svg.barn .e-footR { animation-duration: 1.25s; }
+.bpal .bk-svg.barn .e-all { animation-duration: 0.625s; }
+@keyframes bkmarchL { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(-10px); } }
+@keyframes bkmarchR { 0%, 25%, 75%, 100% { transform: translateY(0); } 75% { transform: translateY(-10px); } }
+.bpal .bk-svg.barn .e-legL, .bpal .bk-svg.barn .e-footL { animation-name: bkmarchL; }
+.bpal .bk-svg.barn .e-legR, .bpal .bk-svg.barn .e-footR { animation-name: bkmarchR; }
+.bpal.tapped .bd-arm-l, .bpal.tapped .bd-arm-r, .bpal.tapped .bd-drum, .bpal.tapped .bd-plume { animation-duration: 0.25s; }
+
+/* 5. Marguerite: paints a picture */
+.bpal .pt-trunk { transform-origin: 10% 25%; animation: pttrunk 0.7s ease-in-out infinite alternate; }
+@keyframes pttrunk { from { transform: rotate(-9deg); } to { transform: rotate(10deg); } }
+.bpal .pt-palette { transform-origin: 60% 60%; animation: ptpal 1.4s ease-in-out infinite alternate; }
+@keyframes ptpal { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+.bpal .pt-m { opacity: 0; transform: scale(0); }
+.bpal .pt-m.m1 { animation: ptm1 5s ease-out infinite; }
+.bpal .pt-m.m2 { animation: ptm2 5s ease-out infinite; }
+.bpal .pt-m.m3 { animation: ptm3 5s ease-out infinite; }
+.bpal .pt-m.m4 { animation: ptm4 5s ease-out infinite; }
+@keyframes ptm1 { 0%, 3% { opacity: 0; transform: scale(0); } 10%, 90% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+@keyframes ptm2 { 0%, 22% { opacity: 0; transform: scale(0); } 29%, 90% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+@keyframes ptm3 { 0%, 42% { opacity: 0; transform: scale(0); } 49%, 90% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+@keyframes ptm4 { 0%, 62% { opacity: 0; transform: scale(0); } 69%, 90% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+.bpal.tapped .pt-m { animation-duration: 2.2s; }
+.bpal.tapped .pt-trunk { animation-duration: 0.25s; }
+.bpal.tapped .pt-palette { animation-duration: 0.3s; }
+
+/* 6. Percival: walks on the spot while letters flutter out of his bag */
+.bpal .pm-arm-l { transform-origin: 75% 25%; animation: pmswingL 0.625s ease-in-out infinite alternate; }
+@keyframes pmswingL { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+.bpal .pm-arm-r { transform-origin: 25% 85%; animation: pmwave 0.7s ease-in-out infinite alternate; }
+@keyframes pmwave { from { transform: rotate(-7deg); } to { transform: rotate(10deg); } }
+.bpal .pm-hold { transform-origin: 20% 90%; animation: pmflap 0.35s ease-in-out infinite alternate; }
+@keyframes pmflap { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+.bpal .pm-walk { animation-duration: 0.625s; }
+.bpal .bk-svg.perc .e-legL, .bpal .bk-svg.perc .e-footL { animation-name: bkmarchL; animation-duration: 1.25s; }
+.bpal .bk-svg.perc .e-legR, .bpal .bk-svg.perc .e-footR { animation-name: bkmarchR; animation-duration: 1.25s; }
+.bpal .pm-let { opacity: 0; animation: pmfly 3.2s ease-out infinite; }
+.bpal .pm-let.l2 { animation-delay: -1.05s; }
+.bpal .pm-let.l3 { animation-delay: -2.1s; }
+@keyframes pmfly {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  8% { opacity: 1; }
+  35% { transform: translate(-58px, -34px) rotate(-22deg); opacity: 1; }
+  65% { transform: translate(-44px, -118px) rotate(16deg); opacity: 1; }
+  100% { transform: translate(-70px, -190px) rotate(-26deg); opacity: 0; }
+}
+.bpal.tapped .pm-let { animation-duration: 1.3s; }
+.bpal.tapped .pm-let.l2 { animation-delay: -0.43s; } .bpal.tapped .pm-let.l3 { animation-delay: -0.86s; }
+
+/* 7. Delphine: pirouettes */
+.bpal .dn-all { animation: dnpiro 3s ease-in-out infinite; }
+@keyframes dnpiro {
+  0% { transform: translateY(0) rotate(-3deg) scaleX(1); }
+  20% { transform: translateY(-8px) rotate(3deg) scaleX(1); }
+  40% { transform: translateY(0) rotate(-3deg) scaleX(1); }
+  52% { transform: translateY(-4px) rotate(0) scaleX(1); }
+  58% { transform: translateY(-14px) rotate(0) scaleX(0.05); }
+  66% { transform: translateY(-18px) rotate(0) scaleX(-1); }
+  74% { transform: translateY(-14px) rotate(0) scaleX(0.05); }
+  82% { transform: translateY(-4px) rotate(0) scaleX(1); }
+  100% { transform: translateY(0) rotate(-3deg) scaleX(1); }
+}
+.bpal.tapped .dn-all { animation: dnpiro 1.4s ease-in-out infinite; }
+.bpal .dn-tutu { transform-origin: 50% 50%; animation: dntutu 0.625s ease-in-out infinite alternate; }
+@keyframes dntutu { from { transform: scale(1, 1); } to { transform: scale(1.1, 0.93); } }
+.bpal .dn-arm-l { transform-origin: 88% 85%; animation: dnarmL 1.25s ease-in-out infinite alternate; }
+.bpal .dn-arm-r { transform-origin: 12% 85%; animation: dnarmR 1.25s ease-in-out infinite alternate; }
+@keyframes dnarmL { from { transform: rotate(-4deg); } to { transform: rotate(20deg); } }
+@keyframes dnarmR { from { transform: rotate(4deg); } to { transform: rotate(-20deg); } }
+.bpal .dn-bow { animation: dnbow 0.9s ease-in-out infinite alternate; }
+@keyframes dnbow { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.bpal .bk-svg.delph .e-legL, .bpal .bk-svg.delph .e-footL { animation: dnlegL 1.5s ease-in-out infinite; }
+@keyframes dnlegL { 0%, 50%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-16px) rotate(-14deg); } }
+
+/* speaking bubble: the letter name on a round paper label */
+.book-badge {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: calc(10px + 2vmin);
+  width: min(20vmin, 96px);
+  height: min(20vmin, 96px);
+  margin-left: calc(min(20vmin, 96px) / -2);
+  border-radius: 50%;
+  background: #f8efd6;
+  border: 3px solid var(--ink);
+  color: #b0473e;
+  display: grid;
+  place-items: center;
+  font: italic 800 min(13vmin, 64px)/1 Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  box-shadow: 3px 4px 0 rgba(90, 60, 30, 0.25);
+  pointer-events: none;
+}
+.book-badge.ping { animation: bkbadge 0.5s ease-out; }
+@keyframes bkbadge { 0% { transform: scale(1); } 30% { transform: scale(1.18) rotate(-4deg); } 100% { transform: scale(1); } }
+.book-badge.off { display: none; }
+.book-fx { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.book-fx .p { position: absolute; left: 0; top: 0; width: var(--s, 16px); height: var(--s, 16px); background: var(--pc); border: 2px solid var(--ink); will-change: transform, opacity; }
+.book-fx .p.r { border-radius: 50%; }
+.book-fx .p.l { border-radius: 60% 0 60% 0; }
+.book-fx .p.s { border: 0; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); -webkit-clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.book-fx .p.h { border: 0; clip-path: polygon(50% 18%, 62% 5%, 80% 3%, 95% 15%, 97% 35%, 85% 58%, 50% 95%, 15% 58%, 3% 35%, 5% 15%, 20% 3%, 38% 5%); -webkit-clip-path: polygon(50% 18%, 62% 5%, 80% 3%, 95% 15%, 97% 35%, 85% 58%, 50% 95%, 15% 58%, 3% 35%, 5% 15%, 20% 3%, 38% 5%); }
+.book-fx .ring { position: absolute; left: 0; top: 0; border-radius: 50%; border: 5px dotted var(--pc); will-change: transform, opacity; }
+.book-yay {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  top: calc(min(20vmin, 96px) + 42px);
+  transform: translateX(-50%) rotate(-3deg);
+  white-space: nowrap;
+  padding: 0.08em 0.5em 0.14em;
+  background: #f8efd6;
+  border: 3px solid var(--ink);
+  border-radius: 14px 30px 14px 30px;
+  box-shadow: 3px 4px 0 rgba(90, 60, 30, 0.25);
+  text-align: center;
+  font: italic 800 min(12vw, 7vh, 80px)/1.1 Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  color: #b0473e;
+  opacity: 0;
+  pointer-events: none;
+}
+.book-yay.go { animation: bkyay 1.4s ease-out both; }
+@keyframes bkyay { 0% { opacity: 0; transform: translateX(-50%) rotate(-3deg) scale(0.5); } 14% { opacity: 1; transform: translateX(-50%) rotate(-3deg) scale(1.12); } 24% { transform: translateX(-50%) rotate(-3deg) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) rotate(-3deg) scale(1); } }
+.screen.book.flash .book-stage::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 60%, rgba(255, 244, 205, 0.85), transparent 70%); pointer-events: none; z-index: 8; animation: bkflash 0.55s ease-out both; }
+@keyframes bkflash { 0% { opacity: 0.8; } 100% { opacity: 0; } }
+
+.book-exit { color: #4b3b36; background: rgba(248, 239, 214, 0.85); border: 2px solid var(--ink); }
+.book-exit.holding { background: rgba(248, 239, 214, 1); }
+.book-exit .cards-exit-ring { color: #b0473e; }
+
+/* finale: all seven line up two rows deep */
+.book-finale { position: absolute; z-index: 3; left: 0; right: 0; bottom: 5%; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; pointer-events: none; }
+.book-finale .bpal { position: relative; left: auto; bottom: auto; margin: 0; width: 22.5vw; height: calc(22.5vw * 280 / 240); }
+@media (orientation: landscape) { .book-finale .bpal { width: min(13.4vw, 30vh); height: calc(min(13.4vw, 30vh) * 280 / 240); } }
+.book-finale .bpal.spot { z-index: 2; }
+.book-finale .bpal.spot .bpal-beat { animation: bkspot 0.5s ease-out both; }
+@keyframes bkspot { 0% { transform: scale(1); } 40% { transform: scale(1.26); } 100% { transform: scale(1.12); } }
+
+/* start-menu card: a little picture-book cover among the bright cards */
+.mode-card.mode-book {
+  position: relative;
+  background: #f4e7c8 url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .32  0 0 0 0 .2  0 0 0 .2 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  border: 3px solid #3a3138;
+  border-left-width: 16px;
+  border-left-color: #b85c52;
+  border-radius: 8px 22px 22px 8px;
+  color: #3a3138;
+  box-shadow: inset 0 0 0 3px #f4e7c8, inset 0 0 0 5px #b8935f, 4px 5px 0 rgba(90, 60, 30, 0.28);
+  align-items: stretch;
+  text-align: center;
+}
+.mode-card.mode-book .mode-cover { display: flex; flex-direction: column; gap: 4px; padding: 2px 4px 0; }
+.mode-card.mode-book .mode-title { font: italic 800 1.5rem/1.1 Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif; letter-spacing: 0; color: #a8433a; }
+.mode-card.mode-book .mode-letters { font: italic 600 0.9rem/1.25 Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif; color: #5a4a40; }
+.book-preview { display: flex; flex-wrap: nowrap; gap: 2px; align-items: flex-end; justify-content: center; margin-top: 2px; }
+.book-preview .bk-mini { width: 13%; max-width: 46px; flex: 1 1 0; aspect-ratio: 240 / 280; }
+.book-preview .bk-svg { width: 100%; height: 100%; }
+.book-preview .bk-shadow { display: none; }
+.book-preview .bk-static .a, .book-preview .bk-static * { animation: none !important; }
+.book-preview .bk-static .pm-let, .book-preview .bk-static .od-drop, .book-preview .bk-static .tl-drop { opacity: 0 !important; }
+.book-preview .bk-static .pt-m { opacity: 1 !important; transform: none !important; }
+.book-preview .bk-static .tl-fl { transform: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .book-cloud, .book-balloon { animation: none !important; }
+  .bpal *, .bpal.tapped * { animation-duration: 2.6s !important; }
+  .book-actor.in, .book-actor.out { animation-duration: 0.01s !important; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .book-yay { top: 10px; }
+  .book-badge { left: auto; right: calc(var(--safe-r) + 18px); margin-left: 0; width: min(18vh, 84px); height: min(18vh, 84px); font-size: min(11vh, 52px); }
+}

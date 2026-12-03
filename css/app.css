@@ -97,11 +97,14 @@ button { font: inherit; color: inherit; }
 /* ----- Start ----- */
 .start {
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
   gap: 10px;
   padding-top: 4px;
 }
+/* centre when it fits, scroll from the very top when it does not (flex centring would clip the logo and title) */
+.start > :first-child { margin-top: auto; }
+.start > :last-child { margin-bottom: auto; }
 .logo-row {
   display: flex;
   gap: 12px;
@@ -536,13 +539,16 @@ button { font: inherit; color: inherit; }
 }
 
 @media (orientation: landscape) {
-  .start { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px 24px; }
+  .start { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 8px 24px; }
+  .start > :first-child, .start > :last-child { margin-top: 0; margin-bottom: 0; }
   .start h1, .start .tag, .start .logo-row, .start-stats { width: 100%; }
   .mode-picker {
-    width: min(100%, 860px);
+    width: min(100%, 900px);
     flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
   }
-  .mode-card { min-height: 130px; }
+  .mode-card { min-height: 130px; width: auto; flex: 1 1 calc(25% - 12px); min-width: 190px; }
   .logo-bubble { width: 64px; height: 64px; }
 }
 
@@ -1243,3 +1249,24 @@ button { font: inherit; color: inherit; }
   .pf-bob, .pf-spin, .pf-ring, .pf-glow, .party-hand svg { animation: none !important; }
   .screen.partytime .party-friends, .screen.partytime .party-stage::after { animation: none !important; }
 }
+
+/* ----- Beat on/off toggle (menu) ----- */
+.beat-toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 2px solid var(--card-edge);
+  background: var(--card);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.beat-toggle[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 60%, var(--card-edge)); color: var(--ink); }
+.beat-toggle.off { opacity: 0.7; }
+.beat-toggle:active { transform: scale(0.97); }
