@@ -12,13 +12,14 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v6q -->
+  <!-- pitch-friends-v6r -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=6q">
-  <link rel="stylesheet" href="css/pals.css?v=6q">
+  <link rel="stylesheet" href="css/app.css?v=6r">
+  <link rel="stylesheet" href="css/pals.css?v=6r">
+  <link rel="stylesheet" href="css/glow.css?v=6r">
 </head>
 <body>
   <div id="app">
@@ -52,6 +53,11 @@
           <span class="mode-title">Wiggle Pals</span>
           <span class="mode-letters">Brand-new pals jump, dance and drum. Tap anywhere!</span>
           <span class="mode-preview pals-preview" id="preview-pals"></span>
+        </button>
+        <button type="button" class="mode-card mode-glow" data-action="glow" id="mode-glow">
+          <span class="mode-title">Glow Gang</span>
+          <span class="mode-letters">Neon pals light up the night with a drum beat. Tap anywhere!</span>
+          <span class="mode-preview glow-preview" id="preview-glow"></span>
         </button>
       </div>
     </section>
@@ -120,7 +126,28 @@
       <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
     </button>
   </section>
-  <script src="js/pals-art.js?v=6q" defer></script>
-  <script src="js/app.js?v=6q" defer></script>
+  <section id="screen-glow" class="screen glow" aria-label="Glow Gang">
+    <div class="glow-stage" id="glow-stage">
+      <i class="glow-stars" id="glow-stars-a" aria-hidden="true"></i><i class="glow-stars b" id="glow-stars-b" aria-hidden="true"></i>
+      <div class="glow-sun" aria-hidden="true"></div>
+      <svg class="glow-peaks" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+        <polyline class="b" points="0,20 8,12 16,17 27,7 38,16 47,10 58,18 70,8 82,16 92,11 100,15"/>
+        <polyline points="0,20 12,9 20,15 32,3 44,16 55,6 68,17 80,5 92,14 100,9"/>
+      </svg>
+      <div class="glow-floor-wrap" aria-hidden="true"><div class="glow-grid"></div></div>
+      <div class="glow-actor" id="glow-actor"></div>
+      <div class="glow-finale" id="glow-finale" aria-hidden="true"></div>
+      <div class="glow-badge" id="glow-badge" aria-hidden="true"></div>
+      <div class="glow-fx" id="glow-fx" aria-hidden="true"></div>
+      <div class="glow-yay" id="glow-yay" aria-hidden="true"></div>
+    </div>
+    <button type="button" class="cards-exit glow-exit" id="glow-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+  <script src="js/pals-art.js?v=6r" defer></script>
+  <script src="js/glow-art.js?v=6r" defer></script>
+  <script src="js/app.js?v=6r" defer></script>
 </body>
 </html>

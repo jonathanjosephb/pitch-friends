@@ -148,9 +148,9 @@
 @keyframes bball { 0% { fill: #ff4d6d; } 33% { fill: #ffd23f; } 66% { fill: #5be37d; } }
 .pal.tapped .b-all { transform-origin: 120px 160px; animation: bspin 0.9s ease-in-out infinite; }
 @keyframes bspin {
-  0% { transform: rotate(0) translateY(0); }
-  45% { transform: rotate(360deg) translateY(-70px); }
-  100% { transform: rotate(720deg) translateY(0); }
+  0% { transform: translateY(0) rotate(0); }
+  45% { transform: translateY(-70px) rotate(360deg); }
+  100% { transform: translateY(0) rotate(720deg); }
 }
 .pal.tapped .b-arm-l, .pal.tapped .b-arm-r, .pal.tapped .b-leg-l, .pal.tapped .b-leg-r, .pal.tapped .b-head { animation-duration: 0.3s; }
 .pal.tapped .b-light { animation-duration: 0.18s; }

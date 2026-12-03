@@ -1,0 +1,344 @@
+/* ===== Glow Gang: neon line-art on a dark synthwave stage. Whole screen is the tap target. ===== */
+.screen.glow {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #0a0620;
+  overflow: hidden;
+  touch-action: none;
+}
+.screen.glow.active { display: block; }
+.glow-stage {
+  --c: #ff2d95;
+  --pw: min(96vw, 51vh, 560px);
+  --ph: calc(var(--pw) * 280 / 240);
+  --floor: calc(26vh + var(--safe-b));
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  background: linear-gradient(180deg, #05020f 0%, #130a33 48%, color-mix(in srgb, var(--c) 30%, #1a0b3d) 100%);
+  transition: background 0.5s;
+}
+@media (orientation: landscape) { .glow-stage { --pw: min(96vw, 60vh, 560px); --floor: calc(24vh + var(--safe-b)); } }
+
+.glow-stars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: #fff; pointer-events: none; animation: gtwinkle 3.2s ease-in-out infinite alternate; }
+.glow-stars.b { width: 3px; height: 3px; animation-duration: 2.1s; animation-delay: -1s; background: #bfe9ff; }
+@keyframes gtwinkle { from { opacity: 0.25; } to { opacity: 1; } }
+.glow-sun {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--floor) - 6vmin);
+  width: 52vmin;
+  height: 52vmin;
+  margin-left: -26vmin;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffe14a 0%, var(--c) 58%, #7a1fff 100%);
+  -webkit-mask-image: repeating-linear-gradient(180deg, #000 0 11%, transparent 11% 14%);
+  mask-image: repeating-linear-gradient(180deg, #000 0 11%, transparent 11% 14%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.glow-stage.beating .glow-sun { animation: gsun 0.625s ease-out infinite; }
+@keyframes gsun { 0% { transform: scale(1.1); opacity: 0.8; } 100% { transform: scale(1); opacity: 0.5; } }
+.glow-peaks { position: absolute; left: 0; bottom: var(--floor); width: 100%; height: 15vh; pointer-events: none; overflow: visible; }
+.glow-peaks polyline { fill: none; stroke: var(--c); stroke-width: 2; vector-effect: non-scaling-stroke; opacity: 0.8; }
+.glow-peaks polyline.b { stroke: #19e3ff; opacity: 0.45; }
+.glow-floor-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--floor);
+  overflow: hidden;
+  perspective: 40vh;
+  perspective-origin: 50% 0%;
+  background: linear-gradient(180deg, #0a0620 0%, color-mix(in srgb, var(--c) 16%, #0a0620) 100%);
+  border-top: 2px solid var(--c);
+  box-shadow: 0 -3px 16px var(--c);
+  pointer-events: none;
+}
+.glow-grid {
+  position: absolute;
+  left: -120%;
+  right: -120%;
+  top: 0;
+  height: 300%;
+  transform-origin: 50% 0;
+  transform: rotateX(64deg);
+  background-image: linear-gradient(90deg, var(--c) 2px, transparent 2px), linear-gradient(0deg, var(--c) 2px, transparent 2px);
+  background-size: 14vmin 14vmin;
+  animation: gridrun 1.2s linear infinite;
+  opacity: 0.85;
+}
+@keyframes gridrun { to { background-position: 0 14vmin, 0 14vmin; } }
+
+/* actor */
+.glow-actor { position: absolute; inset: 0; pointer-events: none; z-index: 3; transform-origin: 50% 90%; }
+.gpal {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--floor) * 0.42 - var(--ph) * 0.1);
+  width: var(--pw);
+  height: var(--ph);
+  margin-left: calc(var(--pw) / -2);
+  pointer-events: none;
+}
+.gl-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.gpal-beat { position: absolute; inset: 0; transform-origin: 50% 90%; }
+.gpal.beat .gpal-beat { animation: gbeat 0.34s ease-out; }
+@keyframes gbeat { 0% { transform: scale(1); } 30% { transform: scale(1.08, 0.95); } 65% { transform: scale(0.98, 1.04); } 100% { transform: scale(1); } }
+.glow-actor.in { animation: glin 0.75s linear both; }
+.glow-actor.out { animation: glout 0.42s linear both; }
+@keyframes glin {
+  0% { opacity: 0; transform: scale(1.2, 0.01); }
+  12% { opacity: 1; transform: scale(1.2, 0.01); }
+  35% { opacity: 0.5; transform: scale(1.04, 1.1); }
+  45% { opacity: 1; transform: scale(1, 1); }
+  55% { opacity: 0.25; }
+  65% { opacity: 1; }
+  75% { opacity: 0.55; }
+  85%, 100% { opacity: 1; transform: none; }
+}
+@keyframes glout {
+  0% { opacity: 1; transform: none; }
+  30% { opacity: 1; transform: scale(1.2, 0.02); }
+  70% { opacity: 1; transform: scale(1.2, 0.02); }
+  100% { opacity: 0; transform: scale(0, 0.02); }
+}
+
+.gpal .a { transform-box: fill-box; transform-origin: 50% 50%; }
+.gpal.sing .nl > g:nth-child(1) { opacity: 0.3; }
+.gpal.sing .nl > g:nth-child(2) { opacity: 0.5; }
+.gpal .gl-floor { animation: gfloor 1.25s ease-in-out infinite; }
+@keyframes gfloor { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.gpal .blink { animation: glblink 4.4s infinite; animation-delay: -1.1s; }
+@keyframes glblink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.08); } }
+.gpal .pupil { animation: gllook 5.2s ease-in-out infinite; }
+@keyframes gllook { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(2px, -1px); } 55% { transform: translate(-2px, 1px); } 80% { transform: translate(1px, 2px); } }
+.gpal .m-open { opacity: 0; transform-origin: 50% 0; }
+.gpal.sing .m-open { opacity: 1; animation: glchomp 0.28s ease-in-out infinite alternate; }
+.gpal.sing .m-smile { opacity: 0; }
+@keyframes glchomp { from { transform: scaleY(0.75); } to { transform: scaleY(1.12); } }
+
+/* 1. Disco */
+.gpal .dc-all { transform-origin: 50% 100%; animation: dcbob 1.25s ease-in-out infinite; }
+@keyframes dcbob { 0% { transform: translateY(0) rotate(-4deg); } 25% { transform: translateY(-10px) rotate(0); } 50% { transform: translateY(0) rotate(4deg); } 75% { transform: translateY(-10px) rotate(0); } 100% { transform: translateY(0) rotate(-4deg); } }
+.gpal .dc-leg-l { transform-origin: 100% 0%; animation: dckick-l 1.25s ease-in-out infinite; }
+.gpal .dc-leg-r { transform-origin: 0% 0%; animation: dckick-r 1.25s ease-in-out infinite; }
+@keyframes dckick-l { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(24deg); } }
+@keyframes dckick-r { 0%, 25%, 75%, 100% { transform: rotate(0); } 75% { transform: rotate(-24deg); } }
+.gpal .dc-arm-r { transform-origin: 0% 100%; animation: dcpoint 1.25s ease-in-out infinite; }
+@keyframes dcpoint { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(84deg); } }
+.gpal .dc-arm-l { transform-origin: 70% 0%; animation: dchip 0.625s ease-in-out infinite alternate; }
+@keyframes dchip { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+.gpal .dc-beams { animation: gspin 7s linear infinite; }
+@keyframes gspin { to { transform: rotate(360deg); } }
+.gpal .dc-sp { animation: gsparkle 1.25s ease-in-out infinite; }
+.gpal .dc-sp.s2 { animation-delay: -0.4s; } .gpal .dc-sp.s3 { animation-delay: -0.8s; }
+@keyframes gsparkle { 0%, 100% { transform: scale(0.2); opacity: 0; } 50% { transform: scale(1.4); opacity: 1; } }
+.gpal.tapped .dc-all { transform-origin: 50% 60%; animation: dcspin 1.1s ease-in-out infinite; }
+@keyframes dcspin { 0% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-70px) rotate(360deg); } 100% { transform: translateY(0) rotate(720deg); } }
+.gpal.tapped .dc-beams { animation-duration: 1.4s; }
+.gpal.tapped .dc-leg-l, .gpal.tapped .dc-leg-r, .gpal.tapped .dc-arm-r { animation-duration: 0.4s; }
+
+/* 2. Boomy */
+.gpal .bm-all { transform-origin: 50% 100%; animation: bmdance 1.25s ease-in-out infinite; }
+@keyframes bmdance { 0% { transform: translateY(0) rotate(-5deg); } 25% { transform: translateY(-14px) rotate(-1deg); } 50% { transform: translateY(0) rotate(5deg); } 75% { transform: translateY(-14px) rotate(1deg); } 100% { transform: translateY(0) rotate(-5deg); } }
+.gpal .bm-leg-l { animation: bmleg-l 1.25s ease-in-out infinite; }
+.gpal .bm-leg-r { animation: bmleg-r 1.25s ease-in-out infinite; }
+@keyframes bmleg-l { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(-12px) rotate(-10deg); } }
+@keyframes bmleg-r { 0%, 25%, 75%, 100% { transform: translateY(0); } 75% { transform: translateY(-12px) rotate(10deg); } }
+.gpal .bm-arm-l { transform-origin: 100% 100%; animation: bmarm-l 0.625s ease-in-out infinite alternate; }
+.gpal .bm-arm-r { transform-origin: 0% 100%; animation: bmarm-r 0.625s ease-in-out infinite alternate; }
+@keyframes bmarm-l { from { transform: rotate(-26deg); } to { transform: rotate(22deg); } }
+@keyframes bmarm-r { from { transform: rotate(26deg); } to { transform: rotate(-22deg); } }
+.gpal .bm-sp { animation: bmpump 0.625s cubic-bezier(.2, 1.6, .4, 1) infinite; }
+@keyframes bmpump { 0% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.gpal .bm-note { opacity: 0; animation: bmnote 2.5s ease-out infinite; }
+.gpal .bm-note.n2 { animation-delay: -0.85s; } .gpal .bm-note.n3 { animation-delay: -1.7s; }
+@keyframes bmnote { 0% { transform: translateY(20px) scale(0.6); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(-36px) scale(1.1); opacity: 0; } }
+.gpal.tapped .bm-all { animation: bmjump 0.62s ease-out infinite; }
+@keyframes bmjump { 0%, 100% { transform: translateY(0) scale(1.06, 0.94); } 50% { transform: translateY(-70px) scale(0.96, 1.05); } }
+.gpal.tapped .bm-sp { animation-duration: 0.31s; }
+.gpal.tapped .bm-arm-l, .gpal.tapped .bm-arm-r { animation-duration: 0.25s; }
+.gpal.tapped .bm-note { animation-duration: 1s; }
+
+/* 3. Kai */
+.gpal .kai-cactus { transform-origin: 50% 100%; animation: kaisway 1.25s ease-in-out infinite alternate; }
+@keyframes kaisway { from { transform: rotate(-5deg) scale(1, 0.98); } to { transform: rotate(5deg) scale(1, 1.02); } }
+.gpal .kai-arm-l { transform-origin: 100% 100%; animation: kaiarm-l 0.625s ease-in-out infinite alternate; }
+.gpal .kai-arm-r { transform-origin: 0% 100%; animation: kaiarm-r 0.625s ease-in-out infinite alternate; animation-delay: -0.3s; }
+@keyframes kaiarm-l { from { transform: rotate(-4deg); } to { transform: rotate(-28deg); } }
+@keyframes kaiarm-r { from { transform: rotate(4deg); } to { transform: rotate(28deg); } }
+.gpal .kai-flower { animation: kaispin 5s linear infinite; }
+@keyframes kaispin { to { transform: rotate(360deg); } }
+.gpal .kai-shades { animation: kaishade 1.25s ease-in-out infinite; }
+@keyframes kaishade { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.gpal .kai-pot { transform-origin: 50% 100%; animation: kaipot 0.625s ease-out infinite; }
+@keyframes kaipot { 0% { transform: scaleY(0.94); } 100% { transform: scaleY(1); } }
+.gpal.tapped .kai-cactus { animation: kaijump 0.9s ease-out infinite; }
+@keyframes kaijump { 0%, 100% { transform: translateY(0) scale(1.08, 0.92); } 50% { transform: translateY(-80px) scale(0.95, 1.06); } }
+.gpal.tapped .kai-flower { animation: kaibloom 0.9s ease-in-out infinite; }
+@keyframes kaibloom { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(1.7); } }
+.gpal.tapped .kai-arm-l, .gpal.tapped .kai-arm-r { animation-duration: 0.2s; }
+
+/* 4. Orbit */
+.gpal .or-body { transform-origin: 50% 100%; animation: orhop 1.1s ease-in-out infinite; }
+@keyframes orhop { 0%, 100% { transform: translateY(0) scale(1.1, 0.9); } 14% { transform: translateY(-8px) scale(0.94, 1.08); } 50% { transform: translateY(-38px) scale(1, 1); } 86% { transform: translateY(-6px) scale(0.95, 1.07); } }
+.gpal .or-orbit { animation: gspin 5s linear infinite; }
+.gpal .or-leg-l { transform-origin: 100% 0%; animation: orleg-l 1.1s ease-in-out infinite; }
+.gpal .or-leg-r { transform-origin: 0% 0%; animation: orleg-r 1.1s ease-in-out infinite; }
+@keyframes orleg-l { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(26deg); } }
+@keyframes orleg-r { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-26deg); } }
+.gpal .or-dash { animation: ordash 2.4s linear infinite; }
+@keyframes ordash { to { stroke-dashoffset: -92; } }
+.gpal.tapped .or-body { transform-origin: 50% 58%; animation: orbig 1.2s ease-in-out infinite; }
+@keyframes orbig { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-90px) rotate(360deg); } }
+.gpal.tapped .or-orbit { animation-duration: 1.1s; }
+.gpal.tapped .or-dash { animation-duration: 0.6s; }
+
+/* 5. Pina */
+.gpal .pi-all { transform-origin: 50% 100%; animation: pisway 1.25s ease-in-out infinite; }
+@keyframes pisway { 0%, 100% { transform: translateY(0) rotate(-7deg); } 25% { transform: translateY(5px) rotate(0); } 50% { transform: translateY(0) rotate(7deg); } 75% { transform: translateY(5px) rotate(0); } }
+.gpal .pi-leaves { transform-origin: 50% 100%; animation: pileaf 1.25s ease-in-out infinite; }
+@keyframes pileaf { 0%, 100% { transform: rotate(9deg); } 50% { transform: rotate(-9deg); } }
+.gpal .pi-arm-l { transform-origin: 100% 100%; animation: piarm-l 1.25s ease-in-out infinite; }
+.gpal .pi-arm-r { transform-origin: 0% 100%; animation: piarm-r 1.25s ease-in-out infinite; }
+@keyframes piarm-l { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(14deg); } }
+@keyframes piarm-r { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(20deg); } }
+.gpal .pi-skirt { transform-origin: 50% 0%; animation: piskirt 0.625s ease-in-out infinite alternate; }
+@keyframes piskirt { from { transform: skewX(-9deg) scaleX(1); } to { transform: skewX(9deg) scaleX(1.1); } }
+.gpal .pi-leg-l { animation: pileg-l 1.25s ease-in-out infinite; }
+.gpal .pi-leg-r { animation: pileg-r 1.25s ease-in-out infinite; }
+@keyframes pileg-l { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(-7px); } }
+@keyframes pileg-r { 0%, 25%, 75%, 100% { transform: translateY(0); } 75% { transform: translateY(-7px); } }
+.gpal.tapped .pi-all { transform-origin: 50% 60%; animation: pispin 1.1s ease-in-out infinite; }
+@keyframes pispin { 0% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-70px) rotate(360deg); } 100% { transform: translateY(0) rotate(720deg); } }
+.gpal.tapped .pi-leaves { animation-duration: 0.3s; }
+.gpal.tapped .pi-skirt { animation-duration: 0.2s; }
+
+/* 6. Scoop */
+.gpal .sc-all { transform-origin: 50% 100%; animation: scrock 1.25s ease-in-out infinite alternate; }
+@keyframes scrock { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+.gpal .sc-top { transform-origin: 50% 100%; animation: sctop 0.625s ease-in-out infinite alternate; }
+@keyframes sctop { from { transform: skewX(9deg) scale(1, 0.95); } to { transform: skewX(-9deg) scale(1, 1.06); } }
+.gpal .sc-drip { animation: scdrip 1.4s ease-in infinite; }
+.gpal .sc-drip.d2 { animation-delay: -0.5s; } .gpal .sc-drip.d3 { animation-delay: -0.95s; }
+@keyframes scdrip { 0% { transform: translateY(-4px) scaleY(0.4); opacity: 0; } 20% { opacity: 1; } 80% { transform: translateY(18px) scaleY(1); opacity: 1; } 100% { transform: translateY(26px) scaleY(1); opacity: 0; } }
+.gpal .sc-arm-l { transform-origin: 100% 100%; animation: scarm-l 0.625s ease-in-out infinite alternate; }
+.gpal .sc-arm-r { transform-origin: 0% 100%; animation: scarm-r 0.625s ease-in-out infinite alternate; }
+@keyframes scarm-l { from { transform: rotate(-30deg); } to { transform: rotate(20deg); } }
+@keyframes scarm-r { from { transform: rotate(30deg); } to { transform: rotate(-20deg); } }
+.gpal .sc-sprk { animation: scsprk 0.5s steps(1) infinite; }
+@keyframes scsprk { 0% { opacity: 1; } 50% { opacity: 0.2; } }
+.gpal.tapped .sc-all { animation: scspin 0.8s ease-in-out infinite; }
+@keyframes scspin { 0% { transform: scaleX(1) translateY(0); } 25% { transform: scaleX(0.05) translateY(-26px); } 50% { transform: scaleX(-1) translateY(0); } 75% { transform: scaleX(0.05) translateY(-26px); } 100% { transform: scaleX(1) translateY(0); } }
+.gpal.tapped .sc-top { animation-duration: 0.22s; }
+.gpal.tapped .sc-drip { animation-duration: 0.5s; }
+
+/* 7. Tempo */
+.gpal .tp-all { transform-origin: 50% 100%; animation: tpbounce 0.625s ease-out infinite; }
+@keyframes tpbounce { 0% { transform: translateY(0) scale(1.05, 0.95); } 40% { transform: translateY(-8px) scale(0.98, 1.02); } 100% { transform: translateY(0) scale(1, 1); } }
+.gpal .tp-pend { transform-origin: 50% 100%; animation: tpswing 1.25s ease-in-out infinite; }
+@keyframes tpswing { 0%, 100% { transform: rotate(-26deg); } 50% { transform: rotate(26deg); } }
+.gpal .tp-eyes .pupil { animation: tplook 1.25s ease-in-out infinite; }
+@keyframes tplook { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+.gpal .tp-key { animation: gspin 4s linear infinite; }
+.gpal .tp-tick { opacity: 0; animation: tptick 1.25s ease-out infinite; }
+.gpal .tp-tick.r { animation-delay: -0.625s; }
+@keyframes tptick { 0% { opacity: 1; transform: scale(0.8); } 40% { opacity: 0; transform: scale(1.25); } 100% { opacity: 0; } }
+.gpal.tapped .tp-pend { animation: tpwhirl 0.7s linear infinite; }
+@keyframes tpwhirl { to { transform: rotate(360deg); } }
+.gpal.tapped .tp-all { animation: tpjump 0.7s ease-out infinite; }
+@keyframes tpjump { 0%, 100% { transform: translateY(0) scale(1.06, 0.94); } 50% { transform: translateY(-60px) scale(0.97, 1.05); } }
+.gpal.tapped .tp-key { animation-duration: 0.8s; }
+
+/* badge, fx, cheers (neon sign look) */
+.glow-badge {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--safe-t) + 14px);
+  left: 50%;
+  width: min(24vmin, 120px);
+  height: min(24vmin, 120px);
+  margin-left: calc(min(24vmin, 120px) / -2);
+  border-radius: 50%;
+  background: rgba(10, 6, 32, 0.78);
+  border: 4px solid var(--c);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font: 800 min(15vmin, 76px)/1 "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
+  text-shadow: 0 0 6px #fff, 0 0 18px var(--c), 0 0 34px var(--c);
+  box-shadow: 0 0 14px var(--c), 0 0 34px color-mix(in srgb, var(--c) 60%, transparent), inset 0 0 18px color-mix(in srgb, var(--c) 55%, transparent);
+  pointer-events: none;
+}
+.glow-badge.ping { animation: gbadge 0.5s ease-out; }
+@keyframes gbadge { 0% { transform: scale(1); } 30% { transform: scale(1.22); filter: brightness(1.5); } 100% { transform: scale(1); } }
+.glow-badge.off { display: none; }
+.glow-fx { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.glow-fx .p { position: absolute; left: 0; top: 0; width: var(--s, 16px); height: var(--s, 16px); border: 3px solid var(--pc); box-shadow: 0 0 8px var(--pc); will-change: transform, opacity; }
+.glow-fx .p.r { border-radius: 50%; }
+.glow-fx .p.x { border: 0; box-shadow: none; background: linear-gradient(var(--pc), var(--pc)) center / 100% 3px no-repeat, linear-gradient(var(--pc), var(--pc)) center / 3px 100% no-repeat; }
+.glow-fx .ring { position: absolute; left: 0; top: 0; border-radius: 50%; border: 4px solid var(--pc); box-shadow: 0 0 14px var(--pc), inset 0 0 14px var(--pc); will-change: transform, opacity; }
+.glow-yay {
+  position: absolute;
+  z-index: 7;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--safe-b) + 4vh);
+  text-align: center;
+  font: 800 min(22vw, 11vh, 140px)/1 "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 0 8px #fff, 0 0 22px var(--c), 0 0 48px var(--c), 0 0 80px var(--c);
+  opacity: 0;
+  pointer-events: none;
+}
+.glow-yay.top { bottom: auto; top: calc(var(--safe-t) + min(28vmin, 140px)); }
+.glow-yay.go { animation: gyay 1.3s steps(1, end) both; }
+@keyframes gyay { 0% { opacity: 0; transform: scale(0.6); } 8% { opacity: 1; transform: scale(1.15); } 16% { opacity: 0.3; } 24% { opacity: 1; transform: scale(1); } 32% { opacity: 0.5; } 40%, 78% { opacity: 1; } 86% { opacity: 0.4; } 100% { opacity: 0; } }
+.screen.glow.flash .glow-stage::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c) 65%, #fff), transparent 70%); pointer-events: none; z-index: 8; animation: gflash 0.5s ease-out both; }
+@keyframes gflash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+
+.glow-finale { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(var(--floor) / 2 - 8vh); display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; pointer-events: none; }
+.glow-finale .gpal { position: relative; left: auto; bottom: auto; margin: 0; width: 24.5vw; height: calc(24.5vw * 280 / 240); }
+@media (orientation: landscape) { .glow-finale { bottom: calc(var(--floor) / 2 - 6vh); } .glow-finale .gpal { width: min(12vw, 28vh); height: calc(min(12vw, 28vh) * 280 / 240); } }
+.glow-finale .gpal.spot { z-index: 2; }
+.glow-finale .gpal.spot .gpal-beat { animation: gspot 0.5s ease-out both; }
+@keyframes gspot { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1.12); } }
+
+/* start-menu card: a dark neon sign among the bright cards */
+.mode-card.mode-glow {
+  background: linear-gradient(160deg, #0a0620, #1c0d45);
+  border-color: #ff2d95;
+  color: #fff;
+  box-shadow: 0 0 0 1px #19e3ff inset, 0 0 18px rgba(255, 45, 149, 0.55), var(--shadow);
+}
+.mode-card.mode-glow .mode-title { text-shadow: 0 0 10px #ff2d95; }
+.mode-card.mode-glow .mode-letters { color: #bfe9ff; }
+.glow-preview { display: flex; flex-wrap: nowrap; gap: 2px; align-items: flex-end; margin-top: 4px; }
+.glow-preview .gl-mini { width: 13%; max-width: 46px; flex: 1 1 0; aspect-ratio: 240 / 280; }
+.glow-preview .gl-svg { width: 100%; height: 100%; }
+.glow-preview .gl-floor { display: none; }
+
+/* simple reduced-motion fallback: no background travel, everything gentle and slow */
+@media (prefers-reduced-motion: reduce) {
+  .glow-grid, .glow-stars, .glow-sun, .glow-stage.beating .glow-sun { animation: none !important; }
+  .gpal *, .gpal.tapped * { animation-duration: 2.6s !important; }
+  .glow-actor.in, .glow-actor.out { animation-duration: 0.01s !important; }
+}
+
+/* landscape: badge goes to the top-right so it never covers the character */
+@media (orientation: landscape) and (max-height: 600px) {
+  .glow-badge { left: auto; right: calc(var(--safe-r) + 16px); margin-left: 0; width: min(20vh, 90px); height: min(20vh, 90px); font-size: min(12vh, 56px); }
+}
