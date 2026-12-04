@@ -1,0 +1,171 @@
+/* ===== Music Box Songs: a walnut-and-brass paper-strip music box. The strip, comb and velvet are drawn
+   on one canvas (js/musicbox.js); only the brass buttons and the song list are DOM. Animation uses canvas
+   or transform/opacity only. ===== */
+.screen.songs {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #5a3219;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+.screen.songs.active { display: block; }
+.mb-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.songs-exit { color: #ffe9b0; background: rgba(20, 8, 2, 0.4); border: 1.5px solid rgba(233, 197, 102, 0.7); opacity: 0.9; }
+
+/* brass buttons */
+.mb-ctrl {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--safe-b) + 18px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 26px;
+}
+.mb-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #4a2a08;
+  cursor: pointer;
+  background: radial-gradient(circle at 34% 28%, #fff4c4 0%, #ecc860 34%, #c48f2c 70%, #8a5f14 100%);
+  box-shadow: 0 0 0 3px #6b4510, 0 0 0 4.5px rgba(255, 238, 170, 0.8), 0 6px 0 4px #3d2308, 0 12px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.08s ease;
+  touch-action: manipulation;
+}
+.mb-btn:active { transform: translateY(4px) scale(0.97); box-shadow: 0 0 0 3px #6b4510, 0 0 0 4.5px rgba(255, 238, 170, 0.8), 0 2px 0 4px #3d2308, 0 4px 8px rgba(0, 0, 0, 0.4); }
+.mb-btn svg { width: 28px; height: 28px; filter: drop-shadow(0 1.5px 0 rgba(255, 244, 196, 0.8)); }
+.mb-btn.mb-big { width: 78px; height: 78px; }
+.mb-btn.mb-big svg { width: 38px; height: 38px; }
+.mb-btn:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.mb-btn .i-stop { display: none; }
+.mb-btn.playing .i-stop { display: block; }
+.mb-btn.playing .i-play { display: none; }
+.mb-btn.playing { background: radial-gradient(circle at 34% 28%, #ffe0d6 0%, #f08a6e 34%, #c2452a 70%, #7a2412 100%); color: #fff; }
+.mb-btn.playing svg { filter: none; }
+@media (min-aspect-ratio: 109/100) {
+  .mb-ctrl {
+    left: auto;
+    right: calc(var(--safe-r) + 18px);
+    top: 0;
+    bottom: 0;
+    width: 78px;
+    flex-direction: column;
+    gap: 24px;
+  }
+}
+
+/* song list */
+.mb-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-t) + 14px) 14px calc(var(--safe-b) + 14px);
+  background: rgba(4, 22, 27, 0.78);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.mb-sheet[hidden] { display: none; }
+.mb-panel {
+  width: min(100%, 620px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  padding: 12px 12px 14px;
+  background: linear-gradient(180deg, #8a5430, #5a3219);
+  box-shadow: 0 0 0 3px #d9a93f, 0 0 0 5px #5b3a0c, 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+.mb-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 2px 4px 2px 14px;
+  border-radius: 12px;
+  color: #4a2a08;
+  font: 800 1.25rem/1 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+  background: linear-gradient(180deg, #fff1b8, #e0b54d 55%, #b88626);
+  box-shadow: inset 0 0 0 1.5px rgba(90, 55, 8, 0.6);
+}
+.mb-close { width: 44px; height: 44px; margin: 3px; box-shadow: 0 0 0 2px #6b4510, 0 3px 0 2px #3d2308; }
+.mb-close svg { width: 20px; height: 20px; }
+.mb-list {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 2px 2px 4px;
+  touch-action: pan-y;
+}
+.mb-song {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  padding: 6px 6px 8px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+  color: #4a2a08;
+  cursor: pointer;
+  background: linear-gradient(180deg, #fff6dc, #f1dfae);
+  box-shadow: inset 0 0 0 1.5px #b58a3d, 0 3px 0 #3d2308;
+  touch-action: manipulation;
+}
+.mb-song:active { transform: translateY(2px); }
+.mb-song.current { box-shadow: inset 0 0 0 3px #1aa8a1, 0 3px 0 #3d2308; background: linear-gradient(180deg, #ffffff, #e3f6ee); }
+.mb-song svg { width: 100%; height: auto; display: block; }
+.mb-song-t { font: 800 0.86rem/1.15 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif; }
+@media (min-aspect-ratio: 109/100) {
+  .mb-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mb-panel { width: min(100%, 760px); }
+}
+
+/* start-menu card: a little walnut box with a velvet window */
+.mode-card.mode-songs {
+  position: relative;
+  color: #fff3d2;
+  border: 3px solid #d9a93f;
+  border-radius: 22px;
+  background:
+    linear-gradient(180deg, rgba(255, 220, 160, 0.14), rgba(0, 0, 0, 0.26)),
+    repeating-linear-gradient(94deg, rgba(40, 16, 4, 0) 0 9px, rgba(40, 16, 4, 0.16) 9px 10.5px, rgba(255, 200, 140, 0.06) 10.5px 15px),
+    linear-gradient(180deg, #8a5430, #5a3219);
+  box-shadow: inset 0 0 0 2px #7a4b1c, inset 0 3px 0 3px rgba(255, 230, 170, 0.28), var(--shadow);
+}
+.mode-songs .mode-title {
+  color: #ffe9a8;
+  font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+  text-shadow: 0 2px 0 #4a2a08, 0 0 14px rgba(255, 200, 90, 0.35);
+}
+.mode-songs .mode-letters { color: #f6e3b4; text-shadow: 0 1px 0 rgba(40, 16, 4, 0.7); }
+.songs-preview {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 30%, #16707c, #052a31);
+  box-shadow: inset 0 0 0 2px #d9a93f, inset 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+.songs-preview svg { width: 100%; height: auto; max-height: 86px; display: block; }

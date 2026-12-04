@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6v";
+  const APP_VERSION = "6w";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -93,7 +93,8 @@
     book: $("screen-book"),
     anime: $("screen-anime"),
     movie: $("screen-movie"),
-    pixel: $("screen-pixel")
+    pixel: $("screen-pixel"),
+    songs: $("screen-songs")
   };
 
   function later(ms, fn) {
@@ -3759,6 +3760,282 @@
   })();
 
 
+  /* ---------- Music Box Songs (11th mode) ----------
+     A brass-and-velvet paper-strip music box (js/musicbox.js draws it). Sixteen public-domain kids' and
+     folk songs whose melodies use only the natural notes C D E F G A B (js/songs-data.js; the ones written
+     lower than C4 are transposed into jj's recorded octave). Every tap plucks the next note of the song at once,
+     so the kid sets the rhythm; the Listen button plays the whole song at its own tempo. Pitches are only jj's
+     recordings; the title and cheers are kid-voiced clips (audio/songs/ and audio/cheers/). */
+  const SP_CHEERS_A = ["hooray", "bravo", "wonderful", "yay"];
+  const SP_CHEERS_B = ["you-did-it", "great-job", "what-a-song"];
+  const SP_VOICE_GAIN = 0.9;
+  let spRunning = false;
+  let spGame = null;
+  let spSongs = [];
+  let spIdx = 0;
+  let spPos = 0;
+  let spWait = false;
+  let spDemo = false;
+  let spSheet = false;
+  let spTimers = [];
+  let spDemoTimers = [];
+  let spVoice = null;
+  const spVoices = {};
+  let spVoiceLoad = null;
+  let spLog = [];
+  let spSaid = [];
+  let spTaps = 0;
+  let spDone = 0;
+  let spHints = 0;
+
+  function spLater(ms, fn) {
+    const id = setTimeout(() => { spTimers = spTimers.filter((x) => x !== id); fn(); }, ms);
+    spTimers.push(id);
+    return id;
+  }
+  function spClearTimers() { spTimers.forEach(clearTimeout); spTimers = []; }
+  function spClearDemo() { spDemoTimers.forEach(clearTimeout); spDemoTimers = []; }
+  function spStopVoice() {
+    if (!spVoice || !audioCtx) { spVoice = null; return; }
+    const { src, gain } = spVoice;
+    spVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function spSay(key) {
+    const buf = spVoices[key];
+    if (!buf || !audioCtx) return 0;
+    spStopVoice();
+    spSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = SP_VOICE_GAIN;
+      src.connect(gain);
+      gain.connect(masterGain);
+      spVoice = { src, gain, key };
+      src.onended = () => { if (spVoice && spVoice.src === src) spVoice = null; };
+      src.start(0);
+      beat.duck(buf.duration * 1000 + 150);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function spLoadVoices() {
+    if (spVoiceLoad) return spVoiceLoad;
+    const keys = spSongs.map((s) => s.id).concat(["you-did-it", "great-job", "what-a-song", "another", "tap-tap", "listen", "your-turn"]);
+    const jobs = keys.map(async (k) => {
+      try { spVoices[k] = await decodeFromUrls(["audio/songs/" + k + ".m4a", "audio/songs/" + k + ".mp3"]); } catch (e) { /* the plate still shows the title */ }
+    }).concat(SP_CHEERS_A.map(async (k) => {
+      try { spVoices[k] = await decodeFromUrls(["audio/cheers/" + k + ".m4a", "audio/cheers/" + k + ".mp3"]); } catch (e) { /* ignore */ }
+    }));
+    spVoiceLoad = Promise.all(jobs);
+    return spVoiceLoad;
+  }
+  function spSong() { return spSongs[spIdx]; }
+  function spNoteMs(id) { const b = buffers[id]; return b && b.duration ? Math.round(b.duration * 1000) : 1500; }
+  function spUpdateUi() {
+    const l = $("mb-listen");
+    if (l) { l.classList.toggle("playing", spDemo); l.setAttribute("aria-label", spDemo ? "Stop" : "Listen to the song"); }
+    document.querySelectorAll("#mb-list .mb-song").forEach((el, i) => el.classList.toggle("current", i === spIdx));
+  }
+  function spLoad(index, opts) {
+    opts = opts || {};
+    spClearTimers(); spClearDemo();
+    spDemo = false; spWait = false;
+    spIdx = ((index % spSongs.length) + spSongs.length) % spSongs.length;
+    spPos = 0;
+    const s = spSong();
+    spGame.setSong(s, !!opts.quick);
+    spUpdateUi();
+    if (!opts.silent) {
+      spLater(opts.quick ? 200 : 900, () => {
+        const ms = spSay(s.id);
+        if (spHints < 3) {
+          spLater(Math.max(ms, 800) + 3600, () => {
+            if (spPos === 0 && !spDemo && !spWait && !spSheet && spRunning) { spHints += 1; spSay("tap-tap"); }
+          });
+        }
+      });
+    }
+  }
+  function spNextSong(opts) { spLoad(spIdx + 1, opts); }
+  function spTap() {
+    if (!spRunning || spSheet) return;
+    resumeCtx();
+    if (spDemo) { spClearDemo(); spDemo = false; spGame.rewind(); spPos = 0; spUpdateUi(); }
+    if (spWait) { spNextSong({ quick: true, silent: true }); }
+    spClearTimers();
+    spStopVoice();
+    const s = spSong();
+    const id = s.notes[spPos][0];
+    spLog.push(id);
+    playCardNote(id, 1);
+    spGame.hit(spPos);
+    spPos += 1; spTaps += 1;
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* ignore */ }
+    if (spPos >= s.notes.length) spFinish();
+  }
+  function spFinish() {
+    spWait = true; spDone += 1;
+    spGame.celebrate();
+    const last = spNoteMs(spSong().notes[spSong().notes.length - 1][0]);
+    let t = Math.min(1500, Math.round(last * 0.8));
+    const a = SP_CHEERS_A[Math.floor(Math.random() * SP_CHEERS_A.length)];
+    const b = SP_CHEERS_B[Math.floor(Math.random() * SP_CHEERS_B.length)];
+    spLater(t, () => { if (spWait) spSay(a); });
+    t += ((spVoices[a] && spVoices[a].duration) ? Math.round(spVoices[a].duration * 1000) : 700) + 250;
+    spLater(t, () => { if (spWait) spSay(b); });
+    t += ((spVoices[b] && spVoices[b].duration) ? Math.round(spVoices[b].duration * 1000) : 900) + 900;
+    spLater(t, () => { if (spWait) spNextSong(); });
+  }
+  function spListen() {
+    if (!spRunning) return;
+    resumeCtx();
+    if (spDemo) { spClearDemo(); spDemo = false; spGame.rewind(); spPos = 0; spUpdateUi(); return; }
+    spClearTimers(); spStopVoice();
+    if (spWait) { spWait = false; }
+    spGame.rewind(); spPos = 0;
+    spDemo = true; spUpdateUi();
+    const s = spSong(), beatMs = 60000 / s.bpm;
+    const lead = spSay("listen") ? 1150 : 200;
+    let at = lead;
+    s.notes.forEach((n, i) => {
+      const when = at;
+      spDemoTimers.push(setTimeout(() => {
+        if (!spDemo) return;
+        spLog.push(n[0]);
+        playCardNote(n[0], 0.95);
+        spGame.hit(i);
+        spPos = i + 1;
+      }, when));
+      at += n[1] * beatMs;
+    });
+    spDemoTimers.push(setTimeout(() => {
+      if (!spDemo) return;
+      spDemo = false; spGame.rewind(); spPos = 0; spUpdateUi();
+    }, at + 1100));
+  }
+  function spOpenSheet(open) {
+    spSheet = open;
+    $("mb-sheet").hidden = !open;
+    if (open) { spClearDemo(); if (spDemo) { spDemo = false; spGame.rewind(); spPos = 0; } spUpdateUi(); }
+  }
+  function spBuildList() {
+    const el = $("mb-list");
+    if (!el || el.childElementCount) return;
+    spSongs.forEach((s, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "mb-song"; b.setAttribute("data-i", String(i));
+      b.innerHTML = window.MusicBox.previewSvg(s, 9, 180, 44) + '<span class="mb-song-t">' + s.title + "</span>";
+      b.addEventListener("click", (e) => { e.stopPropagation(); spOpenSheet(false); spLoad(i, { quick: false }); });
+      el.appendChild(b);
+    });
+  }
+
+  async function startSongs() {
+    if (!window.MusicBox || !window.SONG_DATA) { console.error("Music Box missing"); return; }
+    spSongs = window.SONG_DATA;
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await Promise.race([spLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    spClearTimers(); spClearDemo();
+    spLog = []; spSaid = []; spTaps = 0; spDone = 0; spHints = 0;
+    spRunning = true; spDemo = false; spWait = false; spSheet = false;
+    $("mb-sheet").hidden = true;
+    spBuildList();
+    if (!spGame) spGame = window.MusicBox.create($("mb-canvas"));
+    startBeat(BEAT_PLAY);
+    showScreen("songs");
+    spGame.start();
+    spLoad(0);
+  }
+
+  function exitSongs() {
+    if (!spRunning) return;
+    guardMenuClicks();
+    spRunning = false; spDemo = false; spWait = false; spSheet = false;
+    spClearTimers(); spClearDemo(); spStopVoice();
+    leaveBeat(false);
+    stopSound();
+    if (spGame) spGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireSongs() {
+    $("mode-songs").addEventListener("click", () => startSongs());
+    const scr = $("screen-songs");
+    scr.addEventListener("pointerdown", (e) => {
+      if (e.target.closest && (e.target.closest("#songs-exit") || e.target.closest(".mb-btn") || e.target.closest("#mb-sheet"))) return;
+      e.preventDefault();
+      spTap();
+    });
+    $("mb-listen").addEventListener("click", (e) => { e.stopPropagation(); spListen(); });
+    $("mb-next").addEventListener("click", (e) => { e.stopPropagation(); if (spSheet) return; spNextSong(); });
+    $("mb-book").addEventListener("click", (e) => { e.stopPropagation(); spOpenSheet(true); });
+    $("mb-sheet-close").addEventListener("click", (e) => { e.stopPropagation(); spOpenSheet(false); });
+    $("mb-sheet").addEventListener("click", (e) => { if (e.target === $("mb-sheet")) spOpenSheet(false); });
+    let rsz = 0;
+    const onResize = () => {
+      if (!spRunning || !spGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (spRunning) spGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("songs-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitSongs(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "songs") return;
+      if (e.key === "Escape") { if (spSheet) spOpenSheet(false); else exitSongs(); }
+      else if ((e.key === " " || e.key === "Enter") && document.activeElement !== btn && !(document.activeElement && document.activeElement.classList.contains("mb-btn")) && !spSheet) {
+        e.preventDefault();
+        spTap();
+      }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -3792,6 +4069,9 @@
   }
   if (window.PixelQuest) {
     $("preview-pixel").innerHTML = window.PixelQuest.ORDER.map((id, i) => '<span class="px-mini" style="background-position:0 ' + (i * 100 / 6).toFixed(3) + '%"></span>').join("");
+  }
+  if (window.MusicBox && window.SONG_DATA) {
+    $("preview-songs").innerHTML = window.MusicBox.previewSvg(window.SONG_DATA[0], 11, 320, 74);
   }
   if (window.MovieArt) {
     $("preview-movie").innerHTML = window.MovieArt.ORDER.map((id) => '<span class="mv-mini">' + window.MovieArt.hero(window.MovieArt.PALS[id].hero) + "</span>").join("");
@@ -3864,6 +4144,13 @@
     exitPixel: () => exitPixel(),
     pixelState: () => ({ running: pxRunning, id: pxId, count: pxCount, finale: pxFinaleOn, played: pxLog.slice(), taps: pxTaps, game: pxGame ? pxGame.state() : null }),
     tapPixel: () => pxTap(10, 10),
+    startSongs: () => startSongs(),
+    exitSongs: () => exitSongs(),
+    songsState: () => ({ running: spRunning, song: spSongs[spIdx] && spSongs[spIdx].id, idx: spIdx, pos: spPos, wait: spWait, demo: spDemo, sheet: spSheet, taps: spTaps, done: spDone, played: spLog.slice(), said: spSaid.slice(), voices: Object.keys(spVoices).length, game: spGame ? spGame.state() : null }),
+    tapSongs: () => spTap(),
+    listenSongs: () => spListen(),
+    nextSong: () => spNextSong(),
+    pickSong: (i) => { spOpenSheet(false); spLoad(i); },
     startMovie: () => startMovie(),
     exitMovie: () => exitMovie(),
     movieState: () => ({ running: mvRunning, step: mvStep, waiting: mvWaiting, ended: mvEnded, found: mvFound.slice(), played: mvLog.slice(), said: mvSaid.slice(), speaking: mvSpeaking ? mvSpeaking.item.key : null, queue: mvQueue.map((q) => q.key), voices: Object.keys(mvVoices).length }),
