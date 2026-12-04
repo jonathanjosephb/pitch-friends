@@ -963,7 +963,7 @@ button { font: inherit; color: inherit; }
 }
 
 /* exit: whoosh away */
-.solo-card.leaving { animation: cardout 0.26s cubic-bezier(0.5, 0, 0.9, 0.4) both; }
+.solo-card.leaving { z-index: 2; pointer-events: none; animation: cardout 0.5s cubic-bezier(0.5, 0, 0.9, 0.4) both; }
 @keyframes cardout {
   0% { transform: scale(1); opacity: 1; }
   100% { transform: scale(1.4) rotate(4deg); opacity: 0; }
@@ -1270,3 +1270,8 @@ button { font: inherit; color: inherit; }
 .beat-toggle[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 60%, var(--card-edge)); color: var(--ink); }
 .beat-toggle.off { opacity: 0.7; }
 .beat-toggle:active { transform: scale(0.97); }
+
+/* quiz: quick "got it" pop on the right friend; the next note starts at once */
+.friend.got .art { animation: gotpop 0.6s cubic-bezier(.2,.9,.3,1.3); }
+@keyframes gotpop { 0% { transform: scale(1); } 30% { transform: scale(1.22) rotate(-6deg); } 60% { transform: scale(0.96) rotate(3deg); } 100% { transform: scale(1); } }
+.friend.got { box-shadow: 0 0 0 5px #ffd23f, 0 0 22px rgba(255, 210, 63, 0.8); }

@@ -12,15 +12,16 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v6s -->
+  <!-- pitch-friends-v6t -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=6s">
-  <link rel="stylesheet" href="css/pals.css?v=6s">
-  <link rel="stylesheet" href="css/glow.css?v=6s">
-  <link rel="stylesheet" href="css/book.css?v=6s">
+  <link rel="stylesheet" href="css/app.css?v=6t">
+  <link rel="stylesheet" href="css/pals.css?v=6t">
+  <link rel="stylesheet" href="css/glow.css?v=6t">
+  <link rel="stylesheet" href="css/book.css?v=6t">
+  <link rel="stylesheet" href="css/anime.css?v=6t">
 </head>
 <body>
   <div id="app">
@@ -67,6 +68,11 @@
             <span class="mode-letters">Seven storybook elephants play along with a drum beat. Tap anywhere!</span>
           </span>
           <span class="mode-preview book-preview" id="preview-book"></span>
+        </button>
+        <button type="button" class="mode-card mode-anime" data-action="anime" id="mode-anime">
+          <span class="mode-title">Kira Kira Crew</span>
+          <span class="mode-letters">Anime heroes power up with sparkles and a beat. Tap anywhere!</span>
+          <span class="mode-preview anime-preview" id="preview-anime"></span>
         </button>
       </div>
     </section>
@@ -175,10 +181,32 @@
       <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
     </button>
   </section>
-  <script src="js/beat.js?v=6s" defer></script>
-  <script src="js/pals-art.js?v=6s" defer></script>
-  <script src="js/glow-art.js?v=6s" defer></script>
-  <script src="js/book-art.js?v=6s" defer></script>
-  <script src="js/app.js?v=6s" defer></script>
+  <section id="screen-anime" class="screen anime" aria-label="Kira Kira Crew">
+    <div class="anime-stage" id="anime-stage">
+      <i class="anime-stars" id="anime-stars-a" aria-hidden="true"></i><i class="anime-stars b" id="anime-stars-b" aria-hidden="true"></i>
+      <div class="anime-moon" aria-hidden="true"></div>
+      <div class="anime-burst" aria-hidden="true"></div>
+      <div class="anime-aura" aria-hidden="true"></div>
+      <div class="anime-floor" aria-hidden="true"></div>
+      <div class="anime-petals" id="anime-petals" aria-hidden="true"></div>
+      <div class="anime-actor" id="anime-actor"></div>
+      <div class="anime-finale" id="anime-finale" aria-hidden="true"></div>
+      <div class="anime-badge" id="anime-badge" aria-hidden="true"></div>
+      <div class="anime-fx" id="anime-fx" aria-hidden="true"></div>
+      <div class="anime-yay" id="anime-yay" aria-hidden="true"></div>
+      <div class="anime-impact" id="anime-impact" aria-hidden="true"></div>
+    </div>
+    <button type="button" class="cards-exit anime-exit" id="anime-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+
+  <script src="js/beat.js?v=6t" defer></script>
+  <script src="js/pals-art.js?v=6t" defer></script>
+  <script src="js/glow-art.js?v=6t" defer></script>
+  <script src="js/book-art.js?v=6t" defer></script>
+  <script src="js/anime-art.js?v=6t" defer></script>
+  <script src="js/app.js?v=6t" defer></script>
 </body>
 </html>

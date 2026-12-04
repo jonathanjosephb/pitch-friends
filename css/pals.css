@@ -79,8 +79,8 @@
 .pal-beat { position: absolute; inset: 0; transform-origin: 50% 90%; }
 .pal.beat .pal-beat { animation: palbeat 0.34s ease-out; }
 @keyframes palbeat { 0% { transform: scale(1); } 30% { transform: scale(1.1, 0.94); } 65% { transform: scale(0.97, 1.05); } 100% { transform: scale(1); } }
-.pals-actor.in-l { animation: palin-l 0.85s cubic-bezier(.2,.9,.3,1.25) both; }
-.pals-actor.in-r { animation: palin-r 0.85s cubic-bezier(.2,.9,.3,1.25) both; }
+.pals-actor.in-l { animation: palin-l 0.45s cubic-bezier(.2,.9,.3,1.25) both; }
+.pals-actor.in-r { animation: palin-r 0.45s cubic-bezier(.2,.9,.3,1.25) both; }
 .pals-actor.out-l { animation: palout-l 0.5s cubic-bezier(.6,0,.9,.5) both; }
 .pals-actor.out-r { animation: palout-r 0.5s cubic-bezier(.6,0,.9,.5) both; }
 @keyframes palin-l { 0% { transform: translateX(-120vw) rotate(-10deg); } 100% { transform: none; } }
@@ -379,3 +379,7 @@
 .pals-preview .pal-mini:nth-child(3n) { animation-delay: -0.7s; }
 .pals-preview .pal-svg { width: 100%; height: 100%; }
 @keyframes palminibob { 0%, 100% { transform: translateY(0) scale(1.04, 0.96); } 50% { transform: translateY(-7px) scale(0.97, 1.03); } }
+
+/* tapped pal flies off as a ghost while the next one is already on stage */
+.pals-actor.ghost { position: absolute; inset: 0; pointer-events: none; z-index: 4; animation: palghost 0.52s cubic-bezier(.5,0,.8,.4) both; }
+@keyframes palghost { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-18vh) scale(1.25) rotate(8deg); } }

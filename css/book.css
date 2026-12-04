@@ -71,7 +71,7 @@
 .bpal-beat { position: absolute; inset: 0; transform-origin: 50% 90%; }
 .bpal.beat .bpal-beat { animation: bkbeat 0.4s ease-out; }
 @keyframes bkbeat { 0% { transform: scale(1); } 30% { transform: scale(1.06, 0.95); } 65% { transform: scale(0.98, 1.03); } 100% { transform: scale(1); } }
-.book-actor.in { animation: bkin 0.8s cubic-bezier(.2,.8,.3,1) both; }
+.book-actor.in { animation: bkin 0.45s cubic-bezier(.2,.8,.3,1) both; }
 .book-actor.in.r { animation-name: bkinr; }
 .book-actor.out { animation: bkout 0.44s cubic-bezier(.5,0,.9,.5) both; }
 .book-actor.out.r { animation-name: bkoutr; }
@@ -346,3 +346,7 @@
   .book-yay { top: 10px; }
   .book-badge { left: auto; right: calc(var(--safe-r) + 18px); margin-left: 0; width: min(18vh, 84px); height: min(18vh, 84px); font-size: min(11vh, 52px); }
 }
+
+/* tapped elephant hops off the page as a ghost while the next one is already walking in */
+.book-actor.ghost { pointer-events: none; z-index: 4; animation: bkghost 0.52s ease-in both; }
+@keyframes bkghost { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(30%, -14%) rotate(10deg) scale(0.9); } }

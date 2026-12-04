@@ -95,7 +95,7 @@
 .gpal-beat { position: absolute; inset: 0; transform-origin: 50% 90%; }
 .gpal.beat .gpal-beat { animation: gbeat 0.34s ease-out; }
 @keyframes gbeat { 0% { transform: scale(1); } 30% { transform: scale(1.08, 0.95); } 65% { transform: scale(0.98, 1.04); } 100% { transform: scale(1); } }
-.glow-actor.in { animation: glin 0.75s linear both; }
+.glow-actor.in { animation: glin 0.42s linear both; }
 .glow-actor.out { animation: glout 0.42s linear both; }
 @keyframes glin {
   0% { opacity: 0; transform: scale(1.2, 0.01); }
@@ -342,3 +342,7 @@
 @media (orientation: landscape) and (max-height: 600px) {
   .glow-badge { left: auto; right: calc(var(--safe-r) + 16px); margin-left: 0; width: min(20vh, 90px); height: min(20vh, 90px); font-size: min(12vh, 56px); }
 }
+
+/* tapped pal zaps away as a ghost while the next one is already powering on */
+.glow-actor.ghost { pointer-events: none; z-index: 4; animation: glghost 0.5s ease-in both; }
+@keyframes glghost { 0% { opacity: 1; transform: none; } 40% { opacity: 1; transform: scale(1.15, 1.15); } 100% { opacity: 0; transform: scale(1.5, 0.02); } }

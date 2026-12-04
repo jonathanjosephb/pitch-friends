@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6s";
+  const APP_VERSION = "6t";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -90,7 +90,8 @@
     party: $("screen-party"),
     pals: $("screen-pals"),
     glow: $("screen-glow"),
-    book: $("screen-book")
+    book: $("screen-book"),
+    anime: $("screen-anime")
   };
 
   function later(ms, fn) {
@@ -525,11 +526,17 @@
       saveState();
       updateHud();
       popScore();
-      const token = beginAction();
-      playNote(id, { token: token, celebrate: true, keepUntilNext: true });
-      schedule(token, CORRECT_HOLD_MS, () => {
-        if (currentScreen === "play") nextFind();
-      });
+      /* Switch right away: sparkle the right friend and go straight to the next note
+         (no replay of the answer, so nothing has to wait for it to finish). */
+      stopSound();
+      const done = friendEl(id);
+      if (done) {
+        done.classList.remove("got");
+        void done.offsetWidth;
+        done.classList.add("got");
+        setTimeout(() => done.classList.remove("got"), 650);
+      }
+      nextFind();
     } else {
       state.streak = 0;
       saveState();
@@ -774,13 +781,13 @@
     }
   }
 
-  function showCard() {
+  function showCard(firstDelay) {
     if (!cardsRunning) return;
     clearLoopTimers();
     const id = nextCardId();
     const n = NOTE_BY_ID[id];
     const stage = $("cards-stage");
-    stage.innerHTML = "";
+    Array.prototype.slice.call(stage.children).forEach((el) => { if (!el.classList.contains("leaving")) stage.removeChild(el); });
     const card = document.createElement("button");
     card.type = "button";
     card.className = "solo-card entering";
@@ -806,12 +813,12 @@
       '</span>' +
       '<span class="solo-flash" aria-hidden="true"></span>';
     makeFloaters(card);
-    stage.appendChild(card);
+    stage.insertBefore(card, stage.firstChild);
     cardEl = card;
     cardLater(900, () => { if (cardEl === card) card.classList.remove("entering"); });
     card.addEventListener("click", () => onCardTap(card, id));
     /* Say the letter and ring the note before anyone touches anything. */
-    loopLater(CARD_FIRST_SAY_MS, () => sayAndPlay(card, id));
+    loopLater(firstDelay || CARD_FIRST_SAY_MS, () => sayAndPlay(card, id));
   }
 
   function onCardTap(card, id) {
@@ -825,11 +832,13 @@
     playCardNote(id, 0.9);
     cardBurst(card, (NOTE_BY_ID[id] || {}).color || "#f0b400");
     try { if (navigator.vibrate) navigator.vibrate([25, 30, 40]); } catch (e) { /* ignore */ }
-    cardLater(CARD_HOLD_MS, () => {
-      if (cardEl !== card) return;
-      card.classList.add("leaving");
-      cardLater(CARD_LEAVE_MS, () => { if (cardEl === card) showCard(); });
-    });
+    /* Switch right away: the tapped card bursts and flies off on top while the next card is
+       already underneath; its note keeps ringing, and the next card sings once it has finished. */
+    card.classList.add("leaving");
+    setTimeout(() => { if (card.parentNode) card.parentNode.removeChild(card); }, 520);
+    const buf = buffers[id];
+    const ringMs = buf && buf.duration ? Math.round(buf.duration * 1000) : 1500;
+    showCard(Math.max(CARD_FIRST_SAY_MS, ringMs - CARD_NOTE_AFTER_SAY_MS + 60));
   }
 
   async function startCards() {
@@ -1145,7 +1154,7 @@
       const k = partyFriends.indexOf(f);
       if (k >= 0) partyFriends.splice(k, 1);
     }, 520);
-    partyLater(650, () => partySpawn());
+    partySpawn(); /* a new friend floats in straight away */
   }
 
   /* Every fifth pop: full-screen party. */
@@ -1479,7 +1488,19 @@
     return art && art.PALS[id] ? art.PALS[id].color : "#fff";
   }
 
-  function palShow() {
+  function palGhost() {
+    const actor = $("pals-actor");
+    const old = actor.firstChild;
+    if (!old) return;
+    const g = document.createElement("div");
+    g.className = "pals-actor ghost";
+    g.setAttribute("aria-hidden", "true");
+    g.appendChild(old);
+    actor.parentNode.insertBefore(g, actor.nextSibling);
+    setTimeout(() => { if (g.parentNode) g.parentNode.removeChild(g); }, 560);
+  }
+
+  function palShow(firstDelay) {
     if (!palsRunning) return;
     const art = palArt();
     if (palCount >= art.ORDER.length) { palFinale(); return; }
@@ -1499,7 +1520,7 @@
     const badge = $("pals-badge");
     badge.textContent = (NOTE_BY_ID[id] || {}).name || "";
     badge.classList.remove("off");
-    palLoopLater(PAL_FIRST_NOTE_MS, () => palSay(el, id));
+    palLoopLater(firstDelay || PAL_FIRST_NOTE_MS, () => palSay(el, id));
   }
 
   function palTap(x, y) {
@@ -1526,15 +1547,10 @@
     palBeat(el, id, color);
     if (first) { palYay(); palFlash(); }
     try { if (navigator.vibrate) navigator.vibrate([25, 30, 40]); } catch (e) { /* ignore */ }
-    if (palLeaveTimer) clearTimeout(palLeaveTimer);
-    palLeaveTimer = setTimeout(() => {
-      palLeaveTimer = 0;
-      if (!palsRunning || palEl !== el) return;
-      el.classList.add("leaving");
-      const actor = $("pals-actor");
-      actor.className = "pals-actor out-" + (actor.dataset.side === "l" ? "r" : "l");
-      palLater(PAL_LEAVE_MS, () => palShow());
-    }, first ? PAL_HOLD_MS : PAL_RETAP_HOLD_MS);
+    /* Switch right away: the tapped pal flies off as a ghost while its note keeps ringing;
+       the next pal is on stage at once and sings after that note has finished. */
+    palGhost();
+    palShow(Math.max(PAL_FIRST_NOTE_MS, Math.round(palNoteMs(id) * 0.95)));
   }
 
   /* After all seven: the whole gang on stage plays the scale, one pal at a time. */
@@ -1923,7 +1939,19 @@
     glLoopLater(GL_CYCLE_MS, () => glSay(el, id));
   }
 
-  function glShow() {
+  function glGhost() {
+    const actor = $("glow-actor");
+    const old = actor.firstChild;
+    if (!old) return;
+    const g = document.createElement("div");
+    g.className = "glow-actor ghost";
+    g.setAttribute("aria-hidden", "true");
+    g.appendChild(old);
+    actor.parentNode.insertBefore(g, actor.nextSibling);
+    setTimeout(() => { if (g.parentNode) g.parentNode.removeChild(g); }, 560);
+  }
+
+  function glShow(firstDelay) {
     if (!glRunning) return;
     const art = glArt();
     if (glCount >= art.ORDER.length) { glFinale(); return; }
@@ -1941,7 +1969,7 @@
     const badge = $("glow-badge");
     badge.textContent = (NOTE_BY_ID[id] || {}).name || "";
     badge.classList.remove("off");
-    glLoopLater(GL_FIRST_NOTE_MS, () => glSay(el, id));
+    glLoopLater(firstDelay || GL_FIRST_NOTE_MS, () => glSay(el, id));
   }
 
   function glTap(x, y) {
@@ -1967,14 +1995,10 @@
     glBeat(el, id);
     if (first) { glYay(); glFlash(); }
     try { if (navigator.vibrate) navigator.vibrate([25, 30, 40]); } catch (e) { /* ignore */ }
-    if (glLeaveTimer) clearTimeout(glLeaveTimer);
-    glLeaveTimer = setTimeout(() => {
-      glLeaveTimer = 0;
-      if (!glRunning || glEl !== el) return;
-      el.classList.add("leaving");
-      $("glow-actor").className = "glow-actor out";
-      glLater(GL_LEAVE_MS, () => glShow());
-    }, first ? GL_HOLD_MS : GL_RETAP_HOLD_MS);
+    /* Switch right away: the tapped pal flies off as a ghost while its note keeps ringing;
+       the next pal is on stage at once and sings after that note has finished. */
+    glGhost();
+    glShow(Math.max(GL_FIRST_NOTE_MS, Math.round(glNoteMs(id) * 0.95)));
   }
 
   function glFinale() {
@@ -2146,7 +2170,54 @@
   const BK_HOLD_MS = 2400;
   const BK_RETAP_HOLD_MS = 1700;
   const BK_LEAVE_MS = 440;
-  const BK_WORDS = ["Hooray!", "Lovely!", "Splendid!", "Hurrah!", "Wonderful!", "Marvellous!"];
+  const BK_WORDS = ["Yay!", "Hooray!", "Bravo!", "Well done!", "Wonderful!", "Hurrah!"];
+
+  /* Child cheers (Cloverhill Tales only). Every word the ribbon shows is said aloud by a short
+     clip in audio/cheers/<name>.m4a (+ .mp3 fallback). They are TTS made to sound like a child;
+     to use real recordings, replace those files with the same names. They play on their own
+     voice (never cutting a note), a moment after the note starts, well under the notes. */
+  const CHEER_FILES = { "Yay!": "yay", "Hooray!": "hooray", "Bravo!": "bravo", "Well done!": "well-done", "Wonderful!": "wonderful", "Hurrah!": "hurrah", "All together!": "all-together", "The End!": "the-end" };
+  const CHEER_GAIN = 0.5;
+  const CHEER_DELAY_MS = 180;
+  const cheerBufs = {};
+  let cheerLoading = null;
+  let cheerVoice = null;
+  let cheerTimer = 0;
+  let cheerLog = [];
+  function loadCheers() {
+    if (cheerLoading) return cheerLoading;
+    cheerLoading = Promise.all(Object.keys(CHEER_FILES).map(async (w) => {
+      const f = CHEER_FILES[w];
+      try { cheerBufs[f] = await decodeFromUrls(["audio/cheers/" + f + ".m4a", "audio/cheers/" + f + ".mp3"]); } catch (e) { /* the ribbon still shows */ }
+    }));
+    return cheerLoading;
+  }
+  function stopCheer() {
+    if (cheerTimer) { clearTimeout(cheerTimer); cheerTimer = 0; }
+    if (cheerVoice) { try { cheerVoice.stop(); } catch (e) { /* ignore */ } cheerVoice = null; }
+  }
+  function sayCheer(word) {
+    const f = CHEER_FILES[word];
+    if (!f || !audioCtx) return;
+    stopCheer();
+    cheerTimer = setTimeout(() => {
+      cheerTimer = 0;
+      const buf = cheerBufs[f];
+      if (!buf || !bkRunning) return;
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const g = audioCtx.createGain();
+        g.gain.value = CHEER_GAIN;
+        src.connect(g);
+        g.connect(masterGain);
+        src.onended = () => { if (cheerVoice === src) cheerVoice = null; };
+        src.start(0);
+        cheerVoice = src;
+        cheerLog.push(f);
+      } catch (e) { /* ignore */ }
+    }, CHEER_DELAY_MS);
+  }
   const PASTEL = ["#e5a8a6", "#efc766", "#a9c18f", "#a8cde0", "#f3d9d2", "#c9b2d6", "#f6ecd5"];
   let bkRunning = false;
   let bkBag = [];
@@ -2264,6 +2335,7 @@
     y.classList.remove("go");
     void y.offsetWidth;
     y.classList.add("go");
+    sayCheer(y.textContent);
   }
 
   function bkFlash() {
@@ -2300,7 +2372,19 @@
     bkLoopLater(BK_CYCLE_MS, () => bkSay(el, id));
   }
 
-  function bkShow() {
+  function bkGhost() {
+    const actor = $("book-actor");
+    const old = actor.firstChild;
+    if (!old) return;
+    const g = document.createElement("div");
+    g.className = "book-actor ghost";
+    g.setAttribute("aria-hidden", "true");
+    g.appendChild(old);
+    actor.parentNode.insertBefore(g, actor.nextSibling);
+    setTimeout(() => { if (g.parentNode) g.parentNode.removeChild(g); }, 560);
+  }
+
+  function bkShow(firstDelay) {
     if (!bkRunning) return;
     const art = bkArt();
     if (bkCount >= art.ORDER.length) { bkFinale(); return; }
@@ -2318,7 +2402,7 @@
     const badge = $("book-badge");
     badge.textContent = (NOTE_BY_ID[id] || {}).name || "";
     badge.classList.remove("off");
-    bkLoopLater(BK_FIRST_NOTE_MS, () => bkSay(el, id));
+    bkLoopLater(firstDelay || BK_FIRST_NOTE_MS, () => bkSay(el, id));
   }
 
   function bkTap(x, y) {
@@ -2344,14 +2428,10 @@
     bkBeat(el, id);
     if (first) { bkYay(); bkFlash(); }
     try { if (navigator.vibrate) navigator.vibrate([25, 30, 40]); } catch (e) { /* ignore */ }
-    if (bkLeaveTimer) clearTimeout(bkLeaveTimer);
-    bkLeaveTimer = setTimeout(() => {
-      bkLeaveTimer = 0;
-      if (!bkRunning || bkEl !== el) return;
-      el.classList.add("leaving");
-      $("book-actor").className = "book-actor out" + (bkCount % 2 ? "" : " r");
-      bkLater(BK_LEAVE_MS, () => bkShow());
-    }, first ? BK_HOLD_MS : BK_RETAP_HOLD_MS);
+    /* Switch right away: the tapped pal flies off as a ghost while its note keeps ringing;
+       the next pal is on stage at once and sings after that note has finished. */
+    bkGhost();
+    bkShow(Math.max(BK_FIRST_NOTE_MS, Math.round(bkNoteMs(id) * 0.95)));
   }
 
   function bkFinale() {
@@ -2367,7 +2447,7 @@
     const fin = $("book-finale");
     fin.innerHTML = art.ORDER.map((id) => '<div class="bpal" data-note="' + id + '"><div class="bpal-beat">' + art.svg(id) + "</div></div>").join("");
     const kids = Array.prototype.slice.call(fin.children);
-    bkYay("Encore!", true);
+    bkYay("All together!", true);
     bkFlash();
     let t = 1300;
     art.ORDER.forEach((id, i) => {
@@ -2418,7 +2498,7 @@
     picks.forEach((el) => { el.disabled = true; });
     try {
       await unlockAudio();
-      await loadAllAudio();
+      await Promise.all([loadAllAudio(), loadCheers()]);
     } catch (err) {
       picks.forEach((el) => { el.disabled = false; });
       console.error(err);
@@ -2432,6 +2512,7 @@
     clearCardTimers();
     bkClearAll();
     bkLog = [];
+    cheerLog = [];
     bkRunning = true;
     bkFinaleOn = false;
     bkBag = [];
@@ -2452,6 +2533,7 @@
     bkFinaleOn = false;
     bkClearAll();
     leaveBeat(false);
+    stopCheer();
     stopSound();
     bkEl = null;
     bkId = null;
@@ -2507,6 +2589,405 @@
   })();
 
 
+  /* ---------- Kira Kira Crew: anime heroes (same mode type as Glow Gang / Wiggle Pals) ----------
+     Eighth mode. Seven original chibi anime heroes, one per natural note, one at a time:
+     Hibana (C), Kazeo (D), Nekomi (E), Haruba (F), Tatsumi (G), Utako (A), Kirabo (B).
+     Each hero zooms in on speed lines and sings its note every AN_CYCLE_MS until a tap anywhere:
+     impact frame + screen shake + transformation flash + sparkle burst, and the next hero is
+     on stage at once. After all seven they line up and play C D E F G A B.
+     Only jj's recordings are pitches; no voices. */
+  const AN_CYCLE_MS = 3400;
+  const AN_FIRST_NOTE_MS = 420;
+  const AN_HOLD_MS = 2400;
+  const AN_RETAP_HOLD_MS = 1700;
+  const AN_LEAVE_MS = 440;
+  const AN_WORDS = ["SUGOI!", "YATTA!", "KIRA!", "WOW!", "AMAZING!", "YAY!"];
+  const AN_COLORS = ["#ff3b5c", "#ffd23f", "#2fa8ff", "#ff4fd8", "#33d17a", "#ffffff", "#9b6bff", "#ff8a1f"];
+
+  let anRunning = false;
+  let anBag = [];
+  let anLast = null;
+  let anEl = null;
+  let anId = null;
+  let anCount = 0;
+  let anFinaleOn = false;
+  let anTimers = [];
+  let anLoop = [];
+  let anLeaveTimer = 0;
+  let anLog = [];
+
+  function anArt() { return window.AnimeArt || null; }
+  function anLater(ms, fn) {
+    const id = setTimeout(() => { anTimers = anTimers.filter((x) => x !== id); fn(); }, ms);
+    anTimers.push(id);
+    return id;
+  }
+  function anLoopLater(ms, fn) {
+    const id = setTimeout(() => { anLoop = anLoop.filter((x) => x !== id); fn(); }, ms);
+    anLoop.push(id);
+    return id;
+  }
+  function anClearLoop() { anLoop.forEach(clearTimeout); anLoop = []; }
+  function anClearAll() {
+    anClearLoop();
+    anTimers.forEach(clearTimeout);
+    anTimers = [];
+    if (anLeaveTimer) { clearTimeout(anLeaveTimer); anLeaveTimer = 0; }
+  }
+  function anColor(id) { const a = anArt(); return a && a.PALS[id] ? a.PALS[id].color : "#fff"; }
+  function anNoteMs(id) { const b = buffers[id]; return b && b.duration ? Math.round(b.duration * 1000) : 1500; }
+
+  function anNextId() {
+    const art = anArt();
+    if (!anBag.length) {
+      anBag = art.ORDER.slice();
+      for (let i = anBag.length - 1; i > 0; i--) {
+        const k = Math.floor(Math.random() * (i + 1));
+        const t = anBag[i]; anBag[i] = anBag[k]; anBag[k] = t;
+      }
+      if (anBag[anBag.length - 1] === anLast && anBag.length > 1) {
+        const t = anBag[0]; anBag[0] = anBag[anBag.length - 1]; anBag[anBag.length - 1] = t;
+      }
+    }
+    const id = anBag.pop();
+    anLast = id;
+    return id;
+  }
+
+  /* Play the real recording first (no delay), then lower the beat under it. */
+  function anPlay(id, vol) {
+    anLog.push(id);
+    playCardNote(id, vol);
+  }
+
+  function anCenter(el) {
+    const st = $("anime-stage").getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { x: r.left - st.left + r.width / 2, y: r.top - st.top + r.height * 0.5, w: r.width };
+  }
+
+  function anRing(x, y, color, size, delay) {
+    const d = document.createElement("div");
+    d.className = "ring";
+    d.style.setProperty("--pc", color);
+    d.style.width = d.style.height = size + "px";
+    d.style.left = (x - size / 2) + "px";
+    d.style.top = (y - size / 2) + "px";
+    $("anime-fx").appendChild(d);
+    const done = () => { if (d.parentNode) d.parentNode.removeChild(d); };
+    if (d.animate) {
+      const a = d.animate([{ transform: "scale(0.25)", opacity: 1 }, { transform: "scale(1.8)", opacity: 0 }],
+        { duration: 900, delay: delay || 0, easing: "cubic-bezier(.1,.6,.3,1)", fill: "both" });
+      a.onfinish = done;
+    } else setTimeout(done, 900);
+  }
+
+  function anBurst(x, y, count, spread) {
+    const kinds = ["s", "st", "r", "h", "s", "l", "st"];
+    const frag = document.createDocumentFragment();
+    const items = [];
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement("span");
+      s.className = "p " + kinds[i % kinds.length];
+      s.style.setProperty("--pc", AN_COLORS[i % AN_COLORS.length]);
+      const sz = Math.round(rand(10, 28));
+      s.style.setProperty("--s", sz + "px");
+      s.style.left = (x - sz / 2) + "px";
+      s.style.top = (y - sz / 2) + "px";
+      frag.appendChild(s);
+      const ang = (i / count) * Math.PI * 2 + rand(-0.25, 0.25);
+      const dist = rand(0.45, 1) * spread;
+      items.push({ el: s, dx: Math.cos(ang) * dist, dy: Math.sin(ang) * dist * 0.9 - spread * 0.15, rot: rand(-400, 400), sc: rand(0.8, 1.6), dur: rand(800, 1400) });
+    }
+    $("anime-fx").appendChild(frag);
+    items.forEach((it) => {
+      const done = () => { if (it.el.parentNode) it.el.parentNode.removeChild(it.el); };
+      if (it.el.animate) {
+        const a = it.el.animate([
+          { transform: "translate(0,0) scale(0.2) rotate(0deg)", opacity: 1 },
+          { transform: "translate(" + it.dx * 0.8 + "px," + it.dy * 0.8 + "px) scale(" + it.sc + ") rotate(" + it.rot * 0.7 + "deg)", opacity: 1, offset: 0.55 },
+          { transform: "translate(" + it.dx + "px," + (it.dy + spread * 0.3) + "px) scale(" + it.sc * 0.6 + ") rotate(" + it.rot + "deg)", opacity: 0 }
+        ], { duration: it.dur, easing: "cubic-bezier(.15,.7,.3,1)", fill: "both" });
+        a.onfinish = done;
+      } else setTimeout(done, it.dur);
+    });
+  }
+
+  function anYay(text, top) {
+    const y = $("anime-yay");
+    y.classList.toggle("top", !!top);
+    y.textContent = text || AN_WORDS[Math.floor(Math.random() * AN_WORDS.length)];
+    y.classList.remove("go");
+    void y.offsetWidth;
+    y.classList.add("go");
+  }
+
+  function anFlash() {
+    const s = $("screen-anime");
+    s.classList.remove("flash");
+    void s.offsetWidth;
+    s.classList.add("flash");
+  }
+
+  /* Impact frame: a split-second black/white speed-line frame, then a short screen shake. */
+  function anImpact() {
+    const st = $("anime-stage");
+    const im = $("anime-impact");
+    im.classList.remove("go");
+    st.classList.remove("shake");
+    void st.offsetWidth;
+    im.classList.add("go");
+    st.classList.add("shake");
+  }
+
+  function anBeat(el, id) {
+    el.classList.remove("beat");
+    void el.offsetWidth;
+    el.classList.add("beat");
+    const c = anCenter(el);
+    anRing(c.x, c.y, anColor(id), c.w * 0.9, 0);
+    anRing(c.x, c.y, "#ffffff", c.w * 0.9, 140);
+    const b = $("anime-badge");
+    b.classList.remove("ping");
+    void b.offsetWidth;
+    b.classList.add("ping");
+  }
+
+  function anSing(el, id) {
+    el.classList.add("sing");
+    anLoopLater(anNoteMs(id) * 0.9, () => { if (el) el.classList.remove("sing"); });
+  }
+
+  function anSay(el, id) {
+    if (!anRunning || anEl !== el || el.classList.contains("tapped") || el.classList.contains("leaving")) return;
+    resumeCtx();
+    anPlay(id, 1);
+    anSing(el, id);
+    anBeat(el, id);
+    anLoopLater(AN_CYCLE_MS, () => anSay(el, id));
+  }
+
+  function anGhost() {
+    const actor = $("anime-actor");
+    const old = actor.firstChild;
+    if (!old) return;
+    const g = document.createElement("div");
+    g.className = "anime-actor ghost";
+    g.setAttribute("aria-hidden", "true");
+    g.appendChild(old);
+    actor.parentNode.insertBefore(g, actor.nextSibling);
+    setTimeout(() => { if (g.parentNode) g.parentNode.removeChild(g); }, 560);
+  }
+
+  function anShow(firstDelay) {
+    if (!anRunning) return;
+    const art = anArt();
+    if (anCount >= art.ORDER.length) { anFinale(); return; }
+    anClearLoop();
+    const id = anNextId();
+    const def = art.PALS[id];
+    anId = id;
+    anCount += 1;
+    $("anime-stage").style.setProperty("--c", def.color);
+    const actor = $("anime-actor");
+    actor.className = "anime-actor in" + (anCount % 2 ? "" : " r");
+    actor.innerHTML = '<div class="apal" data-note="' + id + '" data-pal="' + def.key + '"><div class="apal-beat">' + art.svg(id) + "</div></div>";
+    const el = actor.firstChild;
+    anEl = el;
+    const badge = $("anime-badge");
+    badge.textContent = (NOTE_BY_ID[id] || {}).name || "";
+    badge.classList.remove("off");
+    anLoopLater(firstDelay || AN_FIRST_NOTE_MS, () => anSay(el, id));
+  }
+
+  function anTap(x, y) {
+    if (!anRunning) return;
+    resumeCtx();
+    if (anFinaleOn) {
+      anBurst(x, y, 14, 150);
+      anRing(x, y, "#ffd23f", 120, 0);
+      return;
+    }
+    const el = anEl;
+    if (!el || el.classList.contains("leaving")) return;
+    const id = anId;
+    const first = !el.classList.contains("tapped");
+    anClearLoop();
+    el.classList.remove("sing");
+    el.classList.add("tapped");
+    void el.offsetWidth;
+    anPlay(id, 0.95);
+    anSing(el, id);
+    const c = anCenter(el);
+    anBurst(c.x, c.y, first ? 56 : 28, first ? c.w * 0.95 : c.w * 0.7);
+    anBeat(el, id);
+    if (first) { anYay(); anFlash(); anImpact(); }
+    try { if (navigator.vibrate) navigator.vibrate([25, 30, 40]); } catch (e) { /* ignore */ }
+    /* Switch right away: the tapped pal flies off as a ghost while its note keeps ringing;
+       the next pal is on stage at once and sings after that note has finished. */
+    anGhost();
+    anShow(Math.max(AN_FIRST_NOTE_MS, Math.round(anNoteMs(id) * 0.95)));
+  }
+
+  function anFinale() {
+    const art = anArt();
+    anClearLoop();
+    anEl = null;
+    anId = null;
+    anFinaleOn = true;
+    $("anime-actor").className = "anime-actor";
+    $("anime-actor").innerHTML = "";
+    $("anime-badge").classList.add("off");
+    $("anime-stage").style.setProperty("--c", "#ff4fd8");
+    const fin = $("anime-finale");
+    fin.innerHTML = art.ORDER.map((id) => '<div class="apal" data-note="' + id + '"><div class="apal-beat">' + art.svg(id) + "</div></div>").join("");
+    const kids = Array.prototype.slice.call(fin.children);
+    anYay("KIRA KIRA!", true);
+    anFlash();
+    let t = 1300;
+    art.ORDER.forEach((id, i) => {
+      const kid = kids[i];
+      anLater(t, () => {
+        kids.forEach((k) => k.classList.remove("spot", "tapped", "sing"));
+        resumeCtx();
+        kid.classList.add("spot", "tapped");
+        anPlay(id, 1);
+        kid.classList.add("sing");
+        const c = anCenter(kid);
+        anBurst(c.x, c.y, 26, c.w * 1.2);
+        anRing(c.x, c.y, anColor(id), c.w * 1.1, 0);
+      });
+      t += Math.min(1700, Math.max(1000, Math.round(anNoteMs(id) * 0.92)));
+    });
+    anLater(t + 300, () => {
+      kids.forEach((k) => { k.classList.remove("spot", "sing"); k.classList.add("tapped"); });
+      anYay("BRAVO!", true);
+      anFlash();
+      const st = $("anime-stage").getBoundingClientRect();
+      anBurst(st.width / 2, st.height * 0.55, 80, Math.min(st.width, st.height) * 0.6);
+    });
+    anLater(t + 3200, () => {
+      fin.innerHTML = "";
+      anFinaleOn = false;
+      anCount = 0;
+      anBag = [];
+      anShow();
+    });
+  }
+
+  function anScene() {
+    const st = $("anime-stage");
+    if (st.dataset.ready) return;
+    st.dataset.ready = "1";
+    function field(n, h) {
+      const out = [];
+      for (let i = 0; i < n; i++) out.push((Math.random() * 100).toFixed(1) + "vw " + (Math.random() * h).toFixed(1) + "vh 0 0 currentColor");
+      return out.join(",");
+    }
+    $("anime-stars-a").style.boxShadow = field(40, 60);
+    $("anime-stars-b").style.boxShadow = field(20, 55);
+    let petals = "";
+    for (let i = 0; i < 14; i++) {
+      petals += '<i style="left:' + (Math.random() * 100).toFixed(1) + "%;--d:" + (5 + Math.random() * 5).toFixed(1) + "s;--dl:-" + (Math.random() * 9).toFixed(1) +
+        "s;--sw:" + Math.round(rand(-60, 60)) + "px;--s:" + (0.7 + Math.random() * 0.7).toFixed(2) + '"></i>';
+    }
+    $("anime-petals").innerHTML = petals;
+  }
+
+  async function startAnime() {
+    if (!anArt()) { console.error("Kira Kira Crew art missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    anClearAll();
+    anLog = [];
+    anRunning = true;
+    anFinaleOn = false;
+    anBag = [];
+    anLast = null;
+    anCount = 0;
+    $("anime-fx").innerHTML = "";
+    $("anime-finale").innerHTML = "";
+    startBeat(BEAT_PLAY);
+    showScreen("anime");
+    anScene();
+    anShow();
+  }
+
+  function exitAnime() {
+    if (!anRunning) return;
+    guardMenuClicks();
+    anRunning = false;
+    anFinaleOn = false;
+    anClearAll();
+    leaveBeat(false);
+    stopSound();
+    anEl = null;
+    anId = null;
+    $("anime-actor").className = "anime-actor";
+    $("anime-actor").innerHTML = "";
+    $("anime-finale").innerHTML = "";
+    $("anime-fx").innerHTML = "";
+    $("anime-yay").classList.remove("go");
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireAnime() {
+    $("mode-anime").addEventListener("click", () => startAnime());
+    $("screen-anime").addEventListener("pointerdown", (e) => {
+      if (e.target.closest && e.target.closest("#anime-exit")) return;
+      e.preventDefault();
+      const r = $("anime-stage").getBoundingClientRect();
+      anTap(e.clientX - r.left, e.clientY - r.top);
+    });
+    const btn = $("anime-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitAnime(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "anime") return;
+      if (e.key === "Escape") exitAnime();
+      else if ((e.key === " " || e.key === "Enter") && document.activeElement !== btn) {
+        e.preventDefault();
+        const r = $("anime-stage").getBoundingClientRect();
+        anTap(r.width / 2, r.height / 2);
+      }
+    });
+  })();
+
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -2534,6 +3015,9 @@
   $("preview-party").innerHTML = previewRow(["F4", "A4", "D4"]);
   if (window.GlowArt) {
     $("preview-glow").innerHTML = window.GlowArt.ORDER.map((id) => '<span class="gl-mini">' + window.GlowArt.svg(id).replace("gl-svg", "gl-svg gl-static") + "</span>").join("");
+  }
+  if (window.AnimeArt) {
+    $("preview-anime").innerHTML = window.AnimeArt.ORDER.map((id) => '<span class="an-mini">' + window.AnimeArt.svg(id).replace('class="an-svg', 'class="an-svg an-static') + "</span>").join("");
   }
   if (window.BookArt) {
     $("preview-book").innerHTML = window.BookArt.ORDER.map((id) => '<span class="bk-mini">' + window.BookArt.svg(id).replace('class="bk-svg', 'class="bk-svg bk-static') + "</span>").join("");
@@ -2594,7 +3078,11 @@
     glowState: () => ({ running: glRunning, id: glId, count: glCount, finale: glFinaleOn, tapped: !!(glEl && glEl.classList.contains("tapped")), played: glLog.slice() }),
     startBook: () => startBook(),
     exitBook: () => exitBook(),
-    bookState: () => ({ running: bkRunning, id: bkId, count: bkCount, finale: bkFinaleOn, tapped: !!(bkEl && bkEl.classList.contains("tapped")), played: bkLog.slice() }),
+    bookState: () => ({ running: bkRunning, id: bkId, count: bkCount, finale: bkFinaleOn, tapped: !!(bkEl && bkEl.classList.contains("tapped")), played: bkLog.slice(), cheers: cheerLog.slice() }),
+    startAnime: () => startAnime(),
+    exitAnime: () => exitAnime(),
+    animeState: () => ({ running: anRunning, id: anId, count: anCount, finale: anFinaleOn, played: anLog.slice() }),
+    tapAnime: () => { const r = $("anime-stage").getBoundingClientRect(); anTap(r.width / 2, r.height / 2); },
     tapBook: () => { const r = $("book-stage").getBoundingClientRect(); bkTap(r.width / 2, r.height / 2); },
     tapGlow: () => { const r = $("glow-stage").getBoundingClientRect(); glTap(r.width / 2, r.height / 2); },
     beatState: () => beat.state(),

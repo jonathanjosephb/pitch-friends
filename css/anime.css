@@ -1,0 +1,311 @@
+/* ===== Kira Kira Crew: anime heroes on a starry speed-line stage. Whole screen is the tap target.
+   Performance: only transform/opacity animations; no filters or blur; gradients are painted once
+   and then only rotated/scaled. ===== */
+.screen.anime {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #12063a;
+  overflow: hidden;
+  touch-action: none;
+}
+.screen.anime.active { display: block; }
+.anime-stage {
+  --c: #ff4fd8;
+  --pw: min(86vw, 52vh, 520px);
+  --ph: calc(var(--pw) * 280 / 240);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  background: linear-gradient(180deg, #0d0430 0%, #2b0d63 46%, color-mix(in srgb, var(--c) 55%, #ff5fa2) 100%);
+}
+@media (orientation: landscape) { .anime-stage { --pw: min(70vw, 64vh, 520px); } }
+
+.anime-stars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; color: #fff; background: #fff; pointer-events: none; animation: antwinkle 2.6s ease-in-out infinite alternate; }
+.anime-stars.b { width: 3px; height: 3px; color: #ffe14a; background: #ffe14a; animation-duration: 1.7s; animation-delay: -0.8s; }
+@keyframes antwinkle { from { opacity: 0.3; } to { opacity: 1; } }
+.anime-moon { position: absolute; top: calc(var(--safe-t) + 7%); right: 9%; width: 15vmin; height: 15vmin; border-radius: 50%; box-shadow: inset -3.2vmin 1.6vmin 0 0 #fff3b0; transform: rotate(-20deg); pointer-events: none; }
+
+/* rotating speed-line burst + aura behind the hero */
+.anime-burst {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 140vmax;
+  height: 140vmax;
+  margin: -70vmax 0 0 -70vmax;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.14) 0deg 3deg, transparent 3deg 12deg);
+  pointer-events: none;
+  will-change: transform;
+  animation: anspin 40s linear infinite;
+}
+@keyframes anspin { to { transform: rotate(360deg); } }
+.anime-aura {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  width: 90vmin;
+  height: 90vmin;
+  margin: -45vmin 0 0 -45vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 70%, #fff) 0%, color-mix(in srgb, var(--c) 35%, transparent) 38%, transparent 68%);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: anaura 0.625s ease-out infinite;
+}
+@keyframes anaura { 0% { transform: scale(1.08); opacity: 0.75; } 100% { transform: scale(0.94); opacity: 0.5; } }
+.anime-floor {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: min(92vw, 640px);
+  height: 9vh;
+  margin-left: calc(min(92vw, 640px) / -2);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.55), color-mix(in srgb, var(--c) 40%, transparent) 45%, transparent 70%);
+  border-top: 3px solid rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+.anime-petals { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.anime-petals i {
+  position: absolute;
+  top: -4%;
+  width: 14px;
+  height: 10px;
+  background: #ffb7d5;
+  border: 1.5px solid #ff7ab0;
+  border-radius: 100% 0 100% 0;
+  will-change: transform;
+  animation: anfall var(--d, 7s) linear var(--dl, 0s) infinite;
+}
+@keyframes anfall {
+  0% { transform: translate(0, 0) rotate(0) scale(var(--s, 1)); }
+  50% { transform: translate(var(--sw, 30px), 55vh) rotate(260deg) scale(var(--s, 1)); }
+  100% { transform: translate(0, 110vh) rotate(540deg) scale(var(--s, 1)); }
+}
+
+/* actor */
+.anime-actor { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.apal {
+  position: absolute;
+  left: 50%;
+  bottom: calc(10% - var(--ph) * 0.114);
+  width: var(--pw);
+  height: var(--ph);
+  margin-left: calc(var(--pw) / -2);
+  pointer-events: none;
+}
+.an-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.apal-beat { position: absolute; inset: 0; transform-origin: 50% 90%; }
+.apal.beat .apal-beat { animation: anbeat 0.34s ease-out; }
+@keyframes anbeat { 0% { transform: scale(1); } 30% { transform: scale(1.09, 0.93); } 65% { transform: scale(0.97, 1.05); } 100% { transform: scale(1); } }
+.anime-actor.in { animation: anin 0.36s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes anin { 0% { opacity: 0; transform: scale(2.3); } 55% { opacity: 1; transform: scale(0.9); } 100% { opacity: 1; transform: none; } }
+.anime-actor.ghost { pointer-events: none; z-index: 4; animation: anghost 0.5s cubic-bezier(.5,0,.8,.4) both; }
+@keyframes anghost { 0% { opacity: 1; transform: none; } 30% { opacity: 1; transform: scale(1.18); } 100% { opacity: 0; transform: translate(0, -40vh) scale(0.15) rotate(30deg); } }
+
+/* shared hero motion: fill-box pivots for Safari */
+.apal .a { transform-box: fill-box; transform-origin: 50% 50%; }
+.apal .an-all { transform-origin: 50% 100%; animation: anbob 0.625s ease-in-out infinite alternate; }
+@keyframes anbob { from { transform: translateY(0) scale(1.03, 0.97); } to { transform: translateY(-9px) scale(0.98, 1.02); } }
+.apal .an-head { transform-origin: 50% 90%; animation: anhead 1.25s ease-in-out infinite alternate; }
+@keyframes anhead { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.apal .an-eye { animation: anblink 3.8s infinite; animation-delay: -0.9s; }
+@keyframes anblink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+.apal .an-stareye { opacity: 0; transform: scale(0.3); }
+.apal.tapped .an-eye { opacity: 0; }
+.apal.tapped .an-stareye { opacity: 1; animation: anstar 0.4s ease-in-out infinite alternate; }
+@keyframes anstar { from { transform: scale(0.9) rotate(-8deg); } to { transform: scale(1.12) rotate(8deg); } }
+.apal .an-mouth { opacity: 0; transform-origin: 50% 0%; }
+.apal.sing .an-mouth, .apal.tapped .an-mouth { opacity: 1; animation: anchomp 0.22s ease-in-out infinite alternate; }
+.apal.sing .an-smile, .apal.tapped .an-smile { opacity: 0; }
+@keyframes anchomp { from { transform: scaleY(0.6); } to { transform: scaleY(1.1); } }
+.apal .an-legL { transform-origin: 50% 0%; animation: anstepL 0.625s ease-in-out infinite alternate; }
+.apal .an-legR { transform-origin: 50% 0%; animation: anstepR 0.625s ease-in-out infinite alternate; }
+@keyframes anstepL { from { transform: rotate(4deg); } to { transform: rotate(-6deg); } }
+@keyframes anstepR { from { transform: rotate(6deg); } to { transform: rotate(-4deg); } }
+.apal .an-arm-l { transform-origin: 78% 17%; animation: anarmL 0.625s ease-in-out infinite alternate; }
+.apal .an-arm-r { transform-origin: 22% 17%; animation: anarmR 0.625s ease-in-out infinite alternate; }
+@keyframes anarmL { from { transform: rotate(-10deg); } to { transform: rotate(16deg); } }
+@keyframes anarmR { from { transform: rotate(10deg); } to { transform: rotate(-16deg); } }
+.apal.sing .an-all { animation-duration: 0.3s; }
+
+/* big power-up move (seen on tap as the hero zooms away, and in the finale) */
+.apal.tapped .an-svg .an-all { animation: anpower 0.8s cubic-bezier(.3,.7,.4,1) infinite; }
+@keyframes anpower {
+  0% { transform: translateY(0) rotate(0) scale(1.08, 0.9); }
+  35% { transform: translateY(-60px) rotate(180deg) scale(1, 1); }
+  70% { transform: translateY(-20px) rotate(360deg) scale(1, 1); }
+  100% { transform: translateY(0) rotate(360deg) scale(1.06, 0.94); }
+}
+.apal.tapped .an-arm-l, .apal.tapped .an-arm-r { animation-duration: 0.2s; }
+
+/* 1. Hibana */
+.apal .hb-tailL { transform-origin: 100% 0%; animation: hbtailL 1.25s ease-in-out infinite alternate; }
+.apal .hb-tailR { transform-origin: 0% 0%; animation: hbtailR 1.25s ease-in-out infinite alternate; }
+@keyframes hbtailL { from { transform: rotate(6deg); } to { transform: rotate(-10deg); } }
+@keyframes hbtailR { from { transform: rotate(-6deg); } to { transform: rotate(10deg); } }
+.apal .hb-arm { transform-origin: 22% 17%; animation: hbwand 0.625s ease-in-out infinite alternate; }
+@keyframes hbwand { from { transform: rotate(12deg); } to { transform: rotate(-30deg); } }
+.apal .hb-glint { animation: anglint 0.6s ease-in-out infinite alternate; }
+@keyframes anglint { from { transform: scale(0.3) rotate(0); opacity: 0.4; } to { transform: scale(1.3) rotate(45deg); opacity: 1; } }
+/* 2. Kazeo */
+.apal .kz-band { transform-origin: 0% 50%; animation: kzband 0.3s ease-in-out infinite alternate; }
+@keyframes kzband { from { transform: scale(1, 0.8) rotate(-6deg); } to { transform: scale(1.1, 1.1) rotate(6deg); } }
+.apal .kz-punchL { transform-origin: 78% 17%; animation: kzpunchL 0.625s cubic-bezier(.5,0,.2,1) infinite; }
+.apal .kz-punchR { transform-origin: 22% 17%; animation: kzpunchR 0.625s cubic-bezier(.5,0,.2,1) infinite; animation-delay: -0.31s; }
+@keyframes kzpunchL { 0%, 100% { transform: translate(0, 0) rotate(0); } 40% { transform: translate(-12px, -18px) rotate(40deg); } }
+@keyframes kzpunchR { 0%, 100% { transform: translate(0, 0) rotate(0); } 40% { transform: translate(12px, -6px) rotate(-50deg); } }
+/* 3. Nekomi */
+.apal .nk-earL { transform-origin: 50% 100%; animation: nkear 1.9s ease-in-out infinite; }
+.apal .nk-earR { transform-origin: 50% 100%; animation: nkear 1.9s ease-in-out -0.95s infinite; }
+@keyframes nkear { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-16deg); } 86% { transform: rotate(10deg); } }
+.apal .nk-tail { transform-origin: 0% 90%; animation: nktail 0.9s ease-in-out infinite alternate; }
+@keyframes nktail { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
+.apal .nk-paw { transform-origin: 78% 80%; animation: nkpaw 0.31s ease-in-out infinite alternate; }
+@keyframes nkpaw { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.apal .nk-bell { transform-origin: 50% 0%; animation: nkbell 0.3s ease-in-out infinite alternate; }
+@keyframes nkbell { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+/* 4. Haruba */
+.apal .hr-sprout { transform-origin: 50% 100%; animation: hrsprout 0.625s ease-in-out infinite alternate; }
+@keyframes hrsprout { from { transform: rotate(-14deg) scale(1); } to { transform: rotate(14deg) scale(1.12); } }
+.apal .hr-orbit { animation: anspin 4s linear infinite; }
+.apal.tapped .hr-orbit { animation-duration: 0.6s; }
+/* 5. Tatsumi */
+.apal .tz-wingL { transform-origin: 100% 60%; animation: tzwingL 0.32s ease-in-out infinite alternate; }
+.apal .tz-wingR { transform-origin: 0% 60%; animation: tzwingR 0.32s ease-in-out infinite alternate; }
+@keyframes tzwingL { from { transform: rotate(10deg) scale(1, 1); } to { transform: rotate(-18deg) scale(1, 0.8); } }
+@keyframes tzwingR { from { transform: rotate(-10deg) scale(1, 1); } to { transform: rotate(18deg) scale(1, 0.8); } }
+.apal .tz-tail { transform-origin: 0% 80%; animation: nktail 0.7s ease-in-out infinite alternate; }
+.apal .tat .an-all { animation: tzhover 1.25s ease-in-out infinite alternate; }
+@keyframes tzhover { from { transform: translateY(0); } to { transform: translateY(-16px); } }
+/* 6. Utako */
+.apal .ut-pony { transform-origin: 0% 0%; animation: utpony 0.625s ease-in-out infinite alternate; }
+@keyframes utpony { from { transform: rotate(-6deg); } to { transform: rotate(9deg); } }
+.apal .ut-bow { animation: utbow 0.625s ease-in-out infinite alternate; }
+@keyframes utbow { from { transform: scale(0.92); } to { transform: scale(1.15); } }
+.apal .ut-arm { transform-origin: 22% 17%; animation: utmic 1.25s ease-in-out infinite alternate; }
+@keyframes utmic { from { transform: rotate(0); } to { transform: rotate(-24deg); } }
+.apal .ut-wave { transform-origin: 78% 80%; animation: nkpaw 0.4s ease-in-out infinite alternate; }
+.apal .ut-hearts { animation: uthearts 1.25s ease-in-out infinite alternate; }
+@keyframes uthearts { from { transform: translateY(6px) scale(0.92); } to { transform: translateY(-10px) scale(1.08); } }
+/* 7. Kirabo */
+.apal .kir .an-all { animation: tzhover 0.9s ease-in-out infinite alternate; }
+.apal .kb-ant { transform-origin: 50% 100%; animation: hrsprout 0.5s ease-in-out infinite alternate; }
+.apal .kb-bulb { animation: kbbulb 0.625s steps(2, end) infinite; }
+@keyframes kbbulb { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.4); opacity: 0.6; } }
+.apal .kb-flameL, .apal .kb-flameR { transform-origin: 50% 0%; animation: kbflame 0.12s linear infinite alternate; }
+@keyframes kbflame { from { transform: scaleY(0.7); } to { transform: scaleY(1.25); } }
+.apal .kb-core { animation: anglint 0.625s ease-in-out infinite alternate; }
+
+/* badge */
+.anime-badge {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: calc(var(--safe-t) + 14px);
+  width: min(22vmin, 104px);
+  height: min(22vmin, 104px);
+  margin-left: calc(min(22vmin, 104px) / -2);
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  clip-path: polygon(50% 0, 61% 18%, 82% 10%, 80% 32%, 100% 40%, 85% 57%, 96% 78%, 73% 80%, 66% 100%, 50% 87%, 34% 100%, 27% 80%, 4% 78%, 15% 57%, 0 40%, 20% 32%, 18% 10%, 39% 18%);
+  -webkit-clip-path: polygon(50% 0, 61% 18%, 82% 10%, 80% 32%, 100% 40%, 85% 57%, 96% 78%, 73% 80%, 66% 100%, 50% 87%, 34% 100%, 27% 80%, 4% 78%, 15% 57%, 0 40%, 20% 32%, 18% 10%, 39% 18%);
+  color: #fff;
+  font: italic 900 min(12vmin, 56px)/1 "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
+  text-shadow: 3px 0 0 #1d1030, -3px 0 0 #1d1030, 0 3px 0 #1d1030, 0 -3px 0 #1d1030, 2px 2px 0 #1d1030, -2px -2px 0 #1d1030, 2px -2px 0 #1d1030, -2px 2px 0 #1d1030;
+  pointer-events: none;
+  transition: background 0.3s;
+}
+.anime-badge.ping { animation: anbadge 0.45s ease-out; }
+@keyframes anbadge { 0% { transform: scale(1) rotate(0); } 35% { transform: scale(1.25) rotate(-12deg); } 100% { transform: scale(1) rotate(0); } }
+.anime-badge.off { display: none; }
+
+/* confetti, rings, words */
+.anime-fx { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.anime-fx .p { position: absolute; left: 0; top: 0; width: var(--s, 16px); height: var(--s, 16px); background: var(--pc); will-change: transform, opacity; }
+.anime-fx .p.r { border-radius: 50%; border: 2px solid #1d1030; }
+.anime-fx .p.s { clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); -webkit-clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+.anime-fx .p.st { clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); -webkit-clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.anime-fx .p.h { clip-path: polygon(50% 18%, 62% 5%, 80% 3%, 95% 15%, 97% 35%, 85% 58%, 50% 95%, 15% 58%, 3% 35%, 5% 15%, 20% 3%, 38% 5%); -webkit-clip-path: polygon(50% 18%, 62% 5%, 80% 3%, 95% 15%, 97% 35%, 85% 58%, 50% 95%, 15% 58%, 3% 35%, 5% 15%, 20% 3%, 38% 5%); }
+.anime-fx .p.l { height: calc(var(--s, 16px) * 0.25); width: calc(var(--s, 16px) * 2.4); border-radius: 4px; }
+.anime-fx .ring { position: absolute; left: 0; top: 0; border-radius: 50%; border: 6px solid var(--pc); will-change: transform, opacity; }
+.anime-yay {
+  position: absolute;
+  z-index: 7;
+  left: 0;
+  right: 0;
+  top: calc(var(--safe-t) + min(22vmin, 104px) + 30px);
+  text-align: center;
+  font: italic 900 min(16vw, 9vh, 110px)/1 "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: #ffe14a;
+  text-shadow: 4px 0 0 #1d1030, -4px 0 0 #1d1030, 0 4px 0 #1d1030, 0 -4px 0 #1d1030, 3px 3px 0 #1d1030, -3px -3px 0 #1d1030, 3px -3px 0 #1d1030, -3px 3px 0 #1d1030, 8px 8px 0 var(--c);
+  opacity: 0;
+  pointer-events: none;
+}
+.anime-yay.go { animation: anyay 1.1s cubic-bezier(.2,.9,.3,1.3) both; }
+@keyframes anyay { 0% { opacity: 0; transform: scale(3) skewX(-12deg); } 18% { opacity: 1; transform: scale(0.9) skewX(-12deg); } 30% { transform: scale(1.05) skewX(-12deg); } 80% { opacity: 1; transform: scale(1) skewX(-12deg); } 100% { opacity: 0; transform: scale(1.1) skewX(-12deg); } }
+.screen.anime.flash .anime-stage::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 60%, #fff 0%, color-mix(in srgb, var(--c) 60%, #fff) 30%, transparent 75%); pointer-events: none; z-index: 8; animation: anflash 0.45s ease-out both; }
+@keyframes anflash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.anime-impact {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 58%, #fff 0deg 2deg, #12063a 2deg 9deg);
+}
+.anime-impact.go { animation: animpact 0.24s linear both; }
+@keyframes animpact { 0% { opacity: 0.85; } 40% { opacity: 0.85; } 41% { opacity: 0; } 100% { opacity: 0; } }
+.anime-stage.shake { animation: anshake 0.34s linear; }
+@keyframes anshake { 0% { transform: translate(0, 0); } 20% { transform: translate(-10px, 6px); } 40% { transform: translate(9px, -7px); } 60% { transform: translate(-6px, 4px); } 80% { transform: translate(4px, -2px); } 100% { transform: translate(0, 0); } }
+
+.anime-exit { color: #fff; background: rgba(0, 0, 0, 0.3); }
+
+/* finale */
+.anime-finale { position: absolute; z-index: 3; left: 0; right: 0; bottom: 4%; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; pointer-events: none; }
+.anime-finale .apal { position: relative; left: auto; bottom: auto; margin: 0; width: 24vw; height: calc(24vw * 280 / 240); }
+@media (orientation: landscape) { .anime-finale .apal { width: min(13.4vw, 30vh); height: calc(min(13.4vw, 30vh) * 280 / 240); } }
+.anime-finale .apal.spot { z-index: 2; }
+.anime-finale .apal.spot .apal-beat { animation: anspot 0.45s ease-out both; }
+@keyframes anspot { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1.15); } }
+
+/* start-menu card: bold anime title card with speed lines */
+.mode-card.mode-anime {
+  position: relative;
+  overflow: hidden;
+  background: repeating-conic-gradient(from 0deg at 85% 30%, rgba(255, 255, 255, 0.12) 0deg 4deg, transparent 4deg 14deg), linear-gradient(135deg, #ff3b8d 0%, #9b3bff 55%, #2f6bff 100%);
+  border-color: #1d1030;
+  color: #fff;
+  box-shadow: 5px 5px 0 #1d1030, var(--shadow);
+}
+.mode-card.mode-anime .mode-title { font-style: italic; font-weight: 900; transform: skewX(-8deg); text-shadow: 2px 0 0 #1d1030, -2px 0 0 #1d1030, 0 2px 0 #1d1030, 0 -2px 0 #1d1030, 4px 4px 0 #ffd23f; }
+.mode-card.mode-anime .mode-letters { color: #fff; text-shadow: 0 1px 0 #1d1030; }
+.anime-preview { display: flex; flex-wrap: nowrap; gap: 2px; align-items: flex-end; margin-top: 4px; }
+.anime-preview .an-mini { width: 13%; max-width: 46px; flex: 1 1 0; aspect-ratio: 240 / 280; }
+.anime-preview .an-svg { width: 100%; height: 100%; }
+.anime-preview .an-shadow { display: none; }
+.anime-preview .an-static .an-stareye, .anime-preview .an-static .an-mouth { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anime-burst, .anime-aura, .anime-petals i, .anime-stars { animation: none !important; }
+  .anime-impact.go, .anime-stage.shake { animation: none !important; }
+  .apal *, .apal.tapped * { animation-duration: 2.4s !important; }
+  .anime-actor.in, .anime-actor.ghost { animation-duration: 0.01s !important; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .anime-badge { left: auto; right: calc(var(--safe-r) + 16px); margin-left: 0; width: min(20vh, 90px); height: min(20vh, 90px); font-size: min(11vh, 50px); }
+  .anime-yay { top: calc(var(--safe-t) + 10px); }
+  .anime-moon { right: auto; left: 14%; }
+}
