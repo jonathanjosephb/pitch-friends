@@ -548,7 +548,7 @@ button { font: inherit; color: inherit; }
     flex-wrap: wrap;
     justify-content: center;
   }
-  .mode-card { min-height: 130px; width: auto; flex: 1 1 calc(25% - 12px); min-width: 190px; }
+  .mode-card { min-height: 124px; width: auto; flex: 1 1 calc(33.333% - 12px); min-width: 190px; }
   .logo-bubble { width: 64px; height: 64px; }
 }
 

@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6t";
+  const APP_VERSION = "6u";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -91,7 +91,8 @@
     pals: $("screen-pals"),
     glow: $("screen-glow"),
     book: $("screen-book"),
-    anime: $("screen-anime")
+    anime: $("screen-anime"),
+    movie: $("screen-movie")
   };
 
   function later(ms, fn) {
@@ -2988,6 +2989,569 @@
 
 
 
+  /* ---------- Pip's Paper Parade: an interactive cut-paper puppet movie ----------
+     Ninth mode. Pip rides a little paper train across a toy-theater diorama. Seven scenes,
+     one per natural note in order C D E F G A B, plus an opening and an ending. In each scene
+     Pip (a kid voice) sets up the moment, the child taps (anywhere counts), jj's note plays at
+     once, the friend pops out, hops into its own train car, says a short line, and the camera
+     pans straight on to the next scene. Friends riding the train always play their note when
+     tapped. Dialogue never sounds over a note: a note cuts the line and the line is said again
+     after the note rings out. Lines live in audio/movie/<key>.m4a|mp3 (swap in real recordings
+     with the same file names). */
+  const MV_SCENES = [
+    { id: "C4", ask: "c-ask", say: "c-bear", sky: "day", hx: "31%", hb: "0%", hw: "38%" },
+    { id: "D4", ask: "d-ask", say: "d-duck", sky: "day", hx: "33%", hb: "4%", hw: "34%" },
+    { id: "E4", ask: "e-ask", say: "e-owl", sky: "day", hx: "38%", hb: "22%", hw: "25%" },
+    { id: "F4", ask: "f-ask", say: "f-butterfly", sky: "gold", hx: "33%", hb: "58%", hw: "34%" },
+    { id: "G4", ask: "g-ask", say: "g-mouse", sky: "gold", hx: "36%", hb: "0%", hw: "28%" },
+    { id: "A4", ask: "a-ask", say: "a-whale", sky: "dusk", hx: "20%", hb: "6%", hw: "58%" },
+    { id: "B4", ask: "b-ask", say: "b-star", sky: "night", hx: "33%", hb: "58%", hw: "34%" }
+  ];
+  const MV_LINES = {
+    "open-1": "Hi! I'm Pip!", "open-2": "Let's find our music friends!",
+    "c-ask": "Who's in the cave? Tap!", "c-bear": "Boo! I am Bear!",
+    "d-ask": "What's in the pond? Tap!", "d-duck": "Quack! Hello!",
+    "e-ask": "Who's in the tree? Tap!", "e-owl": "Hoo, hoo! I am Owl!",
+    "f-ask": "Tap the big flower!", "f-butterfly": "Flutter, flutter! Hi!",
+    "g-ask": "Knock on the door! Tap!", "g-mouse": "Squeak! Hi, Pip!",
+    "a-ask": "What's in the sea? Tap!", "a-whale": "Splash! I am Whale!",
+    "b-ask": "Tap the little star!", "b-star": "Twinkle! I am Star!",
+    "end-1": "We found everyone!", "end-2": "Let's sing!", "end-3": "Good night!"
+  };
+  const MV_PANELS = 9;
+  const MV_PAN_MS = 950;
+  const MV_REVEAL_MS = 560;
+  const MV_GAP_MS = 240;
+  const MV_IDLE_MS = 9000;
+  const MV_SCALE_MS = 780;
+  const MV_VOICE_GAIN = 0.85;
+  const BEAT_MOVIE = { level: 0.13, duck: 0.04 };
+
+  const mvVoices = {};
+  let mvLoading = null;
+  let mvRunning = false;
+  let mvStep = -1;          /* -1 opening, 0..6 scenes, 7 ending */
+  let mvWaiting = false;    /* waiting for the scene's tap */
+  let mvRevealing = false;  /* friend found, about to pan on */
+  let mvEnded = false;
+  let mvFound = [];
+  let mvLog = [];
+  let mvSaid = [];
+  let mvQueue = [];
+  let mvSpeaking = null;
+  let mvNoteUntil = 0;
+  let mvPumpTimer = 0;
+  let mvTimers = [];
+  let mvIdleTimer = 0;
+  let mvLastLine = "open-1";
+  let mvW = 0;
+
+  function mvArt() { return window.MovieArt || null; }
+  function mvLater(ms, fn) {
+    const id = setTimeout(() => { mvTimers = mvTimers.filter((x) => x !== id); fn(); }, ms);
+    mvTimers.push(id);
+    return id;
+  }
+  function mvClearAll() {
+    mvTimers.forEach(clearTimeout); mvTimers = [];
+    if (mvPumpTimer) { clearTimeout(mvPumpTimer); mvPumpTimer = 0; }
+    if (mvIdleTimer) { clearTimeout(mvIdleTimer); mvIdleTimer = 0; }
+  }
+  function mvNoteMs(id) { const b = buffers[id]; return b && b.duration ? Math.round(b.duration * 1000) : 1500; }
+  function mvWho(key) {
+    if (!key || /^(open|end)-|-ask$/.test(key)) return "pip";
+    const sc = MV_SCENES.find((s) => s.say === key);
+    return sc ? sc.id : "pip";
+  }
+
+  function loadMovieVoices() {
+    if (mvLoading) return mvLoading;
+    mvLoading = Promise.all(Object.keys(MV_LINES).map(async (k) => {
+      try { mvVoices[k] = await decodeFromUrls(["audio/movie/" + k + ".m4a", "audio/movie/" + k + ".mp3"]); } catch (e) { /* the bubble still shows */ }
+    }));
+    return mvLoading;
+  }
+
+  /* ----- dialogue: one line at a time, never over a note ----- */
+  function mvBubble(key) {
+    const b = $("mv-bubble");
+    if (!key) { b.classList.remove("on"); return; }
+    $("mv-bubble-text").textContent = MV_LINES[key] || "";
+    const who = mvWho(key);
+    const el = who === "pip" ? document.querySelector("#mv-train .mv-pip") : document.querySelector('#mv-train .mv-car[data-id="' + who + '"]');
+    let tail = 50;
+    if (el) {
+      const st = $("mv-stage").getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      const cx = r.left + r.width / 2 - st.left;
+      const left = st.width / 2 - br.width / 2;
+      tail = Math.max(14, Math.min(86, ((cx - left) / Math.max(1, br.width)) * 100));
+    }
+    b.style.setProperty("--tail", tail + "%");
+    b.classList.add("on");
+  }
+  function mvTalking(key, on) {
+    const who = mvWho(key);
+    const el = who === "pip" ? document.querySelector("#mv-train .mv-pip") : document.querySelector('#mv-train .mv-car[data-id="' + who + '"] .mv-rider');
+    if (el) el.classList.toggle("talking", !!on);
+  }
+  function mvStopSpeech(requeue) {
+    if (!mvSpeaking) return;
+    const s = mvSpeaking;
+    mvSpeaking = null;
+    try { s.src.onended = null; s.src.stop(); } catch (e) { /* ignore */ }
+    mvTalking(s.item.key, false);
+    s.item.cuts = (s.item.cuts || 0) + 1;
+    if (requeue && (s.item.cuts < 3 || s.item.after)) mvQueue.unshift(s.item);
+  }
+  function mvSay(items, opts) {
+    opts = opts || {};
+    if (opts.replace) { mvQueue = []; mvStopSpeech(false); }
+    (Array.isArray(items) ? items : [items]).forEach((it) => {
+      const item = typeof it === "string" ? { key: it } : it;
+      if (opts.front) mvQueue.unshift(item); else mvQueue.push(item);
+    });
+    mvPump();
+  }
+  function mvPump() {
+    if (mvPumpTimer) { clearTimeout(mvPumpTimer); mvPumpTimer = 0; }
+    if (!mvRunning || mvSpeaking || !mvQueue.length) return;
+    const wait = mvNoteUntil - performance.now();
+    if (wait > 0) { mvPumpTimer = setTimeout(() => { mvPumpTimer = 0; mvPump(); }, wait + 60); return; }
+    const item = mvQueue.shift();
+    const buf = mvVoices[item.key];
+    mvLastLine = item.key;
+    mvSaid.push(item.key);
+    const finish = () => {
+      mvTalking(item.key, false);
+      mvBubble(null);
+      if (item.after) item.after();
+      if (!mvPumpTimer) mvPumpTimer = setTimeout(() => { mvPumpTimer = 0; mvPump(); }, MV_GAP_MS);
+    };
+    if (!buf || !audioCtx) {
+      mvBubble(item.key);
+      mvSpeaking = { src: { stop() {}, onended: null }, item };
+      const t = setTimeout(() => { if (mvSpeaking && mvSpeaking.item === item) { mvSpeaking = null; finish(); } }, 1400);
+      mvSpeaking.src.stop = () => clearTimeout(t);
+      return;
+    }
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const g = audioCtx.createGain();
+      g.gain.value = MV_VOICE_GAIN;
+      src.connect(g);
+      g.connect(masterGain);
+      mvSpeaking = { src, item };
+      src.onended = () => {
+        if (!mvSpeaking || mvSpeaking.src !== src) return;
+        mvSpeaking = null;
+        finish();
+      };
+      src.start(0);
+      beat.duck(buf.duration * 1000 + 150);
+      mvBubble(item.key);
+      mvTalking(item.key, true);
+    } catch (e) { mvSpeaking = null; finish(); }
+  }
+
+  /* A note always plays at once; any line in progress stops and is said again afterwards. */
+  function mvNote(id) {
+    mvStopSpeech(true);
+    mvBubble(null);
+    mvLog.push(id);
+    playCardNote(id, 1);
+    mvNoteUntil = performance.now() + mvNoteMs(id) * 0.92;
+    mvPump();
+  }
+
+  /* ----- world: panels, layers, train ----- */
+  function mvSetHtml(name) {
+    const s = mvArt().set(name);
+    return s.back + (s.front || "");
+  }
+  function mvBuild() {
+    const art = mvArt();
+    const st = $("mv-stage");
+    const W = st.clientWidth || window.innerWidth;
+    const H = st.clientHeight || window.innerHeight;
+    mvW = W;
+    const farW = Math.ceil(W * (1 + (MV_PANELS - 1) * 0.3)) + 40;
+    $("mv-far").style.width = farW + "px";
+    $("mv-far").innerHTML = art.far(farW, Math.round(H)) + '<div class="mv-tint"></div>';
+    const midW = W * MV_PANELS;
+    const gH = Math.round(H * 0.34);
+    let mid = '<div style="position:absolute;left:0;bottom:0;width:' + midW + 'px;height:' + gH + 'px">' + art.ground(midW, gH, 10) + "</div>";
+    mid += '<div class="mv-tint" style="width:' + midW + 'px"></div>';
+    const sets = ["home"].concat(MV_SCENES.map((s) => art.PALS[s.id].set)).concat(["moon"]);
+    sets.forEach((name, i) => {
+      const sc = i >= 1 && i <= 7 ? MV_SCENES[i - 1] : null;
+      let inner = mvSetHtml(name);
+      let vars = "";
+      if (sc) {
+        vars = "--hx:" + sc.hx + ";--hb:" + sc.hb + ";--hw:" + sc.hw;
+        const hero = '<div class="mv-hero" data-id="' + sc.id + '">' + art.hero(art.PALS[sc.id].hero) + "</div>";
+        const s = art.set(name);
+        inner = s.back + hero + (s.front || "") + '<div class="mv-ring"></div>';
+      }
+      mid += '<div class="mv-panel" id="mv-panel-' + i + '" style="left:' + (i * W) + "px;width:" + W + 'px"><div class="mv-set" style="' + vars + '">' + inner + "</div></div>";
+    });
+    $("mv-mid").style.width = midW + "px";
+    $("mv-mid").innerHTML = mid;
+    const nearW = Math.ceil(W * (1 + (MV_PANELS - 1) * 1.3)) + 40;
+    const nH = Math.round(Math.min(H * 0.06, 50));
+    $("mv-near").style.width = nearW + "px";
+    $("mv-near").innerHTML = art.near(nearW, nH);
+    $("mv-stars").innerHTML = art.nightStars(Math.round(W), Math.round(H));
+  }
+  function mvTrainHtml() {
+    const art = mvArt();
+    let h = '<div class="mv-engine"><div class="mv-pip">' + art.hero("pip") + "</div>" + art.engine() + "</div>";
+    mvFound.forEach((id) => { h += mvCarHtml(id, false); });
+    return h;
+  }
+  function mvCarHtml(id, fresh) {
+    const art = mvArt();
+    return '<div class="mv-car' + (fresh ? " in" : "") + '" data-id="' + id + '"><div class="mv-rider">' + art.hero(art.PALS[id].hero) + "</div>" + art.car(id) + "</div>";
+  }
+  function mvCamera(panel, instant) {
+    const layers = [["mv-far", 0.3], ["mv-mid", 1], ["mv-near", 1.3]];
+    layers.forEach(([id, k]) => {
+      const el = $(id);
+      el.classList.toggle("snap", !!instant);
+      el.style.transform = "translate3d(" + (-panel * mvW * k).toFixed(1) + "px,0,0)";
+    });
+    if (instant) { void $("mv-mid").offsetWidth; layers.forEach(([id]) => $(id).classList.remove("snap")); return; }
+    const w = $("mv-world");
+    w.classList.remove("travel", "punch");
+    void w.offsetWidth;
+    w.classList.add("travel");
+    const tr = $("mv-train");
+    tr.classList.add("moving");
+    mvPuffs(3);
+    mvLater(MV_PAN_MS, () => tr.classList.remove("moving"));
+  }
+  function mvPuffs(n) {
+    const eng = document.querySelector("#mv-train .mv-engine");
+    if (!eng) return;
+    for (let i = 0; i < n; i++) {
+      mvLater(i * 260, () => {
+        const p = document.createElement("i");
+        p.className = "mv-puff";
+        eng.appendChild(p);
+        setTimeout(() => { if (p.parentNode) p.parentNode.removeChild(p); }, 950);
+      });
+    }
+  }
+  function mvBurst(x, y, n) {
+    const fx = $("mv-fx");
+    const cols = ["#d9534f", "#e8743b", "#f2c230", "#5fa35a", "#3f6fb0", "#5b4fa8", "#9a5bb0", "#fffaf0"];
+    const frag = document.createDocumentFragment();
+    const bits = [];
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement("i");
+      d.className = "mv-bit";
+      d.style.background = cols[i % cols.length];
+      if (i % 3 === 0) d.style.borderRadius = "50%";
+      frag.appendChild(d);
+      bits.push(d);
+    }
+    fx.appendChild(frag);
+    bits.forEach((d, i) => {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
+      const r = 60 + Math.random() * 90;
+      const dx = Math.cos(a) * r, dy = Math.sin(a) * r - 40;
+      const rot = Math.round(Math.random() * 540 - 270);
+      const done = () => { if (d.parentNode) d.parentNode.removeChild(d); };
+      if (d.animate) {
+        const an = d.animate([
+          { transform: "translate(" + x + "px," + y + "px) rotate(0deg) scale(0.6)", opacity: 1 },
+          { transform: "translate(" + (x + dx) + "px," + (y + dy) + "px) rotate(" + rot + "deg) scale(1)", opacity: 1, offset: 0.55 },
+          { transform: "translate(" + (x + dx * 1.15) + "px," + (y + dy + 90) + "px) rotate(" + (rot * 1.5) + "deg) scale(0.9)", opacity: 0 }
+        ], { duration: 1000 + Math.random() * 300, easing: "cubic-bezier(0.2, 0.7, 0.4, 1)", fill: "forwards" });
+        an.onfinish = done;
+      } else setTimeout(done, 50);
+    });
+  }
+  function mvCenterOf(el) {
+    const st = $("mv-stage").getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { x: r.left - st.left + r.width / 2, y: r.top - st.top + r.height / 2 };
+  }
+
+  /* ----- story flow ----- */
+  function mvArmIdle() {
+    if (mvIdleTimer) clearTimeout(mvIdleTimer);
+    mvIdleTimer = setTimeout(() => {
+      mvIdleTimer = 0;
+      if (!mvRunning || !mvWaiting || mvSpeaking || mvQueue.length) { if (mvRunning && mvWaiting) mvArmIdle(); return; }
+      mvSay(MV_SCENES[mvStep].ask);
+      mvArmIdle();
+    }, MV_IDLE_MS);
+  }
+  function mvGo(step) {
+    if (!mvRunning) return;
+    mvStep = step;
+    mvWaiting = false;
+    const panel = step + 1;
+    document.querySelectorAll("#mv-mid .mv-panel.waiting").forEach((p) => p.classList.remove("waiting"));
+    mvCamera(panel, false);
+    if (step >= MV_SCENES.length) { mvEnding(); return; }
+    const sc = MV_SCENES[step];
+    $("mv-stage").dataset.sky = sc.sky;
+    mvLastLine = sc.ask;
+    mvSay(sc.ask);
+    mvLater(Math.round(MV_PAN_MS * 0.55), () => {
+      if (!mvRunning || mvStep !== step) return;
+      mvWaiting = true;
+      $("mv-panel-" + panel).classList.add("waiting");
+      mvArmIdle();
+    });
+  }
+  function mvReveal() {
+    if (!mvRunning || !mvWaiting) return;
+    const step = mvStep;
+    const sc = MV_SCENES[step];
+    mvWaiting = false;
+    mvRevealing = true;
+    if (mvIdleTimer) { clearTimeout(mvIdleTimer); mvIdleTimer = 0; }
+    /* anything still waiting to be said (this scene's question, an earlier friend's line)
+       is stale once the friend is found: the story keeps pace with the taps */
+    mvStopSpeech(false);
+    mvQueue = [];
+    mvNote(sc.id);
+    const panel = $("mv-panel-" + (step + 1));
+    panel.classList.remove("waiting");
+    panel.classList.add("open");
+    const w = $("mv-world");
+    w.classList.remove("travel", "punch");
+    void w.offsetWidth;
+    w.classList.add("punch");
+    const hero = panel.querySelector(".mv-hero");
+    mvLater(120, () => { if (hero) { const c = mvCenterOf(hero); mvBurst(c.x, c.y, 18); } });
+    mvLater(MV_REVEAL_MS, () => {
+      mvRevealing = false;
+      if (!mvRunning || mvStep !== step) return;
+      if (hero) hero.classList.add("gone");
+      mvFound.push(sc.id);
+      const eng = document.querySelector("#mv-train .mv-engine");
+      const tr = $("mv-train");
+      tr.insertAdjacentHTML("beforeend", mvCarHtml(sc.id, true));
+      if (!eng) tr.innerHTML = mvTrainHtml();
+      mvSay(sc.say);
+      mvGo(step + 1);
+    });
+  }
+  function mvEnding() {
+    $("mv-stage").dataset.sky = "night";
+    mvLastLine = "end-1";
+    const ids = MV_SCENES.map((s) => s.id);
+    mvSay(["end-1", { key: "end-2", after: () => mvScale(ids) }]);
+  }
+  function mvScale(ids) {
+    ids.forEach((id, i) => {
+      mvLater(i * MV_SCALE_MS, () => {
+        if (!mvRunning) return;
+        mvNote(id);
+        const car = document.querySelector('#mv-train .mv-car[data-id="' + id + '"] .mv-rider');
+        if (car) { car.classList.remove("sing"); void car.offsetWidth; car.classList.add("sing"); const c = mvCenterOf(car); mvBurst(c.x, c.y, 8); }
+      });
+    });
+    mvLater(ids.length * MV_SCALE_MS - MV_SCALE_MS + 80, () => {
+      if (!mvRunning) return;
+      mvSay({ key: "end-3", after: () => mvCurtainClose() });
+    });
+  }
+  function mvCurtainClose() {
+    if (!mvRunning) return;
+    mvEnded = true;
+    mvStep = MV_SCENES.length + 1;
+    $("mv-title-text").textContent = "The End";
+    const st = $("mv-stage");
+    st.classList.add("ended");
+    st.classList.remove("open");
+    leaveBeat(false);
+  }
+  function mvSkip() {
+    if (!mvRunning) return;
+    if (mvEnded) { mvRestart(); return; }
+    if (mvStep < 0) { mvQueue = []; mvStopSpeech(false); mvBubble(null); mvGo(0); return; }
+    if (mvWaiting) { mvReveal(); return; }
+    if (mvStep < MV_SCENES.length && !mvRevealing) { mvWaiting = true; mvReveal(); return; }
+    if (mvStep >= MV_SCENES.length) {
+      mvClearAll(); mvQueue = []; mvStopSpeech(false); mvBubble(null); mvCurtainClose();
+    }
+  }
+  function mvReplay() {
+    if (!mvRunning || mvEnded) return;
+    const key = mvWaiting ? MV_SCENES[mvStep].ask : mvLastLine;
+    if (mvSpeaking && mvSpeaking.item.key === key) return;
+    mvStopSpeech(false);
+    mvQueue = mvQueue.filter((it) => it.key !== key || it.after);
+    mvSay({ key }, { front: true });
+  }
+
+  function mvTap(e) {
+    if (!mvRunning) return;
+    const t = e.target;
+    const car = t.closest && t.closest("#mv-train .mv-car[data-id]");
+    if (car) {
+      const id = car.getAttribute("data-id");
+      mvNote(id);
+      const r = car.querySelector(".mv-rider");
+      if (r) { r.classList.remove("sing"); void r.offsetWidth; r.classList.add("sing"); }
+      return;
+    }
+    const pip = t.closest && t.closest("#mv-train .mv-engine");
+    if (mvWaiting) { mvReveal(); return; }
+    if (mvStep < 0 && !mvEnded && $("mv-stage").classList.contains("open")) { mvSkip(); return; }
+    const st = $("mv-stage").getBoundingClientRect();
+    mvBurst(e.clientX - st.left, e.clientY - st.top, pip ? 10 : 6);
+  }
+
+  function mvReset() {
+    mvClearAll();
+    mvQueue = [];
+    mvStopSpeech(false);
+    mvSpeaking = null;
+    mvNoteUntil = 0;
+    mvStep = -1;
+    mvWaiting = false;
+    mvRevealing = false;
+    mvEnded = false;
+    mvFound = [];
+    const st = $("mv-stage");
+    st.classList.remove("open", "ended");
+    st.dataset.sky = "day";
+    $("mv-title-text").textContent = "Pip's Paper Parade";
+    $("mv-fx").innerHTML = "";
+    mvBubble(null);
+    mvBuild();
+    $("mv-train").innerHTML = mvTrainHtml();
+    $("mv-train").classList.remove("moving");
+    mvCamera(0, true);
+  }
+  function mvOpening() {
+    mvLastLine = "open-1";
+    mvLater(500, () => {
+      if (!mvRunning) return;
+      $("mv-stage").classList.add("open");
+      mvLater(700, () => {
+        if (!mvRunning || mvStep !== -1) return;
+        mvSay(["open-1", { key: "open-2", after: () => { if (mvRunning && mvStep === -1) mvGo(0); } }]);
+      });
+    });
+  }
+  function mvRestart() {
+    mvReset();
+    mvLog = [];
+    mvSaid = [];
+    startBeat(BEAT_MOVIE);
+    mvOpening();
+  }
+
+  async function startMovie() {
+    if (!mvArt()) { console.error("Pip's Paper Parade art missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadMovieVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    mvRunning = true;
+    mvLog = [];
+    mvSaid = [];
+    showScreen("movie");
+    mvReset();
+    startBeat(BEAT_MOVIE);
+    mvOpening();
+  }
+
+  function exitMovie() {
+    if (!mvRunning) return;
+    guardMenuClicks();
+    mvRunning = false;
+    mvClearAll();
+    mvQueue = [];
+    mvStopSpeech(false);
+    mvBubble(null);
+    leaveBeat(false);
+    stopSound();
+    $("mv-fx").innerHTML = "";
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireMovie() {
+    $("mode-movie").addEventListener("click", () => startMovie());
+    $("screen-movie").addEventListener("pointerdown", (e) => {
+      if (e.target.closest && e.target.closest("#movie-exit, .mv-btn, #mv-again")) return;
+      e.preventDefault();
+      mvTap(e);
+    });
+    $("mv-speak").addEventListener("click", (e) => { e.stopPropagation(); mvReplay(); });
+    $("mv-skip").addEventListener("click", (e) => { e.stopPropagation(); mvSkip(); });
+    $("mv-again").addEventListener("click", (e) => { e.stopPropagation(); if (mvRunning && mvEnded) mvRestart(); });
+    let rsz = 0;
+    window.addEventListener("resize", () => {
+      if (!mvRunning) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => {
+        if (!mvRunning) return;
+        const open = mvFound.slice();
+        mvBuild();
+        open.forEach((id) => {
+          const i = MV_SCENES.findIndex((s) => s.id === id);
+          const p = $("mv-panel-" + (i + 1));
+          if (p) { p.classList.add("open"); const h = p.querySelector(".mv-hero"); if (h) h.classList.add("gone"); }
+        });
+        if (mvWaiting && mvStep >= 0 && mvStep < MV_SCENES.length) $("mv-panel-" + (mvStep + 1)).classList.add("waiting");
+        mvCamera(Math.min(mvStep + 1, MV_PANELS - 1), true);
+      }, 200);
+    });
+    const btn = $("movie-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitMovie(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "movie") return;
+      if (e.key === "Escape") exitMovie();
+      else if ((e.key === " " || e.key === "Enter") && document.activeElement === document.body) {
+        e.preventDefault();
+        if (mvWaiting) mvReveal(); else mvSkip();
+      }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -3018,6 +3582,9 @@
   }
   if (window.AnimeArt) {
     $("preview-anime").innerHTML = window.AnimeArt.ORDER.map((id) => '<span class="an-mini">' + window.AnimeArt.svg(id).replace('class="an-svg', 'class="an-svg an-static') + "</span>").join("");
+  }
+  if (window.MovieArt) {
+    $("preview-movie").innerHTML = window.MovieArt.ORDER.map((id) => '<span class="mv-mini">' + window.MovieArt.hero(window.MovieArt.PALS[id].hero) + "</span>").join("");
   }
   if (window.BookArt) {
     $("preview-book").innerHTML = window.BookArt.ORDER.map((id) => '<span class="bk-mini">' + window.BookArt.svg(id).replace('class="bk-svg', 'class="bk-svg bk-static') + "</span>").join("");
@@ -3083,6 +3650,13 @@
     exitAnime: () => exitAnime(),
     animeState: () => ({ running: anRunning, id: anId, count: anCount, finale: anFinaleOn, played: anLog.slice() }),
     tapAnime: () => { const r = $("anime-stage").getBoundingClientRect(); anTap(r.width / 2, r.height / 2); },
+    startMovie: () => startMovie(),
+    exitMovie: () => exitMovie(),
+    movieState: () => ({ running: mvRunning, step: mvStep, waiting: mvWaiting, ended: mvEnded, found: mvFound.slice(), played: mvLog.slice(), said: mvSaid.slice(), speaking: mvSpeaking ? mvSpeaking.item.key : null, queue: mvQueue.map((q) => q.key), voices: Object.keys(mvVoices).length }),
+    tapMovie: () => { if (mvWaiting) mvReveal(); },
+    skipMovie: () => mvSkip(),
+    replayMovie: () => mvReplay(),
+    tapMovieCar: (id) => { const c = document.querySelector('#mv-train .mv-car[data-id="' + id + '"]'); if (c) mvTap({ target: c, clientX: 0, clientY: 0 }); },
     tapBook: () => { const r = $("book-stage").getBoundingClientRect(); bkTap(r.width / 2, r.height / 2); },
     tapGlow: () => { const r = $("glow-stage").getBoundingClientRect(); glTap(r.width / 2, r.height / 2); },
     beatState: () => beat.state(),

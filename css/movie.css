@@ -1,0 +1,310 @@
+/* ===== Pip's Paper Parade: a cut-paper puppet movie on a toy theater stage.
+   Look: layered craft paper with hard offset shadows (no blur), brass split-pin joints,
+   a shadow-box diorama world that the camera pans across in parallax.
+   Performance: only transform/opacity animate; SVG parts pivot with transform-box: fill-box;
+   the big layers are painted once and only translated. ===== */
+.screen.movie {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #2a1712;
+  overflow: hidden;
+  touch-action: none;
+}
+.screen.movie.active { display: block; }
+.mv-stage {
+  --val: calc(var(--safe-t) + min(7vh, 56px));
+  --lip: calc(var(--safe-b) + min(4.6vh, 34px));
+  --setw: min(96vw, 60vh, 640px);
+  --setb: 13%;
+  --cw: min(10.2vw, 9.6vh, 74px);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  background: linear-gradient(180deg, #a9d6df 0%, #d6ebe0 52%, #f3e8cc 100%);
+}
+@media (orientation: landscape) {
+  .mv-stage { --setw: min(70vw, 76vh, 640px); --setb: 19%; --cw: min(8vw, 11vh, 70px); }
+}
+.mv-stage svg { display: block; overflow: visible; }
+.mv-stage svg * { transform-box: fill-box; }
+
+/* sky: three painted washes that cross-fade (opacity only) */
+.mv-sky { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease; pointer-events: none; }
+.mv-sky.gold { background: linear-gradient(180deg, #f2c58f 0%, #f7dcae 55%, #f6ead0 100%); }
+.mv-sky.dusk { background: linear-gradient(180deg, #7d6aa8 0%, #e79b86 58%, #f4cf9d 100%); }
+.mv-sky.night { background: linear-gradient(180deg, #141a3c 0%, #2a3468 60%, #45467a 100%); }
+.mv-stage[data-sky="gold"] .mv-sky.gold,
+.mv-stage[data-sky="dusk"] .mv-sky.dusk,
+.mv-stage[data-sky="night"] .mv-sky.night { opacity: 1; }
+.mv-stars { position: absolute; inset: 0; }
+.mv-stars svg { width: 100%; height: 100%; }
+.mv-tw { animation: mvtw var(--d, 2s) ease-in-out infinite alternate; }
+@keyframes mvtw { from { opacity: 0.35; } to { opacity: 1; } }
+.mv-sun {
+  position: absolute; right: 12%; top: calc(var(--val) + 4%);
+  width: min(18vw, 13vh); aspect-ratio: 1; border-radius: 50%;
+  background: #f6c64e; box-shadow: 4px 5px 0 rgba(64, 34, 14, 0.25);
+  transition: opacity 1.2s ease, transform 1.4s ease; pointer-events: none;
+}
+.mv-stage[data-sky="dusk"] .mv-sun { opacity: 0.8; transform: translateY(40%); background: #f08a5d; }
+.mv-stage[data-sky="night"] .mv-sun { opacity: 0; transform: translateY(80%); }
+
+/* camera: one world, three parallax layers */
+.mv-world { position: absolute; inset: 0; transform-origin: 50% 70%; }
+.mv-world.travel { animation: mvtravel 0.95s cubic-bezier(0.6, 0, 0.35, 1) both; }
+@keyframes mvtravel { 0% { transform: scale(1); } 45% { transform: scale(0.93); } 100% { transform: scale(1); } }
+.mv-world.punch { animation: mvpunch 0.5s ease-out both; }
+@keyframes mvpunch { 0% { transform: scale(1); } 35% { transform: scale(1.06); } 100% { transform: scale(1.02); } }
+.mv-layer { position: absolute; left: 0; top: 0; bottom: 0; will-change: transform; transition: transform 0.95s cubic-bezier(0.6, 0, 0.35, 1); }
+.mv-layer.snap { transition: none; }
+.mv-far { z-index: 1; }
+.mv-far .mv-farsvg { position: absolute; left: 0; bottom: 0; }
+.mv-mid { z-index: 2; }
+.mv-groundsvg { position: absolute; left: 0; bottom: 0; }
+.mv-tint { position: absolute; inset: 0; background: #141a3c; opacity: 0; transition: opacity 1.4s ease; pointer-events: none; }
+.mv-stage[data-sky="gold"] .mv-tint { opacity: 0.06; }
+.mv-stage[data-sky="dusk"] .mv-tint { opacity: 0.2; }
+.mv-stage[data-sky="night"] .mv-tint { opacity: 0.5; }
+.mv-near { z-index: 6; pointer-events: none; top: auto; bottom: calc(var(--lip) - 3px); height: min(6vh, 50px); }
+.mv-near svg { position: absolute; left: 0; bottom: 0; }
+.mv-cloud { animation: mvcloud var(--d, 8s) ease-in-out infinite alternate; }
+@keyframes mvcloud { from { transform: translateX(-8px); } to { transform: translateX(10px); } }
+
+/* one panel per scene, each with a centered diorama set */
+.mv-panel { position: absolute; top: 0; bottom: 0; }
+.mv-set {
+  position: absolute; left: 50%; bottom: var(--setb);
+  width: var(--setw); height: calc(var(--setw) * 0.75); margin-left: calc(var(--setw) / -2);
+  transform-origin: 50% 100%;
+}
+.mv-setsvg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mv-front { z-index: 2; pointer-events: none; }
+.mv-hero {
+  position: absolute; z-index: 1; aspect-ratio: 1;
+  left: var(--hx); bottom: var(--hb); width: var(--hw);
+  opacity: 0; transform: translateY(25%) scale(0.3); pointer-events: none;
+}
+.mv-hero .mv-svg { width: 100%; height: 100%; }
+.mv-panel.open .mv-hero { pointer-events: auto; animation: mvpop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.mv-panel.open .mv-hero.gone { pointer-events: none; animation: mvgone 0.42s cubic-bezier(0.5, 0, 0.9, 0.5) both; }
+@keyframes mvpop { 0% { opacity: 0; transform: translateY(30%) scale(0.3); } 55% { opacity: 1; transform: translateY(-14%) scale(1.12); } 100% { opacity: 1; transform: none; } }
+@keyframes mvgone { 0% { opacity: 1; transform: none; } 40% { opacity: 1; transform: translateY(-18%) scale(1.05) rotate(-6deg); } 100% { opacity: 0; transform: translate(30%, 60%) scale(0.3) rotate(10deg); } }
+
+/* hint while the movie waits for a tap */
+.mv-ring {
+  position: absolute; z-index: 3; left: calc(var(--hx) + var(--hw) / 2); bottom: calc(var(--hb) + var(--hw) * 0.35);
+  width: calc(var(--hw) * 0.9); aspect-ratio: 1; margin-left: calc(var(--hw) * -0.45);
+  border-radius: 50%; border: 4px dashed #fff8e6; opacity: 0; pointer-events: none;
+}
+.mv-panel.waiting .mv-ring { animation: mvring 1.6s ease-out 0.6s infinite; }
+@keyframes mvring { 0% { opacity: 0; transform: scale(0.5) rotate(0deg); } 30% { opacity: 0.95; } 100% { opacity: 0; transform: scale(1.25) rotate(40deg); } }
+.mv-panel.waiting .mv-set { animation: mvwiggle 2.4s ease-in-out 1s infinite; }
+@keyframes mvwiggle { 0%, 70%, 100% { transform: none; } 76% { transform: rotate(-1.6deg) scale(1.02); } 84% { transform: rotate(1.6deg) scale(1.02); } 92% { transform: rotate(-0.8deg); } }
+
+/* ambient motion in the sets */
+.mv-peek { animation: mvpeek 3s ease-in-out infinite; }
+@keyframes mvpeek { 0%, 44%, 52%, 100% { opacity: 1; } 48% { opacity: 0; } }
+.mvs-pond .mv-peek, .mvs-sea .mv-peek { animation: mvbub 1.8s ease-in infinite; }
+@keyframes mvbub { 0% { transform: translateY(6px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
+.mv-panel.open .mv-peek { animation: none; opacity: 0; }
+.mv-ripple { transform-origin: 50% 50%; animation: mvripple 2.6s ease-in-out infinite; }
+@keyframes mvripple { 0%, 100% { transform: scale(0.92); } 50% { transform: scale(1.06); } }
+.mv-canopy { transform-origin: 50% 100%; animation: mvsway 4s ease-in-out infinite alternate; }
+@keyframes mvsway { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+.mv-panel.open .mv-canopy { animation: mvshake 0.5s ease-out; }
+@keyframes mvshake { 0%, 100% { transform: none; } 25% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } 75% { transform: rotate(-1.5deg); } }
+.mv-panel.open .mvs-cave { animation: mvshake 0.45s ease-out; transform-origin: 50% 100%; }
+.mv-wave-a { animation: mvwave 3.2s ease-in-out infinite alternate; }
+.mv-wave-b { animation: mvwave 2.6s ease-in-out infinite alternate-reverse; }
+.mv-wave-c { animation: mvwave 2.2s ease-in-out infinite alternate; }
+@keyframes mvwave { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
+.mv-dimstar { transform-origin: 50% 50%; animation: mvdim 1.8s ease-in-out infinite alternate; }
+@keyframes mvdim { from { opacity: 0.55; transform: scale(0.92); } to { opacity: 1; transform: scale(1.08); } }
+.mv-panel.open .mv-dimstar { animation: none; opacity: 0; transition: opacity 0.2s; }
+.mv-pet { transform-origin: 50% 100%; transform: scale(0.15, 0.2); opacity: 0; transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s; }
+.mv-panel.open .mv-pet { transform: none; opacity: 1; }
+.mv-bud { transition: opacity 0.25s, transform 0.3s; transform-origin: 50% 100%; }
+.mv-panel.open .mv-bud { opacity: 0; transform: scale(1.3); }
+.mv-door { transform-origin: 0% 50%; transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.mv-panel.open .mv-door { transform: scaleX(0.18); }
+.mv-flynote { animation: mvfly 3.6s ease-in infinite; animation-delay: calc(var(--i) * -0.5s); }
+@keyframes mvfly { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(90px, -70px) rotate(25deg); opacity: 0; } }
+.mv-moonface { transform-origin: 50% 50%; animation: mvmoon 4s ease-in-out infinite alternate; }
+@keyframes mvmoon { from { transform: translateY(3px) rotate(-3deg); } to { transform: translateY(-3px) rotate(3deg); } }
+
+/* puppet joints: everything pivots on its brass pin */
+.mv-arm-l { transform-origin: 80% 10%; }
+.mv-arm-r { transform-origin: 20% 10%; }
+.mvh-pip .mv-arm-r { transform-origin: 10% 85%; }
+.mv-wing { transform-origin: 20% 40%; }
+.mv-wing-l { transform-origin: 100% 60%; }
+.mv-wing-r { transform-origin: 0% 60%; }
+.mvh-owl .mv-wing-l { transform-origin: 70% 10%; }
+.mvh-owl .mv-wing-r { transform-origin: 30% 10%; }
+.mv-head { transform-origin: 50% 90%; }
+.mv-tail { transform-origin: 0% 70%; }
+.mv-fin { transform-origin: 10% 10%; }
+.mv-spout { transform-origin: 50% 100%; }
+.mv-wheel { transform-origin: 50% 50%; }
+.mv-blink { transform-origin: 50% 50%; animation: mvblink 4.2s infinite; }
+@keyframes mvblink { 0%, 92%, 100% { transform: none; } 95% { transform: scaleY(0.1); } }
+
+/* alive: a revealed hero or a talking rider moves its joints */
+.mv-hero .mv-arm-r, .mv-rider.sing .mv-arm-r, .mv-rider.talking .mv-arm-r, .mv-pip.talking .mv-arm-r { animation: mvarm 0.5s ease-in-out infinite alternate; }
+@keyframes mvarm { from { transform: rotate(-12deg); } to { transform: rotate(16deg); } }
+.mv-hero .mv-arm-l, .mv-rider.sing .mv-arm-l { animation: mvarml 0.6s ease-in-out infinite alternate; }
+@keyframes mvarml { from { transform: rotate(10deg); } to { transform: rotate(-14deg); } }
+.mv-hero .mv-wing, .mv-rider.sing .mv-wing, .mv-rider.talking .mv-wing { animation: mvflap 0.22s ease-in-out infinite alternate; }
+@keyframes mvflap { from { transform: rotate(-4deg); } to { transform: rotate(-26deg); } }
+.mv-hero .mvh-owl .mv-wing-l, .mv-rider.sing .mvh-owl .mv-wing-l, .mv-rider.talking .mvh-owl .mv-wing-l { animation: mvowll 0.3s ease-in-out infinite alternate; }
+.mv-hero .mvh-owl .mv-wing-r, .mv-rider.sing .mvh-owl .mv-wing-r, .mv-rider.talking .mvh-owl .mv-wing-r { animation: mvowlr 0.3s ease-in-out infinite alternate; }
+@keyframes mvowll { from { transform: rotate(0); } to { transform: rotate(28deg); } }
+@keyframes mvowlr { from { transform: rotate(0); } to { transform: rotate(-28deg); } }
+.mvh-butterfly .mv-wing-l { animation: mvbfl 0.7s ease-in-out infinite alternate; }
+.mvh-butterfly .mv-wing-r { animation: mvbfr 0.7s ease-in-out infinite alternate; }
+.mv-hero .mvh-butterfly .mv-wing-l, .mv-rider.sing .mvh-butterfly .mv-wing-l { animation-duration: 0.16s; }
+.mv-hero .mvh-butterfly .mv-wing-r, .mv-rider.sing .mvh-butterfly .mv-wing-r { animation-duration: 0.16s; }
+@keyframes mvbfl { from { transform: scaleX(1); } to { transform: scaleX(0.45); } }
+@keyframes mvbfr { from { transform: scaleX(1); } to { transform: scaleX(0.45); } }
+.mv-hero .mv-tail, .mv-rider.sing .mv-tail, .mv-rider.talking .mv-tail { animation: mvtail 0.45s ease-in-out infinite alternate; }
+@keyframes mvtail { from { transform: rotate(-10deg); } to { transform: rotate(14deg); } }
+.mv-hero .mv-spout, .mv-rider.sing .mv-spout { animation: mvspout 0.6s ease-out infinite; }
+@keyframes mvspout { 0% { transform: scale(0.3, 0.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(1.1, 1.2); opacity: 0.2; } }
+.mv-spout { opacity: 0.85; }
+.mv-hero .mvh-star .mv-body, .mv-rider.sing .mvh-star .mv-body { animation: mvspin 1.2s ease-in-out infinite alternate; transform-origin: 50% 50%; }
+@keyframes mvspin { from { transform: rotate(-10deg) scale(0.96); } to { transform: rotate(10deg) scale(1.06); } }
+.mv-twinkle { animation: mvtw 0.7s ease-in-out infinite alternate; }
+.mv-hero .mv-head, .mv-rider.talking .mv-head, .mv-pip.talking .mv-head { animation: mvnod 0.32s ease-in-out infinite alternate; }
+@keyframes mvnod { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(-1px); } }
+
+/* the train on the stage lip */
+.mv-train {
+  position: absolute; z-index: 5; right: calc(var(--safe-r) + 4vw); bottom: calc(var(--lip) - 2px);
+  display: flex; flex-direction: row-reverse; align-items: flex-end; gap: calc(var(--cw) * 0.08);
+}
+.mv-train > * { flex: 0 0 auto; }
+.mv-engine { position: relative; width: calc(var(--cw) * 1.5); height: calc(var(--cw) * 1.07); }
+.mv-enginesvg { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; z-index: 1; }
+.mv-pip { position: absolute; left: -10%; bottom: 40%; width: 64%; aspect-ratio: 1; z-index: 0; }
+.mv-pip .mv-svg { width: 100%; height: 100%; }
+.mv-car { position: relative; width: var(--cw); height: calc(var(--cw) * 0.64); cursor: pointer; }
+.mv-car.in { animation: mvcarin 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes mvcarin { 0% { transform: translateY(-60%) scale(0.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.mv-carsvg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+.mv-rider { position: absolute; left: -14%; bottom: 36%; width: 128%; aspect-ratio: 1; z-index: 0; transform-origin: 50% 100%; }
+.mv-rider .mv-svg { width: 100%; height: 100%; }
+.mv-rider.sing { animation: mvsing 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes mvsing { 0% { transform: none; } 40% { transform: translateY(-34%) scale(1.25); } 100% { transform: none; } }
+.mv-rider.talking, .mv-pip.talking { animation: mvtalk 0.34s ease-in-out infinite alternate; }
+@keyframes mvtalk { from { transform: translateY(0); } to { transform: translateY(-6%); } }
+.mv-train.moving .mv-wheel { animation: mvroll 0.42s linear infinite; }
+@keyframes mvroll { to { transform: rotate(360deg); } }
+.mv-train.moving .mv-carsvg, .mv-train.moving .mv-enginesvg { animation: mvbob 0.21s ease-in-out infinite alternate; }
+@keyframes mvbob { from { transform: translateY(0); } to { transform: translateY(-3%); } }
+.mv-puff { position: absolute; z-index: 2; width: 28%; aspect-ratio: 1; border-radius: 50%; background: #fffaf0; box-shadow: 2px 3px 0 rgba(64, 34, 14, 0.22); left: 62%; top: -30%; pointer-events: none; animation: mvpuff 0.9s ease-out both; }
+@keyframes mvpuff { 0% { transform: scale(0.3); opacity: 0.95; } 100% { transform: translate(-90%, -120%) scale(1.3); opacity: 0; } }
+
+/* theater frame: stage lip, valance and curtains */
+.mv-lip {
+  position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; height: var(--lip);
+  background: repeating-linear-gradient(90deg, #8a5a3c 0 46px, #7a4f34 46px 48px), #8a5a3c;
+  box-shadow: 0 -4px 0 #5b3a2e; pointer-events: none;
+}
+.mv-valance {
+  position: absolute; z-index: 9; left: 0; right: 0; top: 0; height: var(--val); pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 0, #b8322c 68%, transparent 70%) 0 100% / 44px 22px repeat-x,
+    linear-gradient(#c8463d, #c8463d) 0 0 / 100% calc(100% - 11px) no-repeat;
+  box-shadow: 0 4px 0 rgba(40, 14, 8, 0.25);
+  border-bottom: 0;
+}
+.mv-valance::after { content: ""; position: absolute; left: 0; right: 0; bottom: 11px; height: 4px; background: #d8b24a; }
+.mv-curtain {
+  position: absolute; z-index: 8; top: 0; bottom: 0; width: 51%; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #b8322c 0 18px, #c8463d 18px 30px, #a92c27 30px 36px);
+  transition: transform 1.1s cubic-bezier(0.6, 0, 0.3, 1);
+}
+.mv-curtain.l { left: 0; transform-origin: 0 50%; box-shadow: 5px 0 0 rgba(40, 14, 8, 0.3); }
+.mv-curtain.r { right: 0; transform-origin: 100% 50%; box-shadow: -5px 0 0 rgba(40, 14, 8, 0.3); }
+.mv-stage.open .mv-curtain.l { transform: translateX(-96%); }
+.mv-stage.open .mv-curtain.r { transform: translateX(96%); }
+.mv-title {
+  position: absolute; z-index: 10; left: 50%; top: 40%; transform: translate(-50%, -50%) rotate(-2deg);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 16px 26px 18px; background: #f6ecd5; color: #5b3a2e; border-radius: 6px;
+  box-shadow: 5px 6px 0 rgba(40, 14, 8, 0.35); text-align: center; pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.mv-title b { font-size: clamp(1.6rem, 7vw, 2.6rem); font-weight: 900; letter-spacing: -0.02em; line-height: 1.05; }
+.mv-stage.open .mv-title { opacity: 0; transform: translate(-50%, -140%) rotate(-6deg); }
+.mv-again { display: none; appearance: none; border: 0; border-radius: 999px; padding: 12px 26px; font: inherit; font-size: 1.25rem; font-weight: 900; color: #fff8e6; background: #3f6fb0; box-shadow: 3px 4px 0 rgba(40, 14, 8, 0.35); cursor: pointer; pointer-events: auto; }
+.mv-stage.ended .mv-again { display: block; }
+
+/* the spoken line, as a paper speech bubble */
+.mv-bubble {
+  position: absolute; z-index: 9; left: 50%; top: calc(var(--val) + 14px); max-width: min(78vw, 520px);
+  transform: translate(-50%, -20%) scale(0.6); opacity: 0;
+  padding: 10px 18px; background: #fffaf0; color: #3a2622; border-radius: 22px;
+  font-size: clamp(1.05rem, 4.6vw, 1.6rem); font-weight: 900; line-height: 1.15; text-align: center;
+  box-shadow: 4px 5px 0 rgba(64, 34, 14, 0.3); pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.mv-bubble::after { content: ""; position: absolute; left: var(--tail, 50%); bottom: -12px; width: 22px; height: 16px; margin-left: -11px; background: #fffaf0; clip-path: polygon(0 0, 100% 0, 30% 100%); }
+.mv-bubble.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+/* corner buttons */
+.movie-exit { color: #fff8e6; background: rgba(40, 14, 8, 0.28); }
+.mv-btn {
+  appearance: none; -webkit-appearance: none; position: absolute; z-index: 30;
+  top: calc(var(--safe-t) + 10px); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: #f6ecd5; color: #5b3a2e; display: grid; place-items: center; cursor: pointer;
+  box-shadow: 2px 3px 0 rgba(40, 14, 8, 0.35);
+}
+.mv-btn svg { width: 24px; height: 24px; }
+.mv-btn:active { transform: scale(0.92); }
+.mv-speak { right: calc(var(--safe-r) + 62px); }
+.mv-skip { right: calc(var(--safe-r) + 10px); }
+.mv-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* paper confetti */
+.mv-fx { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.mv-bit { position: absolute; left: 0; top: 0; width: 12px; height: 8px; box-shadow: 1px 2px 0 rgba(64, 34, 14, 0.25); }
+
+/* start-menu card: a little paper theater */
+.mode-card.mode-movie {
+  position: relative; overflow: hidden; color: #3a2622; border-color: #8a5a3c;
+  background:
+    radial-gradient(circle at 50% 0, #b8322c 68%, transparent 70%) 0 12px / 30px 15px repeat-x,
+    linear-gradient(#c8463d, #c8463d) 0 0 / 100% 18px no-repeat,
+    linear-gradient(180deg, #a9d6df 0%, #d6ebe0 60%, #9cc48a 60%, #86b36a 100%);
+  box-shadow: 4px 5px 0 rgba(64, 34, 14, 0.35), var(--shadow);
+  padding-top: 30px;
+}
+.mode-card.mode-movie .mode-title { color: #3a2622; background: #f6ecd5; align-self: flex-start; padding: 2px 10px 4px; border-radius: 4px; box-shadow: 3px 3px 0 rgba(64, 34, 14, 0.3); transform: rotate(-1.5deg); }
+.mode-card.mode-movie .mode-letters { color: #3a2622; }
+.movie-preview { display: flex; flex-wrap: nowrap; gap: 0; align-items: flex-end; margin-top: 2px; }
+.movie-preview .mv-mini { width: 13%; max-width: 46px; flex: 1 1 0; aspect-ratio: 1; }
+.movie-preview .mv-svg { width: 100%; height: 100%; }
+.movie-preview * { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-layer { transition-duration: 0.01s; }
+  .mv-world.travel, .mv-world.punch, .mv-panel.waiting .mv-set { animation: none !important; }
+  .mv-cloud, .mv-tw, .mv-peek, .mv-ripple, .mv-canopy, .mv-wave-a, .mv-wave-b, .mv-wave-c, .mv-dimstar, .mv-flynote, .mv-moonface, .mv-blink, .mv-twinkle { animation: none !important; }
+  .mv-train.moving .mv-wheel, .mv-train.moving .mv-carsvg, .mv-train.moving .mv-enginesvg { animation: none !important; }
+  .mv-hero *, .mv-rider *, .mv-pip * { animation-duration: 2.4s !important; }
+  .mv-curtain { transition-duration: 0.3s; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .mv-bubble { top: calc(var(--val) + 8px); font-size: clamp(1rem, 5vh, 1.4rem); }
+  .mv-title { top: 46%; }
+}

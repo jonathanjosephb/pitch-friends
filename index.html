@@ -12,16 +12,17 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v6t -->
+  <!-- pitch-friends-v6u -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=6t">
-  <link rel="stylesheet" href="css/pals.css?v=6t">
-  <link rel="stylesheet" href="css/glow.css?v=6t">
-  <link rel="stylesheet" href="css/book.css?v=6t">
-  <link rel="stylesheet" href="css/anime.css?v=6t">
+  <link rel="stylesheet" href="css/app.css?v=6u">
+  <link rel="stylesheet" href="css/pals.css?v=6u">
+  <link rel="stylesheet" href="css/glow.css?v=6u">
+  <link rel="stylesheet" href="css/book.css?v=6u">
+  <link rel="stylesheet" href="css/anime.css?v=6u">
+  <link rel="stylesheet" href="css/movie.css?v=6u">
 </head>
 <body>
   <div id="app">
@@ -73,6 +74,11 @@
           <span class="mode-title">Kira Kira Crew</span>
           <span class="mode-letters">Anime heroes power up with sparkles and a beat. Tap anywhere!</span>
           <span class="mode-preview anime-preview" id="preview-anime"></span>
+        </button>
+        <button type="button" class="mode-card mode-movie" data-action="movie" id="mode-movie">
+          <span class="mode-title">Pip's Paper Parade</span>
+          <span class="mode-letters">A cut-paper puppet movie. Find seven friends and tap to hear their notes!</span>
+          <span class="mode-preview movie-preview" id="preview-movie"></span>
         </button>
       </div>
     </section>
@@ -202,11 +208,47 @@
     </button>
   </section>
 
-  <script src="js/beat.js?v=6t" defer></script>
-  <script src="js/pals-art.js?v=6t" defer></script>
-  <script src="js/glow-art.js?v=6t" defer></script>
-  <script src="js/book-art.js?v=6t" defer></script>
-  <script src="js/anime-art.js?v=6t" defer></script>
-  <script src="js/app.js?v=6t" defer></script>
+  <section id="screen-movie" class="screen movie" aria-label="Pip's Paper Parade">
+    <div class="mv-stage" id="mv-stage" data-sky="day">
+      <div class="mv-sky gold" aria-hidden="true"></div>
+      <div class="mv-sky dusk" aria-hidden="true"></div>
+      <div class="mv-sky night" aria-hidden="true"><div class="mv-stars" id="mv-stars"></div></div>
+      <div class="mv-sun" aria-hidden="true"></div>
+      <div class="mv-world" id="mv-world">
+        <div class="mv-layer mv-far" id="mv-far" aria-hidden="true"></div>
+        <div class="mv-layer mv-mid" id="mv-mid"></div>
+      </div>
+      <div class="mv-train" id="mv-train"></div>
+      <div class="mv-layer mv-near" id="mv-near" aria-hidden="true"></div>
+      <div class="mv-fx" id="mv-fx" aria-hidden="true"></div>
+      <div class="mv-lip" aria-hidden="true"></div>
+      <div class="mv-bubble" id="mv-bubble" aria-live="polite"><span id="mv-bubble-text"></span></div>
+      <div class="mv-curtain l" aria-hidden="true"></div>
+      <div class="mv-curtain r" aria-hidden="true"></div>
+      <div class="mv-valance" aria-hidden="true"></div>
+      <div class="mv-title" id="mv-title">
+        <b id="mv-title-text">Pip's Paper Parade</b>
+        <button type="button" class="mv-again" id="mv-again">Again!</button>
+      </div>
+    </div>
+    <button type="button" class="cards-exit movie-exit" id="movie-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+    <button type="button" class="mv-btn mv-speak" id="mv-speak" aria-label="Say it again">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button type="button" class="mv-btn mv-skip" id="mv-skip" aria-label="Skip ahead">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l8 7-8 7zM12 5l8 7-8 7z" fill="currentColor"/></svg>
+    </button>
+  </section>
+
+  <script src="js/beat.js?v=6u" defer></script>
+  <script src="js/pals-art.js?v=6u" defer></script>
+  <script src="js/glow-art.js?v=6u" defer></script>
+  <script src="js/book-art.js?v=6u" defer></script>
+  <script src="js/anime-art.js?v=6u" defer></script>
+  <script src="js/movie-art.js?v=6u" defer></script>
+  <script src="js/app.js?v=6u" defer></script>
 </body>
 </html>
