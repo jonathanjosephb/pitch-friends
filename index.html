@@ -12,17 +12,18 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v6u -->
+  <!-- pitch-friends-v6v -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=6u">
-  <link rel="stylesheet" href="css/pals.css?v=6u">
-  <link rel="stylesheet" href="css/glow.css?v=6u">
-  <link rel="stylesheet" href="css/book.css?v=6u">
-  <link rel="stylesheet" href="css/anime.css?v=6u">
-  <link rel="stylesheet" href="css/movie.css?v=6u">
+  <link rel="stylesheet" href="css/app.css?v=6v">
+  <link rel="stylesheet" href="css/pals.css?v=6v">
+  <link rel="stylesheet" href="css/glow.css?v=6v">
+  <link rel="stylesheet" href="css/book.css?v=6v">
+  <link rel="stylesheet" href="css/anime.css?v=6v">
+  <link rel="stylesheet" href="css/movie.css?v=6v">
+  <link rel="stylesheet" href="css/pixel.css?v=6v">
 </head>
 <body>
   <div id="app">
@@ -79,6 +80,11 @@
           <span class="mode-title">Pip's Paper Parade</span>
           <span class="mode-letters">A cut-paper puppet movie. Find seven friends and tap to hear their notes!</span>
           <span class="mode-preview movie-preview" id="preview-movie"></span>
+        </button>
+        <button type="button" class="mode-card mode-pixel" data-action="pixel" id="mode-pixel">
+          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=6v" alt="Pixel Quest" width="92" height="16"></span>
+          <span class="mode-letters">8-bit heroes jump, bump blocks and grab coins. Tap anywhere!</span>
+          <span class="mode-preview pixel-preview" id="preview-pixel"></span>
         </button>
       </div>
     </section>
@@ -243,12 +249,21 @@
     </button>
   </section>
 
-  <script src="js/beat.js?v=6u" defer></script>
-  <script src="js/pals-art.js?v=6u" defer></script>
-  <script src="js/glow-art.js?v=6u" defer></script>
-  <script src="js/book-art.js?v=6u" defer></script>
-  <script src="js/anime-art.js?v=6u" defer></script>
-  <script src="js/movie-art.js?v=6u" defer></script>
-  <script src="js/app.js?v=6u" defer></script>
+  <section id="screen-pixel" class="screen pixel" aria-label="Pixel Quest">
+    <canvas class="px-canvas" id="px-canvas" aria-hidden="true"></canvas>
+    <button type="button" class="cards-exit pixel-exit" id="pixel-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+
+  <script src="js/beat.js?v=6v" defer></script>
+  <script src="js/pals-art.js?v=6v" defer></script>
+  <script src="js/glow-art.js?v=6v" defer></script>
+  <script src="js/book-art.js?v=6v" defer></script>
+  <script src="js/anime-art.js?v=6v" defer></script>
+  <script src="js/movie-art.js?v=6v" defer></script>
+  <script src="js/pixel-game.js?v=6v" defer></script>
+  <script src="js/app.js?v=6v" defer></script>
 </body>
 </html>

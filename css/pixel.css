@@ -1,0 +1,57 @@
+/* ===== Pixel Quest: 8-bit side-scroller. One low-resolution canvas scaled up with
+   nearest-neighbor (image-rendering: pixelated) so every sprite pixel stays a crisp square.
+   No DOM animation besides the shared exit button. ===== */
+.screen.pixel {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #2b3fa8;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+.screen.pixel.active { display: block; }
+.px-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  -ms-interpolation-mode: nearest-neighbor;
+}
+.pixel-exit { color: #fff; background: rgba(10, 8, 30, 0.35); border-radius: 4px; }
+
+/* start-menu card: a dark 8-bit cartridge label with a pixel border */
+.mode-card.mode-pixel {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  background:
+    linear-gradient(#1a1226, #1a1226) 0 0 / 100% 4px no-repeat,
+    linear-gradient(#1a1226, #1a1226) 0 100% / 100% 4px no-repeat,
+    linear-gradient(180deg, #2b3fa8 0%, #3b63d0 45%, #74b2f2 78%, #5fae4a 78%, #5fae4a 84%, #7a4a2c 84%);
+  box-shadow: 0 0 0 4px #1a1226, 6px 6px 0 4px rgba(26, 18, 38, 0.45);
+  margin: 4px;
+  width: calc(100% - 8px);
+}
+.mode-card.mode-pixel .mode-title { line-height: 0; }
+.px-title { width: 184px; height: 32px; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+.mode-card.mode-pixel .mode-letters { color: #fff; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; text-shadow: 2px 2px 0 #1a1226; letter-spacing: -0.02em; }
+.pixel-preview { display: flex; flex-wrap: nowrap; gap: 2px; align-items: flex-end; margin-top: 2px; }
+.pixel-preview .px-mini {
+  width: 13%; max-width: 52px; flex: 1 1 0; aspect-ratio: 1;
+  background: url("../pixel/minis.png?v=6v") 0 0 / 400% 700% no-repeat;
+  image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges; image-rendering: pixelated;
+}
+@media (orientation: landscape) {
+  .mode-card.mode-pixel { width: auto; }
+}

@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6u";
+  const APP_VERSION = "6v";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -92,7 +92,8 @@
     glow: $("screen-glow"),
     book: $("screen-book"),
     anime: $("screen-anime"),
-    movie: $("screen-movie")
+    movie: $("screen-movie"),
+    pixel: $("screen-pixel")
   };
 
   function later(ms, fn) {
@@ -3552,6 +3553,212 @@
   })();
 
 
+  /* ---------- Pixel Quest: an 8-bit side-scroller (same mode type as Glow Gang / Kira Kira Crew) ----------
+     Tenth mode. Seven original pixel heroes, one per natural note, one at a time on a scrolling
+     platformer world (js/pixel-game.js draws it on a small canvas; art made with Codixel, MIT):
+     Blaze (C, fire spirit), Shroom (D, mushroom), Chirp (E, chick), Hop (F, frog), Jelly (G, jellyfish),
+     Robo (A, robot), Wisp (B, ghost). The hero sings its note every PX_CYCLE_MS. A tap anywhere plays the
+     note at once; the hero jumps and bumps the note block (coins and sparkles) while the camera
+     dashes on and the next hero is already jumping in. After all seven: STAGE CLEAR and C D E F G A B.
+     Only jj's recordings are pitches; no voices. */
+  const PX_CYCLE_MS = 3400;
+  const PX_FIRST_NOTE_MS = 520;
+  let pxRunning = false;
+  let pxGame = null;
+  let pxBag = [];
+  let pxLast = null;
+  let pxId = null;
+  let pxCount = 0;
+  let pxFinaleOn = false;
+  let pxTimers = [];
+  let pxLoop = [];
+  let pxLog = [];
+  let pxTaps = 0;
+
+  function pxLater(ms, fn) {
+    const id = setTimeout(() => { pxTimers = pxTimers.filter((x) => x !== id); fn(); }, ms);
+    pxTimers.push(id);
+    return id;
+  }
+  function pxLoopLater(ms, fn) {
+    const id = setTimeout(() => { pxLoop = pxLoop.filter((x) => x !== id); fn(); }, ms);
+    pxLoop.push(id);
+    return id;
+  }
+  function pxClearLoop() { pxLoop.forEach(clearTimeout); pxLoop = []; }
+  function pxClearAll() { pxClearLoop(); pxTimers.forEach(clearTimeout); pxTimers = []; }
+  function pxNoteMs(id) { const b = buffers[id]; return b && b.duration ? Math.round(b.duration * 1000) : 1500; }
+  function pxNextId() {
+    if (!pxBag.length) {
+      pxBag = window.PixelQuest.ORDER.slice();
+      for (let i = pxBag.length - 1; i > 0; i--) {
+        const k = Math.floor(Math.random() * (i + 1));
+        const t = pxBag[i]; pxBag[i] = pxBag[k]; pxBag[k] = t;
+      }
+      if (pxBag[pxBag.length - 1] === pxLast && pxBag.length > 1) {
+        const t = pxBag[0]; pxBag[0] = pxBag[pxBag.length - 1]; pxBag[pxBag.length - 1] = t;
+      }
+    }
+    const id = pxBag.pop();
+    pxLast = id;
+    return id;
+  }
+  function pxPlay(id, vol) { pxLog.push(id); playCardNote(id, vol); }
+  function pxSay(id) {
+    if (!pxRunning || pxFinaleOn || pxId !== id) return;
+    resumeCtx();
+    pxPlay(id, 1);
+    pxGame.sing();
+    pxLoopLater(PX_CYCLE_MS, () => pxSay(id));
+  }
+  function pxEnter(firstDelay) {
+    if (!pxRunning) return;
+    pxClearLoop();
+    const id = pxNextId();
+    pxId = id;
+    pxCount += 1;
+    pxGame.hero(id, true);
+    pxLoopLater(firstDelay || PX_FIRST_NOTE_MS, () => pxSay(id));
+  }
+  function pxTap(x, y) {
+    if (!pxRunning) return;
+    resumeCtx();
+    if (pxFinaleOn || !pxId) { pxGame.tapAt(x, y); return; }
+    const id = pxId;
+    pxClearLoop();
+    pxPlay(id, 0.95);
+    pxTaps += 1;
+    try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) { /* ignore */ }
+    /* instant switch: the tapped hero jumps off as a ghost while its note rings; the next hero
+       is already jumping in and sings once that note has finished */
+    const delay = Math.max(PX_FIRST_NOTE_MS, Math.round(pxNoteMs(id) * 0.95));
+    if (pxCount >= window.PixelQuest.ORDER.length) {
+      pxId = null;
+      pxGame.tap(null);
+      pxLater(Math.min(delay, 1200), pxFinale);
+      return;
+    }
+    const next = pxNextId();
+    pxId = next;
+    pxCount += 1;
+    pxGame.tap(next);
+    pxLoopLater(delay, () => pxSay(next));
+  }
+  function pxFinale() {
+    if (!pxRunning) return;
+    pxClearLoop();
+    pxFinaleOn = true;
+    pxId = null;
+    pxGame.finale();
+    let t = 1100;
+    window.PixelQuest.ORDER.forEach((id) => {
+      pxLater(t, () => { resumeCtx(); pxPlay(id, 1); pxGame.spot(id); });
+      t += Math.min(1700, Math.max(1000, Math.round(pxNoteMs(id) * 0.92)));
+    });
+    pxLater(t + 200, () => pxGame.finaleDone());
+    pxLater(t + 3000, () => {
+      if (!pxRunning) return;
+      pxGame.endFinale();
+      pxFinaleOn = false;
+      pxCount = 0;
+      pxBag = [];
+      pxEnter();
+    });
+  }
+
+  async function startPixel() {
+    if (!window.PixelQuest) { console.error("Pixel Quest renderer missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), window.PixelQuest.load()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    pxClearAll();
+    pxLog = [];
+    pxTaps = 0;
+    pxRunning = true;
+    pxFinaleOn = false;
+    pxBag = [];
+    pxLast = null;
+    pxCount = 0;
+    if (!pxGame) pxGame = window.PixelQuest.create($("px-canvas"));
+    startBeat(BEAT_PLAY);
+    showScreen("pixel");
+    pxGame.start();
+    pxEnter();
+  }
+
+  function exitPixel() {
+    if (!pxRunning) return;
+    guardMenuClicks();
+    pxRunning = false;
+    pxFinaleOn = false;
+    pxClearAll();
+    leaveBeat(false);
+    stopSound();
+    pxId = null;
+    if (pxGame) pxGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wirePixel() {
+    $("mode-pixel").addEventListener("click", () => startPixel());
+    $("screen-pixel").addEventListener("pointerdown", (e) => {
+      if (e.target.closest && e.target.closest("#pixel-exit")) return;
+      e.preventDefault();
+      const r = $("screen-pixel").getBoundingClientRect();
+      pxTap(e.clientX - r.left, e.clientY - r.top);
+    });
+    let rsz = 0;
+    window.addEventListener("resize", () => {
+      if (!pxRunning || !pxGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (pxRunning) pxGame.resize(); }, 150);
+    });
+    const btn = $("pixel-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitPixel(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "pixel") return;
+      if (e.key === "Escape") exitPixel();
+      else if ((e.key === " " || e.key === "Enter") && document.activeElement !== btn) {
+        e.preventDefault();
+        pxTap(0, 0);
+      }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -3582,6 +3789,9 @@
   }
   if (window.AnimeArt) {
     $("preview-anime").innerHTML = window.AnimeArt.ORDER.map((id) => '<span class="an-mini">' + window.AnimeArt.svg(id).replace('class="an-svg', 'class="an-svg an-static') + "</span>").join("");
+  }
+  if (window.PixelQuest) {
+    $("preview-pixel").innerHTML = window.PixelQuest.ORDER.map((id, i) => '<span class="px-mini" style="background-position:0 ' + (i * 100 / 6).toFixed(3) + '%"></span>').join("");
   }
   if (window.MovieArt) {
     $("preview-movie").innerHTML = window.MovieArt.ORDER.map((id) => '<span class="mv-mini">' + window.MovieArt.hero(window.MovieArt.PALS[id].hero) + "</span>").join("");
@@ -3650,6 +3860,10 @@
     exitAnime: () => exitAnime(),
     animeState: () => ({ running: anRunning, id: anId, count: anCount, finale: anFinaleOn, played: anLog.slice() }),
     tapAnime: () => { const r = $("anime-stage").getBoundingClientRect(); anTap(r.width / 2, r.height / 2); },
+    startPixel: () => startPixel(),
+    exitPixel: () => exitPixel(),
+    pixelState: () => ({ running: pxRunning, id: pxId, count: pxCount, finale: pxFinaleOn, played: pxLog.slice(), taps: pxTaps, game: pxGame ? pxGame.state() : null }),
+    tapPixel: () => pxTap(10, 10),
     startMovie: () => startMovie(),
     exitMovie: () => exitMovie(),
     movieState: () => ({ running: mvRunning, step: mvStep, waiting: mvWaiting, ended: mvEnded, found: mvFound.slice(), played: mvLog.slice(), said: mvSaid.slice(), speaking: mvSpeaking ? mvSpeaking.item.key : null, queue: mvQueue.map((q) => q.key), voices: Object.keys(mvVoices).length }),
