@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6w";
+  const APP_VERSION = "6x";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -94,7 +94,8 @@
     anime: $("screen-anime"),
     movie: $("screen-movie"),
     pixel: $("screen-pixel"),
-    songs: $("screen-songs")
+    songs: $("screen-songs"),
+    paint: $("screen-paint")
   };
 
   function later(ms, fn) {
@@ -4036,6 +4037,262 @@
   })();
 
 
+  /* ---------- Paint a Song (12th mode) ----------
+     A watercolor sheet with seven pitch bands (B on top, C at the bottom; js/paintsong.js paints it). Every
+     touch blooms a generative watercolor flower and plays that band's note at once; dragging paints a wet trail
+     that sings each time it crosses into a new band. When the kid lifts her finger and waits, Lumi the firefly
+     flies along the painting and sings her own melody back (jj's recordings only; the spoken words are kid-voiced
+     clips in audio/paint/). The play button sings the whole painting, the paper button starts a fresh sheet. */
+  const PS_LINES = ["paint-a-song", "heres-your-song", "beautiful", "so-pretty", "new-paper", "paint-more"];
+  const PS_IDLE_MS = 2300;
+  const PS_PHRASE_MAX = 24;
+  const PS_WHOLE_MAX = 48;
+  const PS_FULL_BLOOMS = 70;
+  let psRunning = false;
+  let psGame = null;
+  let psEvents = [];
+  let psPhraseStart = 0;
+  let psTimers = [];
+  let psIdle = 0;
+  let psVoice = null;
+  const psVoices = {};
+  let psVoiceLoad = null;
+  let psLog = [];
+  let psSaid = [];
+  let psSung = [];
+  let psReplays = 0;
+  let psSinging = false;
+  let psDown = 0;
+
+  function psLater(ms, fn) {
+    const id = setTimeout(() => { psTimers = psTimers.filter((x) => x !== id); fn(); }, ms);
+    psTimers.push(id);
+    return id;
+  }
+  function psClearTimers() { psTimers.forEach(clearTimeout); psTimers = []; clearTimeout(psIdle); psIdle = 0; }
+  function psStopVoice() {
+    if (!psVoice || !audioCtx) { psVoice = null; return; }
+    const { src, gain } = psVoice;
+    psVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function psSay(key) {
+    const buf = psVoices[key];
+    if (!buf || !audioCtx) return 0;
+    psStopVoice();
+    psSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      psVoice = { src, gain, key };
+      src.onended = () => { if (psVoice && psVoice.src === src) psVoice = null; };
+      src.start(0);
+      beat.duck(buf.duration * 1000 + 150);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function psLoadVoices() {
+    if (psVoiceLoad) return psVoiceLoad;
+    psVoiceLoad = Promise.all(PS_LINES.map(async (k) => {
+      try { psVoices[k] = await decodeFromUrls(["audio/paint/" + k + ".m4a", "audio/paint/" + k + ".mp3"]); } catch (e) { /* painting still works */ }
+    }));
+    return psVoiceLoad;
+  }
+  function psSetSinging(on) {
+    psSinging = on;
+    const b = $("ps-play");
+    if (b) b.classList.toggle("singing", on);
+  }
+  function psCancelSong() {
+    if (psGame && psGame.replaying()) psGame.stopReplay();
+    psSetSinging(false);
+  }
+  function psRecord(r) {
+    if (!r) return;
+    psEvents.push({ n: r.n, nx: r.nx, ny: r.ny, t: performance.now() });
+    psLog.push(r.n);
+    playCardNote(r.n, 1);
+  }
+  function psPointerDown(id, x, y) {
+    if (!psRunning || !psGame) return;
+    resumeCtx();
+    psClearTimers();
+    psStopVoice();
+    psCancelSong();
+    psDown += 1;
+    psRecord(psGame.down(id, x, y));
+    try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* ignore */ }
+  }
+  function psPointerMove(id, x, y) {
+    if (!psRunning || !psGame) return;
+    const r = psGame.move(id, x, y);
+    if (r) psRecord(r);
+  }
+  function psPointerUp(id) {
+    if (!psRunning || !psGame) return;
+    psGame.up(id);
+    psDown = Math.max(0, psDown - 1);
+    if (psDown) return;
+    clearTimeout(psIdle);
+    psIdle = setTimeout(() => {
+      psIdle = 0;
+      if (!psRunning || psDown) return;
+      const phrase = psEvents.slice(psPhraseStart);
+      if (phrase.length >= 3) psSing(phrase.slice(-PS_PHRASE_MAX), false);
+    }, PS_IDLE_MS);
+  }
+  function psSing(list, whole) {
+    if (!psRunning || !psGame) return;
+    psClearTimers(); psStopVoice(); psCancelSong();
+    if (!list.length) { psSay("paint-a-song"); return; }
+    psPhraseStart = psEvents.length;
+    psReplays += 1;
+    psSetSinging(true);
+    const lead = psSay("heres-your-song");
+    psGame.replay(list, (n) => { psSung.push(n); playCardNote(n, 0.95); }, () => {
+      psSetSinging(false);
+      if (!psRunning) return;
+      psSay(Math.random() < 0.5 ? "beautiful" : "so-pretty");
+      const full = psGame.state().blooms >= PS_FULL_BLOOMS;
+      psLater(1500, () => {
+        if (!psRunning || psDown || psSinging) return;
+        if (full) psNewPaper();
+        else if (psReplays === 1 && !whole) psSay("paint-more");
+      });
+    }, lead ? lead + 150 : 500);
+  }
+  function psNewPaper() {
+    if (!psRunning || !psGame) return;
+    psClearTimers(); psCancelSong();
+    psGame.clearPaper();
+    psEvents = []; psPhraseStart = 0;
+    psSay("new-paper");
+  }
+  function psKey(n) {
+    if (!psGame) return;
+    const s = psGame.state();
+    const y = psGame.bandY(n);
+    const x = s.w * (0.22 + Math.random() * 0.66);
+    psPointerDown("k", x, y);
+    psPointerUp("k");
+  }
+
+  async function startPaint() {
+    if (!window.PaintSong) { console.error("Paint a Song missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await Promise.race([psLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    psClearTimers();
+    psEvents = []; psPhraseStart = 0; psLog = []; psSaid = []; psSung = []; psReplays = 0; psDown = 0;
+    psRunning = true;
+    psSetSinging(false);
+    showScreen("paint");
+    if (!psGame) psGame = window.PaintSong.create($("ps-canvas"), { topEl: $("ps-bar") });
+    else psGame.clearPaper();
+    startBeat(BEAT_PLAY);
+    psGame.start();
+    psLater(700, () => { if (psRunning && !psEvents.length) psSay("paint-a-song"); });
+    psLater(9000, () => { if (psRunning && !psEvents.length) psSay("paint-a-song"); });
+  }
+
+  function exitPaint() {
+    if (!psRunning) return;
+    guardMenuClicks();
+    psRunning = false;
+    psClearTimers(); psCancelSong(); psStopVoice();
+    leaveBeat(false);
+    stopSound();
+    if (psGame) psGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wirePaint() {
+    $("mode-paint").addEventListener("click", () => startPaint());
+    const cv = $("ps-canvas");
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const p = pos(e);
+      psPointerDown(e.pointerId, p[0], p[1]);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!e.buttons && e.pointerType === "mouse") return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+      if (evs && evs.length > 1) evs.forEach((ce) => { const p = pos(ce); psPointerMove(e.pointerId, p[0], p[1]); });
+      else { const p = pos(e); psPointerMove(e.pointerId, p[0], p[1]); }
+    });
+    ["pointerup", "pointercancel"].forEach((t) => cv.addEventListener(t, (e) => psPointerUp(e.pointerId)));
+    $("ps-play").addEventListener("click", (e) => {
+      e.stopPropagation(); resumeCtx();
+      if (psSinging) { psCancelSong(); psStopVoice(); return; }
+      psSing(psEvents.slice(-PS_WHOLE_MAX), true);
+    });
+    $("ps-new").addEventListener("click", (e) => { e.stopPropagation(); resumeCtx(); psNewPaper(); });
+    let rsz = 0;
+    const onResize = () => {
+      if (!psRunning || !psGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (psRunning) psGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("paint-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitPaint(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "paint") return;
+      if (e.key === "Escape") { exitPaint(); return; }
+      const k = (e.key || "").toUpperCase();
+      if (!e.repeat && "CDEFGAB".indexOf(k) >= 0 && k.length === 1) { e.preventDefault(); psKey(k + "4"); }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -4072,6 +4329,12 @@
   }
   if (window.MusicBox && window.SONG_DATA) {
     $("preview-songs").innerHTML = window.MusicBox.previewSvg(window.SONG_DATA[0], 11, 320, 74);
+  }
+  if (window.PaintSong) {
+    const pv = $("preview-paint");
+    const paintPv = () => { try { window.PaintSong.preview(pv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(paintPv);
+    window.addEventListener("resize", () => { clearTimeout(paintPv.t); paintPv.t = setTimeout(paintPv, 200); });
   }
   if (window.MovieArt) {
     $("preview-movie").innerHTML = window.MovieArt.ORDER.map((id) => '<span class="mv-mini">' + window.MovieArt.hero(window.MovieArt.PALS[id].hero) + "</span>").join("");
@@ -4148,6 +4411,12 @@
     exitSongs: () => exitSongs(),
     songsState: () => ({ running: spRunning, song: spSongs[spIdx] && spSongs[spIdx].id, idx: spIdx, pos: spPos, wait: spWait, demo: spDemo, sheet: spSheet, taps: spTaps, done: spDone, played: spLog.slice(), said: spSaid.slice(), voices: Object.keys(spVoices).length, game: spGame ? spGame.state() : null }),
     tapSongs: () => spTap(),
+    startPaint: () => startPaint(),
+    exitPaint: () => exitPaint(),
+    paintState: () => ({ running: psRunning, events: psEvents.length, phraseStart: psPhraseStart, played: psLog.slice(), sung: psSung.slice(), said: psSaid.slice(), singing: psSinging, replays: psReplays, voices: Object.keys(psVoices).length, game: psGame ? psGame.state() : null }),
+    paintDown: (id, x, y) => psPointerDown(id, x, y),
+    paintMove: (id, x, y) => psPointerMove(id, x, y),
+    paintUp: (id) => psPointerUp(id),
     listenSongs: () => spListen(),
     nextSong: () => spNextSong(),
     pickSong: (i) => { spOpenSheet(false); spLoad(i); },
