@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6x";
+  const APP_VERSION = "6y";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -95,7 +95,8 @@
     movie: $("screen-movie"),
     pixel: $("screen-pixel"),
     songs: $("screen-songs"),
-    paint: $("screen-paint")
+    paint: $("screen-paint"),
+    donkey: $("screen-donkey")
   };
 
   function later(ms, fn) {
@@ -4293,6 +4294,213 @@
   })();
 
 
+  /* ---------- Donkey-Go-Round (13th mode) ----------
+     A 3D carousel of seven original donkeys at a twilight fair (js/donkeygo.js draws it and runs the spin
+     physics). Swipe to spin it; every donkey that passes the brass bell at the front plays its note, so the
+     spin itself plays the scale (one way goes up, the other goes down). A tap plays the touched donkey at once.
+     C up to B (or B down to C) in one go sets off fireworks. Notes are only jj's recordings; spoken words are
+     kid-voiced clips in audio/donkey/. */
+  const DG_LINES = ["spin-the-donkeys", "hee-haw", "whole-scale", "wheee", "going-up", "going-down"];
+  const DG_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let dgRunning = false;
+  let dgGame = null;
+  let dgTimers = [];
+  let dgVoice = null;
+  const dgVoices = {};
+  let dgVoiceLoad = null;
+  let dgLog = [];
+  let dgSaid = [];
+  let dgScales = 0;
+  let dgLastWhee = 0;
+  let dgHints = 0;
+  let dgLastAct = 0;
+  let dgLastCheer = 0;
+
+  function dgLater(ms, fn) {
+    const id = setTimeout(() => { dgTimers = dgTimers.filter((x) => x !== id); fn(); }, ms);
+    dgTimers.push(id);
+    return id;
+  }
+  function dgClearTimers() { dgTimers.forEach(clearTimeout); dgTimers = []; }
+  function dgStopVoice() {
+    if (!dgVoice || !audioCtx) { dgVoice = null; return; }
+    const { src, gain } = dgVoice;
+    dgVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function dgSay(key) {
+    const buf = dgVoices[key];
+    if (!buf || !audioCtx) return 0;
+    dgStopVoice();
+    dgSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      dgVoice = { src, gain, key };
+      src.onended = () => { if (dgVoice && dgVoice.src === src) dgVoice = null; };
+      src.start(0);
+      beat.duck(buf.duration * 1000 + 150);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function dgLoadVoices() {
+    if (dgVoiceLoad) return dgVoiceLoad;
+    dgVoiceLoad = Promise.all(DG_LINES.map(async (k) => {
+      try { dgVoices[k] = await decodeFromUrls(["audio/donkey/" + k + ".m4a", "audio/donkey/" + k + ".mp3"]); } catch (e) { /* the carousel still sings */ }
+    }));
+    return dgVoiceLoad;
+  }
+  /* every note the child hears here is one of jj's recordings, played the instant a donkey sings */
+  function dgOnNote(i) {
+    if (!dgRunning) return;
+    dgStopVoice();
+    dgLog.push(DG_NOTES[i]);
+    playCardNote(DG_NOTES[i], 1);
+  }
+  function dgOnScale(dir) {
+    if (!dgRunning) return;
+    dgScales += 1;
+    const now = performance.now();
+    if (now - dgLastCheer < 7000) return;
+    dgLastCheer = now;
+    dgClearTimers();
+    dgHintLoop();
+    dgLater(650, () => {
+      if (!dgRunning) return;
+      const ms = dgSay("hee-haw");
+      dgLater(Math.max(ms, 600) + 200, () => { if (dgRunning) dgSay(dgScales === 1 ? "whole-scale" : (dir === "up" ? "going-up" : "going-down")); });
+    });
+  }
+  function dgHintLoop() {
+    dgLater(4000, () => {
+      if (!dgRunning) return;
+      if (performance.now() - dgLastAct > 11000 && dgHints < 3) { dgHints += 1; dgSay("spin-the-donkeys"); dgLastAct = performance.now(); }
+      dgHintLoop();
+    });
+  }
+
+  async function startDonkey() {
+    if (!window.DonkeyGo) { console.error("Donkey-Go-Round missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await Promise.race([dgLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    dgClearTimers();
+    dgLog = []; dgSaid = []; dgScales = 0; dgHints = 0; dgLastCheer = 0; dgLastAct = performance.now();
+    dgRunning = true;
+    showScreen("donkey");
+    if (!dgGame) dgGame = window.DonkeyGo.create($("dg-canvas"), { onNote: dgOnNote, onScale: dgOnScale });
+    startBeat(BEAT_PLAY);
+    dgGame.start();
+    dgLater(700, () => { if (dgRunning && !dgLog.length) { dgHints += 1; dgSay("spin-the-donkeys"); } });
+    dgHintLoop();
+  }
+
+  function exitDonkey() {
+    if (!dgRunning) return;
+    guardMenuClicks();
+    dgRunning = false;
+    dgClearTimers(); dgStopVoice();
+    leaveBeat(false);
+    stopSound();
+    if (dgGame) dgGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireDonkey() {
+    $("mode-donkey").addEventListener("click", () => startDonkey());
+    const cv = $("dg-canvas");
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    let active = null;
+    cv.addEventListener("pointerdown", (e) => {
+      if (!dgRunning || !dgGame) return;
+      e.preventDefault();
+      resumeCtx();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      dgLastAct = performance.now();
+      if (active !== null) dgGame.up(active);
+      active = e.pointerId;
+      const p = pos(e);
+      dgGame.down(e.pointerId, p[0], p[1]);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!dgRunning || !dgGame || e.pointerId !== active) return;
+      const p = pos(e);
+      dgGame.move(e.pointerId, p[0], p[1]);
+    });
+    ["pointerup", "pointercancel"].forEach((t) => cv.addEventListener(t, (e) => {
+      if (!dgRunning || !dgGame || e.pointerId !== active) return;
+      active = null;
+      const om = dgGame.up(e.pointerId);
+      dgLastAct = performance.now();
+      if (Math.abs(om) > 5 && performance.now() - dgLastWhee > 9000) {
+        dgLastWhee = performance.now();
+        dgLater(350, () => { if (dgRunning && !dgVoice) dgSay("wheee"); });
+      }
+    }));
+    let rsz = 0;
+    const onResize = () => {
+      if (!dgRunning || !dgGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (dgRunning) dgGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("donkey-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitDonkey(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "donkey" || !dgGame) return;
+      if (e.key === "Escape") { exitDonkey(); return; }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); dgLastAct = performance.now(); dgGame.fling(e.key === "ArrowLeft" ? -3.2 : 3.2); }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -4335,6 +4543,12 @@
     const paintPv = () => { try { window.PaintSong.preview(pv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(paintPv);
     window.addEventListener("resize", () => { clearTimeout(paintPv.t); paintPv.t = setTimeout(paintPv, 200); });
+  }
+  if (window.DonkeyGo) {
+    const dv = $("preview-donkey");
+    const donkeyPv = () => { try { window.DonkeyGo.preview(dv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(donkeyPv);
+    window.addEventListener("resize", () => { clearTimeout(donkeyPv.t); donkeyPv.t = setTimeout(donkeyPv, 200); });
   }
   if (window.MovieArt) {
     $("preview-movie").innerHTML = window.MovieArt.ORDER.map((id) => '<span class="mv-mini">' + window.MovieArt.hero(window.MovieArt.PALS[id].hero) + "</span>").join("");
@@ -4417,6 +4631,11 @@
     paintDown: (id, x, y) => psPointerDown(id, x, y),
     paintMove: (id, x, y) => psPointerMove(id, x, y),
     paintUp: (id) => psPointerUp(id),
+    startDonkey: () => startDonkey(),
+    exitDonkey: () => exitDonkey(),
+    donkeyState: () => ({ running: dgRunning, played: dgLog.slice(), said: dgSaid.slice(), scales: dgScales, voices: Object.keys(dgVoices).length, game: dgGame ? dgGame.state() : null }),
+    donkeyPose: (i) => (dgGame ? dgGame.pose(i) : null),
+    donkeyFling: (om) => { if (dgGame) dgGame.fling(om); },
     listenSongs: () => spListen(),
     nextSong: () => spNextSong(),
     pickSong: (i) => { spOpenSheet(false); spLoad(i); },

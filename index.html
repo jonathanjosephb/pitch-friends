@@ -12,20 +12,21 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v6x -->
+  <!-- pitch-friends-v6y -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=6x">
-  <link rel="stylesheet" href="css/pals.css?v=6x">
-  <link rel="stylesheet" href="css/glow.css?v=6x">
-  <link rel="stylesheet" href="css/book.css?v=6x">
-  <link rel="stylesheet" href="css/anime.css?v=6x">
-  <link rel="stylesheet" href="css/movie.css?v=6x">
-  <link rel="stylesheet" href="css/pixel.css?v=6x">
-  <link rel="stylesheet" href="css/songs.css?v=6x">
-  <link rel="stylesheet" href="css/paint.css?v=6x">
+  <link rel="stylesheet" href="css/app.css?v=6y">
+  <link rel="stylesheet" href="css/pals.css?v=6y">
+  <link rel="stylesheet" href="css/glow.css?v=6y">
+  <link rel="stylesheet" href="css/book.css?v=6y">
+  <link rel="stylesheet" href="css/anime.css?v=6y">
+  <link rel="stylesheet" href="css/movie.css?v=6y">
+  <link rel="stylesheet" href="css/pixel.css?v=6y">
+  <link rel="stylesheet" href="css/songs.css?v=6y">
+  <link rel="stylesheet" href="css/paint.css?v=6y">
+  <link rel="stylesheet" href="css/donkey.css?v=6y">
 </head>
 <body>
   <div id="app">
@@ -84,7 +85,7 @@
           <span class="mode-preview movie-preview" id="preview-movie"></span>
         </button>
         <button type="button" class="mode-card mode-pixel" data-action="pixel" id="mode-pixel">
-          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=6x" alt="Pixel Quest" width="92" height="16"></span>
+          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=6y" alt="Pixel Quest" width="92" height="16"></span>
           <span class="mode-letters">8-bit heroes jump, bump blocks and grab coins. Tap anywhere!</span>
           <span class="mode-preview pixel-preview" id="preview-pixel"></span>
         </button>
@@ -97,6 +98,11 @@
           <span class="mode-title">Paint a Song</span>
           <span class="mode-letters">Paint with your finger. Every color sings, then Lumi sings your song back!</span>
           <span class="mode-preview paint-preview"><canvas id="preview-paint" aria-hidden="true"></canvas></span>
+        </button>
+        <button type="button" class="mode-card mode-donkey" data-action="donkey" id="mode-donkey">
+          <span class="mode-title">Donkey-Go-Round</span>
+          <span class="mode-letters">Swipe to spin the carousel! Each donkey sings at the bell. Tap one to make it buck.</span>
+          <span class="mode-preview donkey-preview"><canvas id="preview-donkey" aria-hidden="true"></canvas></span>
         </button>
       </div>
     </section>
@@ -286,6 +292,14 @@
     </div>
   </section>
 
+  <section id="screen-donkey" class="screen donkey" aria-label="Donkey-Go-Round">
+    <canvas class="dg-canvas" id="dg-canvas" aria-hidden="true"></canvas>
+    <button type="button" class="cards-exit donkey-exit" id="donkey-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+
   <section id="screen-songs" class="screen songs" aria-label="Music Box Songs">
     <canvas class="mb-canvas" id="mb-canvas" aria-hidden="true"></canvas>
     <button type="button" class="cards-exit songs-exit" id="songs-exit" aria-label="Hold to go back to the menu">
@@ -313,16 +327,17 @@
     </div>
   </section>
 
-  <script src="js/beat.js?v=6x" defer></script>
-  <script src="js/pals-art.js?v=6x" defer></script>
-  <script src="js/glow-art.js?v=6x" defer></script>
-  <script src="js/book-art.js?v=6x" defer></script>
-  <script src="js/anime-art.js?v=6x" defer></script>
-  <script src="js/movie-art.js?v=6x" defer></script>
-  <script src="js/pixel-game.js?v=6x" defer></script>
-  <script src="js/songs-data.js?v=6x" defer></script>
-  <script src="js/musicbox.js?v=6x" defer></script>
-  <script src="js/paintsong.js?v=6x" defer></script>
-  <script src="js/app.js?v=6x" defer></script>
+  <script src="js/beat.js?v=6y" defer></script>
+  <script src="js/pals-art.js?v=6y" defer></script>
+  <script src="js/glow-art.js?v=6y" defer></script>
+  <script src="js/book-art.js?v=6y" defer></script>
+  <script src="js/anime-art.js?v=6y" defer></script>
+  <script src="js/movie-art.js?v=6y" defer></script>
+  <script src="js/pixel-game.js?v=6y" defer></script>
+  <script src="js/songs-data.js?v=6y" defer></script>
+  <script src="js/musicbox.js?v=6y" defer></script>
+  <script src="js/paintsong.js?v=6y" defer></script>
+  <script src="js/donkeygo.js?v=6y" defer></script>
+  <script src="js/app.js?v=6y" defer></script>
 </body>
 </html>
