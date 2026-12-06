@@ -1,12 +1,12 @@
-/* Sundae Chords (15th mode): CHORDS you build as an ice-cream sundae. ONE tap anywhere: a new cone appears and
-   three scoops plop onto it one after another, low note to high note, each scoop singing its own note (jj's
-   recording); then the topper lands and all three scoops sing TOGETHER as one chord (app.js starts the three
-   recordings on the same audio-clock time). The next tap serves that sundae to the glass display case and the
-   next chord starts at once. Seven chords, seven sundaes: D, E, A and B major, then C, F and G minor, every one
-   with at least one black key. White-key scoops are bright fruity flavours; black-key scoops are chocolate with
-   fudge, gold sprinkles, a gold rim and cool sunglasses. A little piano along the top lights the keys as they
-   sing (black keys are black) and you can tap a key to hear that single note. Only drawing and game logic
-   live here; app.js plays jj's recordings and the kid voices. */
+/* Sundae Chords (15th mode): JAZZ SEVENTH CHORDS as ice-cream sundaes. ONE tap anywhere: a new cone appears and
+   FOUR scoops plop onto it one after another, low note to high note (the 1, 3, 5 and 7 of the chord), each scoop
+   singing its own note (jj's recording); then the topper lands and all four scoops sing TOGETHER as one chord
+   (app.js starts the four recordings on the same audio-clock time). The next tap serves that sundae to the glass
+   display case and the next chord starts at once. Eight seventh chords: Ebmaj7, Cm7, D7, E7, A7, Bm7, F#m7b5 and
+   Bdim7, every one with at least one black key, voiced inside C4..B4. White-key scoops are bright fruity flavours;
+   black-key scoops are chocolate with fudge, gold sprinkles, a gold rim and cool sunglasses. A little piano along
+   the top lights the keys as they sing (black keys are black) and you can tap a key to hear that single note.
+   Only drawing and game logic live here; app.js plays jj's recordings and the kid voices. */
 (function () {
   "use strict";
   var KEYS = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
@@ -16,18 +16,22 @@
   /* flavour colours of the seven natural notes (same friends as everywhere in the game) */
   var NAT = { C: "#E23B2F", D: "#F08A1F", E: "#F2CE1B", F: "#7CB342", G: "#1AA8A1", A: "#4B5FE0", B: "#D94A9A" };
   var GOLD = "#ffcf3a";
-  var T_GAP = 0.26;   /* seconds between scoops (app.js uses the same numbers on the audio clock) */
-  var T_CHORD = 0.9;  /* seconds after the tap when all three sing together */
-  /* Seven chords. Notes are low to high inside C4..B4 (inversions), spelled the way a musician would. */
+  var T_GAP = 0.24;   /* seconds between scoops (app.js uses the same numbers on the audio clock) */
+  var T_CHORD = 1.10; /* seconds after the tap when all four sing together */
+  var NS = 4;         /* four scoops: the 1, 3, 5 and 7, low to high */
+  /* Eight jazz seventh chords. Notes are low to high inside C4..B4 (inversions), spelled the jazz way. */
   var CHORDS = [
-    { name: "D major", mood: "major", notes: ["D4", "Fs4", "A4"], spell: ["D", "F♯", "A"], topper: "cherry" },
-    { name: "E major", mood: "major", notes: ["E4", "Gs4", "B4"], spell: ["E", "G♯", "B"], topper: "wafer" },
-    { name: "A major", mood: "major", notes: ["Cs4", "E4", "A4"], spell: ["C♯", "E", "A"], topper: "berry" },
-    { name: "B major", mood: "major", notes: ["Ds4", "Fs4", "B4"], spell: ["D♯", "F♯", "B"], topper: "umbrella" },
-    { name: "C minor", mood: "minor", notes: ["C4", "Ds4", "G4"], spell: ["C", "E♭", "G"], topper: "blue" },
-    { name: "F minor", mood: "minor", notes: ["C4", "F4", "Gs4"], spell: ["C", "F", "A♭"], topper: "star" },
-    { name: "G minor", mood: "minor", notes: ["D4", "G4", "As4"], spell: ["D", "G", "B♭"], topper: "lolly" }
+    { name: "E♭maj7", mood: "maj7", notes: ["D4", "Ds4", "G4", "As4"], spell: ["D", "E♭", "G", "B♭"], topper: "cherry" },
+    { name: "Cm7", mood: "m7", notes: ["C4", "Ds4", "G4", "As4"], spell: ["C", "E♭", "G", "B♭"], topper: "wafer" },
+    { name: "D7", mood: "7", notes: ["C4", "D4", "Fs4", "A4"], spell: ["C", "D", "F♯", "A"], topper: "berry" },
+    { name: "E7", mood: "7", notes: ["D4", "E4", "Gs4", "B4"], spell: ["D", "E", "G♯", "B"], topper: "umbrella" },
+    { name: "A7", mood: "7", notes: ["Cs4", "E4", "G4", "A4"], spell: ["C♯", "E", "G", "A"], topper: "blue" },
+    { name: "Bm7", mood: "m7", notes: ["D4", "Fs4", "A4", "B4"], spell: ["D", "F♯", "A", "B"], topper: "star" },
+    { name: "F♯m7♭5", mood: "m7b5", notes: ["C4", "E4", "Fs4", "A4"], spell: ["C", "E", "F♯", "A"], topper: "lolly" },
+    { name: "Bdim7", mood: "dim7", notes: ["D4", "F4", "Gs4", "B4"], spell: ["D", "F", "A♭", "B"], topper: "heart" }
   ];
+  var NC = CHORDS.length;
+  var TICKET = { maj7: "#fff8ee", "7": "#ffe8d0", m7: "#efe6ff", m7b5: "#e0e8ff", dim7: "#f0d8ff" };
   var INK = "rgba(70,36,52,0.62)";
   var FONT = '"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,-apple-system,sans-serif';
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -208,6 +212,13 @@
       c.beginPath(); for (k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? s * 0.5 : s * 1.1; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr - s * 0.4); }
       c.closePath(); c.fillStyle = GOLD; c.fill(); c.strokeStyle = INK; c.stroke();
       c.fillStyle = "rgba(255,255,255,0.7)"; ell(c, -s * 0.2, -s * 0.7, s * 0.14, s * 0.07, -0.6); c.fill(); c.restore();
+    } else if (kind === "heart") {
+      var hs = s * 0.95;
+      c.beginPath(); c.moveTo(0, hs * 0.55);
+      c.bezierCurveTo(-hs * 1.15, -hs * 0.05, -hs * 0.55, -hs * 1.2, 0, -hs * 0.4);
+      c.bezierCurveTo(hs * 0.55, -hs * 1.2, hs * 1.15, -hs * 0.05, 0, hs * 0.55);
+      c.closePath(); c.fillStyle = "#ff4f7a"; c.fill(); c.strokeStyle = INK; c.stroke();
+      c.fillStyle = "rgba(255,255,255,0.75)"; ell(c, -s * 0.22, -s * 0.22, s * 0.13, s * 0.08, -0.6); c.fill();
     } else {
       c.strokeStyle = "#f4f0ea"; c.lineWidth = r * 0.08; c.beginPath(); c.moveTo(0, s * 0.5); c.lineTo(0, -s * 0.6); c.stroke();
       c.save(); c.translate(0, -s * 1.0); circ(c, 0, 0, s * 0.82); c.fillStyle = "#fff"; c.fill(); c.strokeStyle = INK; c.lineWidth = Math.max(1.2, r * 0.04); c.stroke();
@@ -216,18 +227,18 @@
       c.stroke(); c.restore();
     }
   }
-  /* A whole sundae with its cone TIP at (x, tipY) and scoop radius r. p = progress info:
-     n = how many scoops are on (0..3), ages = ms since each scoop landed, ct = ms since the chord, flag = scale topper */
+  /* A whole sundae with its cone TIP at (x, tipY) and scoop radius r. Four scoops, tightly stacked. */
   function sundaeGeom(r) {
-    var coneH = r * 2.3, topY = -coneH - r * 0.02;
-    return { coneH: coneH, scoopY: [topY - r * 0.02, topY - r * 1.46, topY - r * 2.9], topperY: topY - r * 2.9 - r * 0.92 };
+    var coneH = r * 2.05, topY = -coneH - r * 0.02, step = r * 1.22;
+    var scoopY = [0, 1, 2, 3].map(function (k) { return topY - r * 0.02 - k * step; });
+    return { coneH: coneH, scoopY: scoopY, topperY: scoopY[3] - r * 0.88 };
   }
   function drawSundae(c, x, tipY, r, ci, ages, ct, t, sway, still) {
     var ch = CHORDS[ci], G = sundaeGeom(r), k;
     c.save(); c.translate(x, tipY);
     if (sway) c.rotate(Math.sin(t * 1.7 + ci) * 0.012);
     c.save(); c.translate(0, -G.coneH); drawCone(c, r); c.restore();
-    for (k = 0; k < 3; k++) {
+    for (k = 0; k < NS; k++) {
       var age = ages[k];
       if (age < 0) continue;
       var a = clamp(age / 330, 0, 1), sc = still ? 1 : (0.25 + 0.75 * easeOutBack(a));
@@ -238,7 +249,7 @@
       var jump = still ? 0 : -chordBeat * r * 0.16 * Math.sin(Math.min(1, ct / 160) * Math.PI * 0.5 + 0) * (ct >= 0 ? 1 : 0);
       c.save(); c.translate(0, G.scoopY[k] + drop + jump); c.rotate(wob); c.scale(sc / sq, sc * sq);
       var blink = !still && (Math.floor(t * 0.9 + k * 1.7 + ci) % 5 === 0) && (t * 0.9 + k * 1.7 + ci) % 1 < 0.13;
-      drawScoop(c, r, keyOf(ch.notes[k]), still ? 0 : sing, blink, ci * 3 + k);
+      drawScoop(c, r, keyOf(ch.notes[k]), still ? 0 : sing, blink, ci * 4 + k);
       c.restore();
     }
     if (ct >= 0 || still) {
@@ -257,7 +268,7 @@
     var ctx = canvas.getContext("2d");
     var st = {
       running: false, raf: 0, L: null, wall: null, ci: -1, t0: 0, built: false, shelf: [], parts: [], taps: 0, chords: 0, round: 0,
-      keyLit: new Array(12).fill(-1e9), restKeys: [], lastAct: 0, fin: null, last: 0, keysTapped: 0, topped: false, sparked: [false, false, false]
+      keyLit: new Array(12).fill(-1e9), restKeys: [], lastAct: 0, fin: null, last: 0, keysTapped: 0, topped: false, sparked: [false, false, false, false]
     };
 
     function layout() {
@@ -268,8 +279,8 @@
         L.awn = h * 0.07;
         L.kb = { x: w * 0.04, y: h * 0.095, w: w * 0.92, h: clamp(h * 0.105, 58, 120) };
         L.ticket = { cx: w / 2, y: L.kb.y + L.kb.h + h * 0.012, h: clamp(h * 0.05, 32, 52) };
-        L.counterY = h * 0.835;
-        L.r = Math.min(w * 0.19, h * 0.073);
+        L.counterY = h * 0.845;
+        L.r = Math.min(w * 0.165, h * 0.062);
         L.cx = w / 2;
         L.shelf = { x: w * 0.045, y: L.counterY + h * 0.022, w: w * 0.91, h: h - L.counterY - h * 0.04 };
       } else {
@@ -278,13 +289,13 @@
         L.kb = { x: x0, y: h * 0.13, w: cw, h: clamp(h * 0.2, 56, 110) };
         L.ticket = { cx: x0 + cw / 2, y: L.kb.y + L.kb.h + h * 0.03, h: clamp(h * 0.1, 30, 48) };
         L.counterY = h * 0.9;
-        L.r = Math.min(h * 0.09, w * 0.1);
+        L.r = Math.min(h * 0.078, w * 0.09);
         L.cx = x0 / 2;
         L.shelf = { x: x0, y: h * 0.58, w: cw, h: h * 0.34 };
       }
       L.tipY = L.counterY - L.r * 0.3;
-      L.slotW = L.shelf.w / 7;
-      L.miniR = Math.min(L.slotW * 0.17, L.shelf.h / 8.6);
+      L.slotW = L.shelf.w / NC;
+      L.miniR = Math.min(L.slotW * 0.17, L.shelf.h / 10.6);
       return L;
     }
     function slotPos(i) { var L = st.L; return [L.shelf.x + L.slotW * (i + 0.5), L.shelf.y + L.shelf.h * 0.9]; }
@@ -298,7 +309,7 @@
       var step = Math.max(34, Math.min(L.w, L.h) * 0.09);
       for (y = 0, k = 0; y < L.counterY; y += step * 0.86, k++) for (x = (k % 2) * step / 2; x < L.w + step; x += step) { circ(c, x, y, step * 0.13); c.fill(); }
       /* a warm spotlight behind the sundae */
-      var sg = c.createRadialGradient(L.cx, L.tipY - L.r * 4, 10, L.cx, L.tipY - L.r * 4, L.r * 6.5);
+      var sg = c.createRadialGradient(L.cx, L.tipY - L.r * 5, 10, L.cx, L.tipY - L.r * 5, L.r * 8);
       sg.addColorStop(0, "rgba(255,250,225,0.9)"); sg.addColorStop(1, "rgba(255,250,225,0)");
       c.fillStyle = sg; c.fillRect(0, 0, L.w, L.h);
       /* striped awning with scalloped edge */
@@ -321,7 +332,7 @@
       rrect(c, sh.x - 6, sh.y - 6, sh.w + 12, sh.h + 12, 18); c.fillStyle = "#fff4e2"; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke();
       var gg = c.createLinearGradient(0, sh.y, 0, sh.y + sh.h); gg.addColorStop(0, "#5a3a5c"); gg.addColorStop(1, "#3a2340");
       rrect(c, sh.x, sh.y, sh.w, sh.h, 14); c.fillStyle = gg; c.fill();
-      for (k = 0; k < 7; k++) {
+      for (k = 0; k < NC; k++) {
         var sx = sh.x + L.slotW * (k + 0.5);
         c.fillStyle = "rgba(255,255,255,0.1)"; ell(c, sx, sh.y + sh.h * 0.9, L.slotW * 0.4, L.slotW * 0.09); c.fill();
       }
@@ -354,18 +365,18 @@
       var now = performance.now(), L = st.L, k;
       st.lastAct = now; st.taps += 1;
       if (st.ci >= 0) {
-        st.shelf.push({ ci: st.ci, t0: now, from: [L.cx, L.tipY - L.r * 3.2], done: st.built });
-        if (st.shelf.length >= 7) {
-          /* the seventh sundae is served: the whole case dances, floats away and the next case starts empty */
-          st.fin = { t0: now, items: st.shelf.slice(0, 7) };
+        st.shelf.push({ ci: st.ci, t0: now, from: [L.cx, L.tipY - L.r * 4.4], done: st.built });
+        if (st.shelf.length >= NC) {
+          /* the last sundae of the set is served: the whole case dances, floats away and the next case starts empty */
+          st.fin = { t0: now, items: st.shelf.slice(0, NC) };
           st.shelf = [];
           st.round += 1;
-          for (k = 0; k < 7; k++) { var p = slotPos(k); burst(p[0], p[1] - L.miniR * 3, ["#ff7aa8", "#ffd84a", "#7fe0c8", "#8fa0ff", "#fff"], 8, 220); }
+          for (k = 0; k < NC; k++) { var p = slotPos(k); burst(p[0], p[1] - L.miniR * 3, ["#ff7aa8", "#ffd84a", "#7fe0c8", "#8fa0ff", "#fff"], 8, 220); }
           burst(L.w / 2, L.h * 0.3, ["#ff7aa8", "#ffd84a", "#7fe0c8", "#8fa0ff", "#fff"], 30, 300);
         }
       }
-      st.ci = st.taps === 1 ? 0 : (st.ci + 1) % CHORDS.length;
-      st.t0 = now; st.built = false; st.topped = false; st.sparked = [false, false, false];
+      st.ci = st.taps === 1 ? 0 : (st.ci + 1) % NC;
+      st.t0 = now; st.built = false; st.topped = false; st.sparked = [false, false, false, false];
       st.restKeys = [];
       var ch = CHORDS[st.ci];
       if (hooks.onChord) hooks.onChord(ch.notes.slice(), ch, { gap: T_GAP, at: T_CHORD, finale: !!(st.fin && st.fin.t0 === now) });
@@ -435,16 +446,16 @@
       var ch = CHORDS[st.ci], tk = L.ticket, w = Math.min(L.land ? tk.cx * 0.0 + L.kb.w : L.w * 0.7, 360), x = tk.cx - w / 2, pop = easeOutBack(clamp((now - st.t0) / 260, 0, 1));
       c.save(); c.translate(tk.cx, tk.y + tk.h / 2); c.rotate(-0.02 + Math.sin(t * 1.3) * 0.01); c.scale(pop, pop);
       c.translate(-tk.cx, -(tk.y + tk.h / 2));
-      rrect(c, x, tk.y, w, tk.h, tk.h * 0.28); c.fillStyle = ch.mood === "major" ? "#fff8ee" : "#efe6ff"; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
+      rrect(c, x, tk.y, w, tk.h, tk.h * 0.28); c.fillStyle = TICKET[ch.mood] || "#fff8ee"; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
       c.setLineDash([5, 5]); c.strokeStyle = "rgba(70,36,52,0.35)"; c.beginPath(); c.moveTo(x + tk.h * 0.35, tk.y + tk.h - 6); c.lineTo(x + w - tk.h * 0.35, tk.y + tk.h - 6); c.stroke(); c.setLineDash([]);
-      c.fillStyle = "#6a2a46"; c.font = "800 " + Math.round(tk.h * 0.5) + "px " + FONT; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillStyle = "#6a2a46"; c.font = "800 " + Math.round(tk.h * (ch.name.length > 5 ? 0.42 : 0.5)) + "px " + FONT; c.textAlign = "center"; c.textBaseline = "middle";
       c.fillText(ch.name, tk.cx, tk.y + tk.h * 0.46);
       c.restore();
     }
     function drawTags(c, L, now) {
       if (st.ci < 0) return;
       var ch = CHORDS[st.ci], G = sundaeGeom(L.r), ft = clamp(L.r * 0.46, 11, 30);
-      for (var k = 0; k < 3; k++) {
+      for (var k = 0; k < NS; k++) {
         var age = now - st.t0 - k * T_GAP * 1000; if (age < 250) continue;
         var ki = keyOf(ch.notes[k]), sc = easeOutBack(clamp((age - 250) / 260, 0, 1)), x = L.cx + L.r * 1.18, y = L.tipY + G.scoopY[k] + L.r * 0.1;
         c.save(); c.translate(x, y); c.scale(sc, sc);
@@ -470,9 +481,9 @@
       c.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
       c.drawImage(st.wall, 0, 0, L.w, L.h);
       /* scheduled moments of the current chord: each scoop's note, then the whole chord */
-      var el = now - st.t0, ages = [-1, -1, -1], ct = -1;
+      var el = now - st.t0, ages = [-1, -1, -1, -1], ct = -1;
       if (st.ci >= 0) {
-        for (k = 0; k < 3; k++) {
+        for (k = 0; k < NS; k++) {
           ages[k] = el - k * T_GAP * 1000;
           if (ages[k] >= 0 && !st.sparked[k]) {
             st.sparked[k] = true; var ki = keyOf(CHORDS[st.ci].notes[k]), sp = scoopPos(k);
@@ -484,7 +495,7 @@
           st.topped = true; st.built = true; st.chords += 1;
           var ch = CHORDS[st.ci], cols = ch.notes.map(function (id) { var q = keyOf(id); return noteColor(q); });
           ch.notes.forEach(function (id) { lightKey(keyOf(id), now); });
-          var tp = scoopPos(2); burst(tp[0], tp[1] - L.r, cols.concat(["#fff6c8"]), 34, 300);
+          var tp = scoopPos(NS - 1); burst(tp[0], tp[1] - L.r, cols.concat(["#fff6c8"]), 34, 300);
         }
         if (ct < 0) ct = -1;
       }
@@ -497,20 +508,20 @@
         drawTags(c, L, now);
       } else {
         /* an empty cone waiting for the first tap */
-        c.save(); c.translate(L.cx, L.tipY - L.r * 2.3 - L.r * 0.02 + Math.sin(t * 2) * 3); drawCone(c, L.r); c.restore();
+        c.save(); c.translate(L.cx, L.tipY - sundaeGeom(L.r).coneH - L.r * 0.02 + Math.sin(t * 2) * 3); drawCone(c, L.r); c.restore();
       }
       /* served sundaes in the glass case */
       function served(sv, k2, lift, alpha) {
         var a = clamp((now - sv.t0) / 520, 0, 1), e = easeInOut(a), sp2 = slotPos(k2);
-        var mr = lerp(L.r, L.miniR, e), x = lerp(sv.from[0], sp2[0], e), y = lerp(sv.from[1] + L.r * 3.2, sp2[1], e) - Math.sin(a * Math.PI) * L.r * 1.4;
+        var mr = lerp(L.r, L.miniR, e), x = lerp(sv.from[0], sp2[0], e), y = lerp(sv.from[1] + L.r * 4.4, sp2[1], e) - Math.sin(a * Math.PI) * L.r * 1.4;
         c.save(); c.globalAlpha = alpha;
-        drawSundae(c, x, y - lift, mr, sv.ci, [999, 999, 999], 999, t, false, true);
+        drawSundae(c, x, y - lift, mr, sv.ci, [999, 999, 999, 999], 999, t, false, true);
         c.restore();
       }
       for (k = 0; k < st.shelf.length; k++) served(st.shelf[k], k, 0, 1);
       if (st.fin) {
         var fa = (now - st.fin.t0) / 1000;
-        for (k = 0; k < 7; k++) {
+        for (k = 0; k < NC; k++) {
           var fe = fa - k * 0.09, hop = fe > 0 && fe < 1.1 ? Math.sin(fe * Math.PI) * L.miniR * 1.6 : 0, rise = clamp((fa - 1.1) / 0.8, 0, 1);
           served(st.fin.items[k], k, hop + rise * L.h * 0.16, 1 - rise);
         }
@@ -521,7 +532,7 @@
           c.save(); c.globalAlpha = al; c.translate(L.shelf.x + L.shelf.w / 2, L.shelf.y - L.h * 0.025); c.scale(bp, bp);
           var bw2 = Math.min(L.w * 0.8, 340), bh2 = clamp(L.h * 0.06, 34, 54);
           rrect(c, -bw2 / 2, -bh2 / 2, bw2, bh2, bh2 / 2); c.fillStyle = "#ffd84a"; c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
-          c.fillStyle = "#6a2a46"; c.font = "900 " + Math.round(bh2 * 0.55) + "px " + FONT; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Seven sundaes!", 0, 2);
+          c.fillStyle = "#6a2a46"; c.font = "900 " + Math.round(bh2 * 0.55) + "px " + FONT; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Eight sundaes!", 0, 2);
           c.restore();
         }
       }
@@ -529,7 +540,7 @@
       drawTicket(c, L, now, t);
       /* idle hint: a pulsing TAP bubble over the sundae */
       if (now - st.lastAct > 6000 || st.taps === 0) {
-        var pu = 0.5 + 0.5 * Math.sin(t * 5), bx = L.cx, by2 = L.tipY - L.r * 3.5;
+        var pu = 0.5 + 0.5 * Math.sin(t * 5), bx = L.cx, by2 = Math.max(L.ticket.y + L.ticket.h + L.r * 0.7, L.tipY + sundaeGeom(L.r).topperY - L.r * 1.15);
         c.save(); c.translate(bx, by2); var hs = 1 + 0.08 * pu; c.scale(hs, hs);
         var tw = L.r * 1.9, th = L.r * 0.9;
         c.beginPath(); c.moveTo(-tw / 2 + 12, -th / 2); c.lineTo(tw / 2 - 12, -th / 2); c.arcTo(tw / 2, -th / 2, tw / 2, th / 2, 14); c.arcTo(tw / 2, th / 2, -tw / 2, th / 2, 14);
@@ -559,7 +570,7 @@
       touch: function () { st.lastAct = performance.now(); },
       draw: function (dt) { draw(performance.now(), dt || 0.016); },
       keyCenter: function (id) { var p = keyRect(keyOf(id)); return { x: Math.round(p.x + p.w / 2), y: Math.round(p.y + p.h * (p.black ? 0.3 : 0.75)) }; },
-      sundaeCenter: function () { return { x: Math.round(st.L.cx), y: Math.round(st.L.tipY - st.L.r * 4) }; },
+      sundaeCenter: function () { return { x: Math.round(st.L.cx), y: Math.round(st.L.tipY + sundaeGeom(st.L.r).scoopY[1]) }; },
       state: function () {
         var ch = st.ci >= 0 ? CHORDS[st.ci] : null;
         return { chord: ch ? ch.name : null, notes: ch ? ch.notes.slice() : [], index: st.ci, built: st.built, shelf: st.shelf.length, taps: st.taps, chords: st.chords, round: st.round, keysTapped: st.keysTapped,
@@ -573,8 +584,8 @@
     var w = canvas.clientWidth || 300, h = canvas.clientHeight || 84, dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     var c = canvas.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-    var r = Math.min((h - 4) / 7.9, w / 24), picks = [0, 2, 4, 6], span = w / picks.length;
-    picks.forEach(function (ci, i) { drawSundae(c, span * (i + 0.5), h - 2, r, ci, [999, 999, 999], 999, 0, false, true); });
+    var r = Math.min((h - 4) / 9.8, w / 26), picks = [0, 2, 6, 7], span = w / picks.length;
+    picks.forEach(function (ci, i) { drawSundae(c, span * (i + 0.5), h - 2, r, ci, [999, 999, 999, 999], 999, 0, false, true); });
   }
 
   window.SundaeChords = { create: create, preview: preview, CHORDS: CHORDS, KEYS: KEYS, T_GAP: T_GAP, T_CHORD: T_CHORD };

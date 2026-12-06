@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7b";
+  const APP_VERSION = "7c";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -4779,13 +4779,13 @@
 
 
   /* ---------- Sundae Chords (15th mode) ----------
-     CHORDS as ice-cream sundaes (js/sundae.js draws them). One tap anywhere builds the next chord: three scoops
-     plop onto the cone low to high, each singing its own note, then the topper lands and all three sing together
-     as one chord. Seven chords (D, E, A, B major; C, F, G minor), each with at least one black key. The little
-     piano along the top plays a single note per tap. Every note is one of jj's recordings, decoded up front into
-     AudioBuffers and scheduled on the audio clock (the roll one scoop at a time, then the three together on ONE
-     start time). Spoken words are kid-voiced clips in audio/sundae/. */
-  const SD_LINES = ["tap-to-scoop", "order-up", "yummy-chord", "seven-sundaes"];
+     JAZZ SEVENTH CHORDS as ice-cream sundaes (js/sundae.js draws them). One tap anywhere builds the next chord:
+     four scoops plop onto the cone low to high (the 1, 3, 5 and 7), each singing its own note, then the topper
+     lands and all four sing together as one chord. Eight seventh chords (Ebmaj7, Cm7, D7, E7, A7, Bm7, F#m7b5,
+     Bdim7), each with at least one black key. The little piano along the top plays a single note per tap. Every
+     note is one of jj's recordings, decoded up front into AudioBuffers and scheduled on the audio clock (the roll
+     one scoop at a time, then the four together on ONE start time). Spoken words are kid-voiced clips in audio/sundae/. */
+  const SD_LINES = ["tap-to-scoop", "order-up", "yummy-chord", "eight-sundaes"];
   const SD_NOTES = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
   let sdRunning = false;
   let sdGame = null;
@@ -4911,7 +4911,7 @@
     let dur = 0;
     ids.forEach((id, i) => { const b = sdStart(id, t + i * gap, 0.78, t + at - 0.01); if (b) dur = Math.max(dur, b.duration); });
     const tc = t + at;
-    ids.forEach((id) => { const b = sdStart(id, tc, 0.62, 0); if (b) dur = Math.max(dur, b.duration); });
+    ids.forEach((id) => { const b = sdStart(id, tc, ids.length > 3 ? 0.52 : 0.62, 0); if (b) dur = Math.max(dur, b.duration); });
     sdChords += 1;
     sdLog.push({ type: "chord", name: ch.name, notes: ids.slice(), roll: ids.map((x, i) => +(t + i * gap).toFixed(4)), chordAt: +tc.toFixed(4) });
     beat.duck((at + dur) * 920);
@@ -4920,7 +4920,7 @@
     sdLastCheer = now;
     sdLater(Math.round(at * 1000) + 1050, () => {
       if (!sdRunning) return;
-      sdSay(info.finale ? "seven-sundaes" : (sdSaid.filter((k) => k === "order-up" || k === "yummy-chord").length % 2 ? "yummy-chord" : "order-up"));
+      sdSay(info.finale ? "eight-sundaes" : (sdSaid.filter((k) => k === "order-up" || k === "yummy-chord").length % 2 ? "yummy-chord" : "order-up"));
     });
   }
   function sdOnKey(id) {
