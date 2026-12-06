@@ -356,7 +356,9 @@
       if (st.ci >= 0) {
         st.shelf.push({ ci: st.ci, t0: now, from: [L.cx, L.tipY - L.r * 3.2], done: st.built });
         if (st.shelf.length >= 7) {
-          st.fin = { t0: now, n: st.round + 1 };
+          /* the seventh sundae is served: the whole case dances, floats away and the next case starts empty */
+          st.fin = { t0: now, items: st.shelf.slice(0, 7) };
+          st.shelf = [];
           st.round += 1;
           for (k = 0; k < 7; k++) { var p = slotPos(k); burst(p[0], p[1] - L.miniR * 3, ["#ff7aa8", "#ffd84a", "#7fe0c8", "#8fa0ff", "#fff"], 8, 220); }
           burst(L.w / 2, L.h * 0.3, ["#ff7aa8", "#ffd84a", "#7fe0c8", "#8fa0ff", "#fff"], 30, 300);
@@ -498,16 +500,22 @@
         c.save(); c.translate(L.cx, L.tipY - L.r * 2.3 - L.r * 0.02 + Math.sin(t * 2) * 3); drawCone(c, L.r); c.restore();
       }
       /* served sundaes in the glass case */
-      for (k = 0; k < st.shelf.length; k++) {
-        var s = st.shelf[k], a = clamp((now - s.t0) / 520, 0, 1), e = easeInOut(a), sp2 = slotPos(k % 7);
-        var mr = lerp(L.r, L.miniR, e), x = lerp(s.from[0], sp2[0], e), y = lerp(s.from[1] + L.r * 3.2, sp2[1], e) - Math.sin(a * Math.PI) * L.r * 1.4;
-        var dance = 0;
-        if (st.fin) { var fe = (now - st.fin.t0) / 1000 - k * 0.1; dance = fe > 0 && fe < 1.2 ? Math.sin(fe * Math.PI) * L.miniR * 1.4 : 0; }
-        drawSundae(c, x, y - dance, mr, s.ci, [999, 999, 999], 999, t, false, true);
+      function served(sv, k2, lift, alpha) {
+        var a = clamp((now - sv.t0) / 520, 0, 1), e = easeInOut(a), sp2 = slotPos(k2);
+        var mr = lerp(L.r, L.miniR, e), x = lerp(sv.from[0], sp2[0], e), y = lerp(sv.from[1] + L.r * 3.2, sp2[1], e) - Math.sin(a * Math.PI) * L.r * 1.4;
+        c.save(); c.globalAlpha = alpha;
+        drawSundae(c, x, y - lift, mr, sv.ci, [999, 999, 999], 999, t, false, true);
+        c.restore();
       }
+      for (k = 0; k < st.shelf.length; k++) served(st.shelf[k], k, 0, 1);
       if (st.fin) {
-        var fe2 = (now - st.fin.t0) / 2600;
-        if (fe2 >= 1) { st.fin = null; st.shelf = []; }
+        var fa = (now - st.fin.t0) / 1000;
+        for (k = 0; k < 7; k++) {
+          var fe = fa - k * 0.09, hop = fe > 0 && fe < 1.1 ? Math.sin(fe * Math.PI) * L.miniR * 1.6 : 0, rise = clamp((fa - 1.1) / 0.8, 0, 1);
+          served(st.fin.items[k], k, hop + rise * L.h * 0.16, 1 - rise);
+        }
+        var fe2 = fa / 2.6;
+        if (fe2 >= 1) st.fin = null;
         else {
           var al = fe2 < 0.8 ? 1 : 1 - (fe2 - 0.8) / 0.2, bp = easeOutBack(clamp(fe2 / 0.15, 0, 1));
           c.save(); c.globalAlpha = al; c.translate(L.shelf.x + L.shelf.w / 2, L.shelf.y - L.h * 0.025); c.scale(bp, bp);

@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7a";
+  const APP_VERSION = "7b";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -4920,7 +4920,7 @@
     sdLastCheer = now;
     sdLater(Math.round(at * 1000) + 1050, () => {
       if (!sdRunning) return;
-      sdSay(info.finale ? "seven-sundaes" : (sdChords % 2 ? "order-up" : "yummy-chord"));
+      sdSay(info.finale ? "seven-sundaes" : (sdSaid.filter((k) => k === "order-up" || k === "yummy-chord").length % 2 ? "yummy-chord" : "order-up"));
     });
   }
   function sdOnKey(id) {
