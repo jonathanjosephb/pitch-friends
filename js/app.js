@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6y";
+  const APP_VERSION = "6z";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -96,7 +96,8 @@
     pixel: $("screen-pixel"),
     songs: $("screen-songs"),
     paint: $("screen-paint"),
-    donkey: $("screen-donkey")
+    donkey: $("screen-donkey"),
+    glass: $("screen-glass")
   };
 
   function later(ms, fn) {
@@ -4501,6 +4502,281 @@
   })();
 
 
+  /* ---------- Glass Choir (14th mode) ----------
+     CHORDS in a stained-glass window (js/glasschoir.js draws it). Tap a glass friend: it sings jj's note and
+     stays lit; light all three and they sing together as one chord. The round rose window plays the whole chord
+     and lights the three friends inside it. Sunny (major) chords make day, moon (minor) chords make night.
+     Chords are jj's own recordings, decoded up front into AudioBuffers and started on ONE audio-clock time,
+     so the three voices begin sample-together with no lag. Spoken words are kid-voiced clips in audio/glass/. */
+  const GC_LINES = ["tap-the-glass", "listen", "sunny-chord", "moon-chord", "three-friends"];
+  const GC_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let gcRunning = false;
+  let gcGame = null;
+  let gcTimers = [];
+  let gcVoice = null;
+  const gcVoices = {};
+  let gcVoiceLoad = null;
+  let gcLog = [];
+  let gcSaid = [];
+  let gcSrcs = [];
+  let gcBus = null;
+  let gcChords = 0;
+  let gcHints = 0;
+  let gcLastAct = 0;
+  let gcLastCheer = -1e9;
+
+  function gcLater(ms, fn) {
+    const id = setTimeout(() => { gcTimers = gcTimers.filter((x) => x !== id); fn(); }, ms);
+    gcTimers.push(id);
+    return id;
+  }
+  function gcClearTimers() { gcTimers.forEach(clearTimeout); gcTimers = []; }
+  function gcStopVoice() {
+    if (!gcVoice || !audioCtx) { gcVoice = null; return; }
+    const { src, gain } = gcVoice;
+    gcVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function gcSay(key) {
+    const buf = gcVoices[key];
+    if (!buf || !audioCtx) return 0;
+    gcStopVoice();
+    gcSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      gcVoice = { src, gain, key };
+      src.onended = () => { if (gcVoice && gcVoice.src === src) gcVoice = null; };
+      src.start(0);
+      beat.duck(buf.duration * 1000 + 150);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function gcLoadVoices() {
+    if (gcVoiceLoad) return gcVoiceLoad;
+    gcVoiceLoad = Promise.all(GC_LINES.map(async (k) => {
+      try { gcVoices[k] = await decodeFromUrls(["audio/glass/" + k + ".m4a", "audio/glass/" + k + ".mp3"]); } catch (e) { /* the glass still sings */ }
+    }));
+    return gcVoiceLoad;
+  }
+  /* all seven natural notes decoded into AudioBuffers before the mode opens (whatever the quiz mode is) */
+  async function gcEnsureNotes() {
+    await Promise.all(GC_NOTES.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+  }
+  /* A gentle compressor so three recordings summed never clip; every voice shares it, so it adds no offset
+     between voices. */
+  function gcOut() {
+    if (gcBus && gcBus.context === audioCtx) return gcBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      gcBus = comp;
+    } catch (e) { gcBus = masterGain; }
+    return gcBus;
+  }
+  function gcFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.06);
+      v.src.stop(t + 0.08);
+    } catch (e) { /* already stopped */ }
+  }
+  /* Ring one or more of jj's recordings. Every voice gets the SAME start time on the audio clock, so a chord's
+     notes begin together to the sample. A chord clears the single notes still ringing; single notes layer. */
+  function gcRing(ids, chordMode) {
+    if (!audioCtx) return null;
+    stopSound();
+    const out = gcOut();
+    const t = audioCtx.currentTime + 0.01;
+    if (chordMode) { gcSrcs.forEach((v) => gcFade(v, t)); gcSrcs = []; }
+    const vol = ids.length > 1 ? 0.62 : 0.95;
+    let dur = 0;
+    ids.forEach((id) => {
+      const buf = buffers[id];
+      if (!buf) return;
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const gain = audioCtx.createGain();
+        gain.gain.value = vol;
+        src.connect(gain);
+        gain.connect(out);
+        const v = { src, gain, id, t };
+        src.onended = () => { gcSrcs = gcSrcs.filter((x) => x !== v); };
+        src.start(t);
+        gcSrcs.push(v);
+        dur = Math.max(dur, buf.duration);
+      } catch (e) { /* ignore */ }
+    });
+    while (gcSrcs.length > 6) gcFade(gcSrcs.shift(), t);
+    beat.duck(dur * 920);
+    return { t, ms: Math.round(dur * 1000) };
+  }
+  function gcStopAll() {
+    if (!audioCtx) { gcSrcs = []; return; }
+    const t = audioCtx.currentTime;
+    gcSrcs.forEach((v) => gcFade(v, t));
+    gcSrcs = [];
+  }
+  function gcOnNote(id) {
+    if (!gcRunning) return;
+    gcClearTimers(); gcHintLoop();
+    gcStopVoice();
+    gcLastAct = performance.now();
+    const r = gcRing([id], false);
+    gcLog.push({ type: "note", notes: [id], at: r ? +r.t.toFixed(4) : null });
+  }
+  function gcOnListen(ids) {
+    if (!gcRunning) return;
+    gcClearTimers(); gcHintLoop();
+    gcStopVoice();
+    gcLastAct = performance.now();
+    const r = gcRing(ids, true);
+    gcLog.push({ type: "listen", notes: ids.slice(), at: r ? +r.t.toFixed(4) : null });
+  }
+  function gcOnChord(ids, ch) {
+    if (!gcRunning) return;
+    gcClearTimers(); gcHintLoop();
+    gcStopVoice();
+    gcLastAct = performance.now();
+    gcChords += 1;
+    const r = gcRing(ids, true);
+    gcLog.push({ type: "chord", name: ch.name, notes: ids.slice(), at: r ? +r.t.toFixed(4) : null });
+    const now = performance.now();
+    if (now - gcLastCheer < 3500) return;
+    gcLastCheer = now;
+    gcLater(Math.max(900, r ? r.ms * 0.7 : 1200), () => {
+      if (!gcRunning) return;
+      gcSay(gcChords === 1 ? "three-friends" : (ch.mood === "moon" ? "moon-chord" : "sunny-chord"));
+    });
+  }
+  function gcHintLoop() {
+    gcLater(4000, () => {
+      if (!gcRunning) return;
+      if (performance.now() - gcLastAct > 12000 && gcHints < 3) { gcHints += 1; gcSay("tap-the-glass"); gcLastAct = performance.now(); }
+      gcHintLoop();
+    });
+  }
+
+  async function startGlass() {
+    if (!window.GlassChoir) { console.error("Glass Choir missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await gcEnsureNotes();
+      await Promise.race([gcLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    gcClearTimers();
+    gcLog = []; gcSaid = []; gcChords = 0; gcHints = 0; gcLastCheer = -1e9; gcLastAct = performance.now();
+    gcRunning = true;
+    showScreen("glass");
+    if (!gcGame) gcGame = window.GlassChoir.create($("gc-canvas"), { onNote: gcOnNote, onChord: gcOnChord, onListen: gcOnListen });
+    gcGame.reset();
+    startBeat(BEAT_PLAY);
+    gcGame.start();
+    /* "Listen!" then the window sings its first chord, then "Tap the glass friends!" */
+    gcLater(500, () => {
+      if (!gcRunning || gcLog.length) return;
+      const ms = gcSay("listen");
+      gcLater(Math.max(ms, 500) + 150, () => {
+        if (!gcRunning || gcLog.length) return;
+        gcGame.listen();
+        gcLater(2100, () => { if (gcRunning && gcLog.length <= 1) { gcHints += 1; gcSay("tap-the-glass"); } });
+      });
+    });
+    gcHintLoop();
+  }
+
+  function exitGlass() {
+    if (!gcRunning) return;
+    guardMenuClicks();
+    gcRunning = false;
+    gcClearTimers(); gcStopVoice(); gcStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (gcGame) gcGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireGlass() {
+    $("mode-glass").addEventListener("click", () => startGlass());
+    const cv = $("gc-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!gcRunning || !gcGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      gcGame.down(e.clientX - r.left, e.clientY - r.top);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!gcRunning || !gcGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (gcRunning) gcGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("glass-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitGlass(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "glass" || !gcGame || e.repeat) return;
+      if (e.key === "Escape") { exitGlass(); return; }
+      if (e.key === "1" || e.key === "2" || e.key === "3") { e.preventDefault(); gcGame.tapPane(+e.key - 1); }
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); gcGame.listen(); }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -4543,6 +4819,12 @@
     const paintPv = () => { try { window.PaintSong.preview(pv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(paintPv);
     window.addEventListener("resize", () => { clearTimeout(paintPv.t); paintPv.t = setTimeout(paintPv, 200); });
+  }
+  if (window.GlassChoir) {
+    const gv = $("preview-glass");
+    const glassPv = () => { try { window.GlassChoir.preview(gv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(glassPv);
+    window.addEventListener("resize", () => { clearTimeout(glassPv.t); glassPv.t = setTimeout(glassPv, 200); });
   }
   if (window.DonkeyGo) {
     const dv = $("preview-donkey");
@@ -4636,6 +4918,13 @@
     donkeyState: () => ({ running: dgRunning, played: dgLog.slice(), said: dgSaid.slice(), scales: dgScales, voices: Object.keys(dgVoices).length, game: dgGame ? dgGame.state() : null }),
     donkeyPose: (i) => (dgGame ? dgGame.pose(i) : null),
     donkeyFling: (om) => { if (dgGame) dgGame.fling(om); },
+    startGlass: () => startGlass(),
+    exitGlass: () => exitGlass(),
+    glassState: () => ({ running: gcRunning, log: gcLog.slice(), said: gcSaid.slice(), chords: gcChords, ringing: gcSrcs.length, voices: Object.keys(gcVoices).length, game: gcGame ? gcGame.state() : null }),
+    glassTap: (k) => { if (gcGame) gcGame.tapPane(k); },
+    glassListen: () => { if (gcGame) gcGame.listen(); },
+    glassPane: (k) => (gcGame ? gcGame.paneCenter(k) : null),
+    glassRose: () => (gcGame ? gcGame.roseCenter() : null),
     listenSongs: () => spListen(),
     nextSong: () => spNextSong(),
     pickSong: (i) => { spOpenSheet(false); spLoad(i); },
