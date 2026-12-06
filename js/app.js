@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "6z";
+  const APP_VERSION = "7a";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -97,7 +97,8 @@
     songs: $("screen-songs"),
     paint: $("screen-paint"),
     donkey: $("screen-donkey"),
-    glass: $("screen-glass")
+    glass: $("screen-glass"),
+    sundae: $("screen-sundae")
   };
 
   function later(ms, fn) {
@@ -4777,6 +4778,263 @@
   })();
 
 
+  /* ---------- Sundae Chords (15th mode) ----------
+     CHORDS as ice-cream sundaes (js/sundae.js draws them). One tap anywhere builds the next chord: three scoops
+     plop onto the cone low to high, each singing its own note, then the topper lands and all three sing together
+     as one chord. Seven chords (D, E, A, B major; C, F, G minor), each with at least one black key. The little
+     piano along the top plays a single note per tap. Every note is one of jj's recordings, decoded up front into
+     AudioBuffers and scheduled on the audio clock (the roll one scoop at a time, then the three together on ONE
+     start time). Spoken words are kid-voiced clips in audio/sundae/. */
+  const SD_LINES = ["tap-to-scoop", "order-up", "yummy-chord", "seven-sundaes"];
+  const SD_NOTES = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+  let sdRunning = false;
+  let sdGame = null;
+  let sdTimers = [];
+  let sdVoice = null;
+  const sdVoices = {};
+  let sdVoiceLoad = null;
+  let sdLog = [];
+  let sdSaid = [];
+  let sdSrcs = [];
+  let sdBus = null;
+  let sdChords = 0;
+  let sdHints = 0;
+  let sdLastAct = 0;
+  let sdLastCheer = -1e9;
+
+  function sdLater(ms, fn) {
+    const id = setTimeout(() => { sdTimers = sdTimers.filter((x) => x !== id); fn(); }, ms);
+    sdTimers.push(id);
+    return id;
+  }
+  function sdClearTimers() { sdTimers.forEach(clearTimeout); sdTimers = []; }
+  function sdStopVoice() {
+    if (!sdVoice || !audioCtx) { sdVoice = null; return; }
+    const { src, gain } = sdVoice;
+    sdVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function sdSay(key) {
+    const buf = sdVoices[key];
+    if (!buf || !audioCtx) return 0;
+    sdStopVoice();
+    sdSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      sdVoice = { src, gain, key };
+      src.onended = () => { if (sdVoice && sdVoice.src === src) sdVoice = null; };
+      src.start(0);
+      beat.duck(buf.duration * 1000 + 150);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function sdLoadVoices() {
+    if (sdVoiceLoad) return sdVoiceLoad;
+    sdVoiceLoad = Promise.all(SD_LINES.map(async (k) => {
+      try { sdVoices[k] = await decodeFromUrls(["audio/sundae/" + k + ".m4a", "audio/sundae/" + k + ".mp3"]); } catch (e) { /* the sundaes still sing */ }
+    }));
+    return sdVoiceLoad;
+  }
+  /* all twelve notes (black keys too) decoded into AudioBuffers before the mode opens */
+  async function sdEnsureNotes() {
+    await Promise.all(SD_NOTES.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+  }
+  function sdOut() {
+    if (sdBus && sdBus.context === audioCtx) return sdBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      sdBus = comp;
+    } catch (e) { sdBus = masterGain; }
+    return sdBus;
+  }
+  function sdFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      v.src.stop(t + 0.07);
+    } catch (e) { /* already stopped */ }
+  }
+  /* one of jj's recordings at an exact audio-clock time; fadeAt (optional) makes it end cleanly */
+  function sdStart(id, when, vol, fadeAt) {
+    const buf = buffers[id];
+    if (!buf) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol;
+      if (fadeAt) { gain.gain.setValueAtTime(vol, fadeAt - 0.05); gain.gain.linearRampToValueAtTime(0, fadeAt); }
+      src.connect(gain);
+      gain.connect(sdOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { sdSrcs = sdSrcs.filter((x) => x !== v); };
+      src.start(when);
+      if (fadeAt) src.stop(fadeAt + 0.02);
+      sdSrcs.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function sdStopAll() {
+    if (!audioCtx) { sdSrcs = []; return; }
+    const t = audioCtx.currentTime;
+    sdSrcs.forEach((v) => sdFade(v, t));
+    sdSrcs = [];
+  }
+  /* The tap: stop whatever is still ringing at once (so the new sundae answers instantly), then roll the three
+     scoops one by one and sing the chord with all three on the same start time. */
+  function sdOnChord(ids, ch, info) {
+    if (!sdRunning || !audioCtx) return;
+    sdClearTimers(); sdHintLoop();
+    sdStopVoice(); stopSound(); sdStopAll();
+    sdLastAct = performance.now();
+    const gap = info.gap, at = info.at;
+    const t = audioCtx.currentTime + 0.01;
+    let dur = 0;
+    ids.forEach((id, i) => { const b = sdStart(id, t + i * gap, 0.78, t + at - 0.01); if (b) dur = Math.max(dur, b.duration); });
+    const tc = t + at;
+    ids.forEach((id) => { const b = sdStart(id, tc, 0.62, 0); if (b) dur = Math.max(dur, b.duration); });
+    sdChords += 1;
+    sdLog.push({ type: "chord", name: ch.name, notes: ids.slice(), roll: ids.map((x, i) => +(t + i * gap).toFixed(4)), chordAt: +tc.toFixed(4) });
+    beat.duck((at + dur) * 920);
+    const now = performance.now();
+    if (!info.finale && now - sdLastCheer < 3500) return;
+    sdLastCheer = now;
+    sdLater(Math.round(at * 1000) + 1050, () => {
+      if (!sdRunning) return;
+      sdSay(info.finale ? "seven-sundaes" : (sdChords % 2 ? "order-up" : "yummy-chord"));
+    });
+  }
+  function sdOnKey(id) {
+    if (!sdRunning || !audioCtx) return;
+    sdClearTimers(); sdHintLoop();
+    sdStopVoice(); stopSound();
+    sdLastAct = performance.now();
+    const t = audioCtx.currentTime + 0.01;
+    const b = sdStart(id, t, 0.95, 0);
+    while (sdSrcs.length > 6) sdFade(sdSrcs.shift(), t);
+    sdLog.push({ type: "key", notes: [id], at: +t.toFixed(4) });
+    if (b) beat.duck(b.duration * 920);
+  }
+  function sdHintLoop() {
+    sdLater(4000, () => {
+      if (!sdRunning) return;
+      if (performance.now() - sdLastAct > 12000 && sdHints < 3) { sdHints += 1; sdSay("tap-to-scoop"); sdLastAct = performance.now(); }
+      sdHintLoop();
+    });
+  }
+
+  async function startSundae() {
+    if (!window.SundaeChords) { console.error("Sundae Chords missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await sdEnsureNotes();
+      await Promise.race([sdLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    sdClearTimers();
+    sdLog = []; sdSaid = []; sdChords = 0; sdHints = 0; sdLastCheer = -1e9; sdLastAct = performance.now();
+    sdRunning = true;
+    showScreen("sundae");
+    if (!sdGame) sdGame = window.SundaeChords.create($("sd-canvas"), { onChord: sdOnChord, onKey: sdOnKey });
+    sdGame.reset();
+    startBeat(BEAT_PLAY);
+    sdGame.start();
+    /* "Tap to scoop!" and the empty cone waits for the first tap */
+    sdLater(500, () => { if (sdRunning && !sdLog.length) { sdHints += 1; sdSay("tap-to-scoop"); } });
+    sdHintLoop();
+  }
+
+  function exitSundae() {
+    if (!sdRunning) return;
+    guardMenuClicks();
+    sdRunning = false;
+    sdClearTimers(); sdStopVoice(); sdStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (sdGame) sdGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireSundae() {
+    $("mode-sundae").addEventListener("click", () => startSundae());
+    const cv = $("sd-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!sdRunning || !sdGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      sdGame.down(e.clientX - r.left, e.clientY - r.top);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!sdRunning || !sdGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (sdRunning) sdGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("sundae-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitSundae(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "sundae" || !sdGame || e.repeat) return;
+      if (e.key === "Escape") { exitSundae(); return; }
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); sdGame.next(); }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -4819,6 +5077,12 @@
     const paintPv = () => { try { window.PaintSong.preview(pv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(paintPv);
     window.addEventListener("resize", () => { clearTimeout(paintPv.t); paintPv.t = setTimeout(paintPv, 200); });
+  }
+  if (window.SundaeChords) {
+    const sv = $("preview-sundae");
+    const sundaePv = () => { try { window.SundaeChords.preview(sv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(sundaePv);
+    window.addEventListener("resize", () => { clearTimeout(sundaePv.t); sundaePv.t = setTimeout(sundaePv, 200); });
   }
   if (window.GlassChoir) {
     const gv = $("preview-glass");
@@ -4918,6 +5182,13 @@
     donkeyState: () => ({ running: dgRunning, played: dgLog.slice(), said: dgSaid.slice(), scales: dgScales, voices: Object.keys(dgVoices).length, game: dgGame ? dgGame.state() : null }),
     donkeyPose: (i) => (dgGame ? dgGame.pose(i) : null),
     donkeyFling: (om) => { if (dgGame) dgGame.fling(om); },
+    startSundae: () => startSundae(),
+    exitSundae: () => exitSundae(),
+    sundaeState: () => ({ running: sdRunning, log: sdLog.slice(), said: sdSaid.slice(), chords: sdChords, ringing: sdSrcs.length, voices: Object.keys(sdVoices).length, game: sdGame ? sdGame.state() : null }),
+    sundaeTap: () => { if (sdGame) sdGame.next(); },
+    sundaeKey: (id) => { if (sdGame) sdGame.tapKey(id); },
+    sundaeKeyAt: (id) => (sdGame ? sdGame.keyCenter(id) : null),
+    sundaeCenter: () => (sdGame ? sdGame.sundaeCenter() : null),
     startGlass: () => startGlass(),
     exitGlass: () => exitGlass(),
     glassState: () => ({ running: gcRunning, log: gcLog.slice(), said: gcSaid.slice(), chords: gcChords, ringing: gcSrcs.length, voices: Object.keys(gcVoices).length, game: gcGame ? gcGame.state() : null }),
