@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7e";
+  const APP_VERSION = "7f";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -99,7 +99,8 @@
     donkey: $("screen-donkey"),
     glass: $("screen-glass"),
     sundae: $("screen-sundae"),
-    comets: $("screen-comets")
+    comets: $("screen-comets"),
+    jazz: $("screen-jazz")
   };
 
   function later(ms, fn) {
@@ -5291,6 +5292,276 @@
   })();
 
 
+  /* ---------- Little Jazz Club (17th mode) ----------
+     Four public-domain jazz standards (js/jazz-data.js), the first eight bars of each, played by two friends who take
+     turns so nothing gets muddy: Toot plays the TUNE (one tap = the next melody note, in the child's own rhythm), Plink
+     plays the CHORDS (one tap = the next chord of the changes, struck low to high like Sundae Chords), then BOTH play
+     together one tap at a time, then the whole band plays the eight bars by itself, swung, on the shared beat
+     (js/beat.js is restarted so the band's first note lands on the beat's downbeat). Every sound is one of jj's
+     recordings (audio/C4..B4 with the black keys) started on the audio clock; the melody is never cut by a chord and a
+     chord is only cut by the next chord. The spoken lines are kid-voiced clips in audio/jazz/, the cheers are the
+     shared audio/cheers/ clips. js/jazzclub.js draws everything and decides what each tap means. */
+  const JZ_LINES = ["tap-the-tune", "now-chords", "together", "band-time"];
+  const JZ_CHEERS = ["hooray", "bravo", "wonderful", "yay", "hurrah", "well-done"];
+  const JZ_IDS = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+  let jzRunning = false;
+  let jzGame = null;
+  let jzVoice = null;
+  const jzVoices = {};
+  let jzVoiceLoad = null;
+  let jzLog = [];
+  let jzSaid = [];
+  let jzSrcs = [];
+  let jzMelV = [];
+  let jzChdV = [];
+  let jzBus = null;
+  let jzLastCheer = "";
+  let jzBandInfo = null;
+
+  function jzStopVoice() {
+    if (!jzVoice || !audioCtx) { jzVoice = null; return; }
+    const { src, gain } = jzVoice;
+    jzVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function jzSay(key) {
+    const buf = jzVoices[key];
+    if (!buf || !audioCtx) return 0;
+    jzStopVoice();
+    jzSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = JZ_CHEERS.indexOf(key) >= 0 || key === "the-end" ? CHEER_GAIN : 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      jzVoice = { src, gain, key };
+      src.onended = () => { if (jzVoice && jzVoice.src === src) jzVoice = null; };
+      src.start(0);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function jzCheer(which) {
+    let key = which === "The End!" ? "the-end" : "";
+    if (!key) {
+      const pool = JZ_CHEERS.filter((k) => k !== jzLastCheer);
+      key = pool[Math.floor(Math.random() * pool.length)];
+    }
+    jzLastCheer = key;
+    jzSay(key);
+  }
+  function jzLoadVoices() {
+    if (jzVoiceLoad) return jzVoiceLoad;
+    jzVoiceLoad = Promise.all(JZ_LINES.map(async (k) => {
+      try { jzVoices[k] = await decodeFromUrls(["audio/jazz/" + k + ".m4a", "audio/jazz/" + k + ".mp3"]); } catch (e) { /* the tunes still play */ }
+    }).concat(JZ_CHEERS.concat(["the-end"]).map(async (k) => {
+      try { jzVoices[k] = await decodeFromUrls(["audio/cheers/" + k + ".m4a", "audio/cheers/" + k + ".mp3"]); } catch (e) { /* ignore */ }
+    })));
+    return jzVoiceLoad;
+  }
+  async function jzEnsureNotes() {
+    await Promise.all(JZ_IDS.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+  }
+  function jzOut() {
+    if (jzBus && jzBus.context === audioCtx) return jzBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      jzBus = comp;
+    } catch (e) { jzBus = masterGain; }
+    return jzBus;
+  }
+  function jzFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      v.src.stop(t + 0.07);
+    } catch (e) { /* already stopped */ }
+  }
+  /* one of jj's recordings at an exact audio-clock time; stopAt (optional) fades it out at that time */
+  function jzTone(id, when, vol, stopAt) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol;
+      if (stopAt && stopAt > when + 0.08) { gain.gain.setValueAtTime(vol, stopAt - 0.05); gain.gain.linearRampToValueAtTime(0, stopAt); }
+      src.connect(gain);
+      gain.connect(jzOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { jzSrcs = jzSrcs.filter((x) => x !== v); jzMelV = jzMelV.filter((x) => x !== v); jzChdV = jzChdV.filter((x) => x !== v); };
+      src.start(when);
+      if (stopAt && stopAt > when + 0.08) src.stop(stopAt + 0.02);
+      jzSrcs.push(v);
+      return v;
+    } catch (e) { return null; }
+  }
+  function jzStopAll() {
+    jzStopVoice();
+    jzBandInfo = null;
+    if (!audioCtx) { jzSrcs = []; jzMelV = []; jzChdV = []; return; }
+    const t = audioCtx.currentTime;
+    jzSrcs.forEach((v) => jzFade(v, t));
+    jzSrcs = []; jzMelV = []; jzChdV = [];
+  }
+  /* a chord struck low to high (a quick comping strum), quieter when it sits under the tune */
+  function jzStrum(tones, when, vol, stopAt, gap) {
+    const norm = Math.sqrt(4 / Math.max(3, tones.length));
+    const out = [];
+    tones.forEach((p, i) => {
+      const v = jzTone(JZ_IDS[p - 60], when + i * gap, vol * norm, stopAt);
+      if (v) out.push(v);
+    });
+    return out;
+  }
+  /* one tap: the next melody note, the next chord, or both at the same instant */
+  function jzOnPlay(ev) {
+    if (!jzRunning || !audioCtx) return;
+    jzStopVoice();
+    const t = audioCtx.currentTime + 0.006;
+    if (ev.mel) {
+      jzMelV.forEach((v) => jzFade(v, t));
+      const v = jzTone(JZ_IDS[ev.mel.p - 60], t, ev.kind === "both" ? 1.1 : 0.95, 0);
+      jzMelV = v ? [v] : [];
+      if (v) beat.duck(Math.min(900, buffers[v.id].duration * 500));
+    }
+    if (ev.chord) {
+      jzChdV.forEach((v) => jzFade(v, t));
+      jzChdV = jzStrum(ev.chord.tones, t, ev.kind === "both" ? 0.3 : 0.75, 0, 0.02);
+      beat.duck(900);
+    }
+    jzLog.push({ type: ev.kind, mel: ev.mel ? JZ_IDS[ev.mel.p - 60] : null, chord: ev.chord ? ev.chord.name : null, tones: ev.chord ? ev.chord.tones.map((p) => JZ_IDS[p - 60]) : null, at: +t.toFixed(4) });
+    if (jzLog.length > 300) jzLog.splice(0, 150);
+  }
+  /* the band plays the eight bars by itself: notes and comping on the audio clock, swung, on the beat */
+  function jzOnBand(p, delayMs, songIdx) {
+    if (!jzRunning || !audioCtx) return;
+    jzStopAll();
+    const tb = audioCtx.currentTime;
+    let t0 = tb + delayMs / 1000;
+    if (beat.isEnabled()) {
+      beat.stop(true);
+      startBeat(BEAT_PLAY);
+      if (beat.isOn()) t0 = tb + 0.08;
+    }
+    p.notes.forEach((n) => { jzTone(JZ_IDS[n.p - 60], t0 + n.t, 1.25, t0 + n.end); });
+    p.chords.forEach((c) => {
+      c.hits.forEach((h, k) => {
+        const next = c.hits[k + 1], stopAt = t0 + (next ? next.t : c.end + 0.35) - 0.03;
+        jzStrum(c.tones, t0 + h.t, h.strong ? 0.27 : 0.2, stopAt, 0.014);
+      });
+    });
+    beat.duck(Math.round((p.length + 1.2) * 1000));
+    jzBandInfo = { t0: +t0.toFixed(4), song: songIdx, notes: p.notes.length, chords: p.chords.length, length: +p.length.toFixed(3) };
+    jzLog.push({ type: "band", song: songIdx, at: +t0.toFixed(4), notes: p.notes.map((n) => JZ_IDS[n.p - 60]), starts: p.notes.map((n) => +(t0 + n.t).toFixed(3)), chords: p.chords.map((c) => c.name) });
+  }
+
+  async function startJazz() {
+    if (!window.JazzClub || !window.JAZZ_DATA) { console.error("Jazz Club missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await jzEnsureNotes();
+      await Promise.race([jzLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    jzLog = []; jzSaid = []; jzBandInfo = null; jzLastCheer = "";
+    jzRunning = true;
+    showScreen("jazz");
+    if (!jzGame) jzGame = window.JazzClub.create($("jz-canvas"), { play: jzOnPlay, band: jzOnBand, stop: jzStopAll, cheer: jzCheer, say: jzSay });
+    jzGame.reset();
+    startBeat(BEAT_PLAY);
+    jzGame.start();
+    setTimeout(() => { if (jzRunning && !jzGame.state().steps) jzSay("tap-the-tune"); }, 500);
+  }
+
+  function exitJazz() {
+    if (!jzRunning) return;
+    guardMenuClicks();
+    jzRunning = false;
+    jzStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (jzGame) jzGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireJazz() {
+    $("mode-jazz").addEventListener("click", () => startJazz());
+    const cv = $("jz-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!jzRunning || !jzGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      jzGame.down(e.clientX - r.left, e.clientY - r.top);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!jzRunning || !jzGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (jzRunning) jzGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("jazz-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitJazz(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "jazz" || !jzGame || e.repeat) return;
+      if (e.key === "Escape") { exitJazz(); return; }
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); jzGame.step(); }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -5339,6 +5610,12 @@
     const cometPv = () => { try { window.CometDrop.preview(cv2); } catch (e) { /* preview only */ } };
     requestAnimationFrame(cometPv);
     window.addEventListener("resize", () => { clearTimeout(cometPv.t); cometPv.t = setTimeout(cometPv, 200); });
+  }
+  if (window.JazzClub) {
+    const jv = $("preview-jazz");
+    const jazzPv = () => { try { window.JazzClub.preview(jv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(jazzPv);
+    window.addEventListener("resize", () => { clearTimeout(jazzPv.t); jazzPv.t = setTimeout(jazzPv, 200); });
   }
   if (window.SundaeChords) {
     const sv = $("preview-sundae");
@@ -5451,6 +5728,15 @@
     cometTapDegree: (d) => { if (cmGame) cmGame.tapDegree(d); },
     cometPlanet: (d, i) => (cmGame ? cmGame.planetCenter(d, i) : null),
     cometEmpty: () => (cmGame ? cmGame.emptyPoint() : null),
+    startJazz: () => startJazz(),
+    exitJazz: () => exitJazz(),
+    jazzState: () => ({ running: jzRunning, log: jzLog.slice(-80), said: jzSaid.slice(), ringing: jzSrcs.length, voices: Object.keys(jzVoices).length, band: jzBandInfo, game: jzGame ? jzGame.state() : null }),
+    jazzDown: (x, y) => (jzGame ? jzGame.down(x, y) : null),
+    jazzStep: () => { if (jzGame) jzGame.step(); },
+    jazzCenter: (name) => (jzGame ? jzGame.center(name) : null),
+    jazzStagePoint: () => (jzGame ? jzGame.stagePoint() : null),
+    jazzSong: (i) => { if (jzGame) jzGame.selectSong(i); },
+    jazzAct: (a) => { if (jzGame) jzGame.goAct(a); },
     startSundae: () => startSundae(),
     exitSundae: () => exitSundae(),
     sundaeState: () => ({ running: sdRunning, log: sdLog.slice(), said: sdSaid.slice(), chords: sdChords, ringing: sdSrcs.length, voices: Object.keys(sdVoices).length, game: sdGame ? sdGame.state() : null }),

@@ -1,0 +1,36 @@
+/* ===== Little Jazz Club: two friends, four public-domain standards, drawn on one canvas (js/jazzclub.js).
+   Tap anywhere for the next note or chord; posters along the top pick the song, buttons along the bottom pick the act. ===== */
+.screen.jazz {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #1c1245;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.screen.jazz.active { display: block; }
+.jz-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.jazz-exit { color: #ffe9a8; background: rgba(28, 18, 69, 0.6); border: 1.5px solid rgba(255, 226, 122, 0.6); opacity: 0.92; }
+
+/* menu card: a jazz club at night */
+.mode-card.mode-jazz {
+  position: relative;
+  color: #ffe9a8;
+  border: 4px solid #170d3a;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 95, 176, 0.38), transparent 45%),
+    radial-gradient(circle at 88% 78%, rgba(255, 207, 90, 0.3), transparent 50%),
+    linear-gradient(160deg, #3a2380, #1c1245);
+  box-shadow: inset 0 0 0 3px rgba(255, 226, 122, 0.3), 0 10px 18px rgba(23, 13, 58, 0.4);
+}
+.mode-jazz .mode-title { color: #ffe27a; text-shadow: 0 2px 0 #170d3a, 0 0 12px rgba(255, 95, 176, 0.65); }
+.mode-jazz .mode-letters { color: #f6eeff; text-shadow: 0 1px 2px rgba(23, 13, 58, 0.9); }
+.jazz-preview { display: block; height: 84px; background: rgba(10, 4, 40, 0.5); border-radius: 10px; }
+.jazz-preview canvas { display: block; width: 100%; height: 100%; }

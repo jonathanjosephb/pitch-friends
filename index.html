@@ -12,24 +12,25 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Listen and tap the friend who sang the note.">
   <title>Pitch Friends</title>
-  <!-- pitch-friends-v7e -->
+  <!-- pitch-friends-v7f -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=7e">
-  <link rel="stylesheet" href="css/pals.css?v=7e">
-  <link rel="stylesheet" href="css/glow.css?v=7e">
-  <link rel="stylesheet" href="css/book.css?v=7e">
-  <link rel="stylesheet" href="css/anime.css?v=7e">
-  <link rel="stylesheet" href="css/movie.css?v=7e">
-  <link rel="stylesheet" href="css/pixel.css?v=7e">
-  <link rel="stylesheet" href="css/songs.css?v=7e">
-  <link rel="stylesheet" href="css/paint.css?v=7e">
-  <link rel="stylesheet" href="css/donkey.css?v=7e">
-  <link rel="stylesheet" href="css/glass.css?v=7e">
-  <link rel="stylesheet" href="css/sundae.css?v=7e">
-  <link rel="stylesheet" href="css/comets.css?v=7e">
+  <link rel="stylesheet" href="css/app.css?v=7f">
+  <link rel="stylesheet" href="css/pals.css?v=7f">
+  <link rel="stylesheet" href="css/glow.css?v=7f">
+  <link rel="stylesheet" href="css/book.css?v=7f">
+  <link rel="stylesheet" href="css/anime.css?v=7f">
+  <link rel="stylesheet" href="css/movie.css?v=7f">
+  <link rel="stylesheet" href="css/pixel.css?v=7f">
+  <link rel="stylesheet" href="css/songs.css?v=7f">
+  <link rel="stylesheet" href="css/paint.css?v=7f">
+  <link rel="stylesheet" href="css/donkey.css?v=7f">
+  <link rel="stylesheet" href="css/glass.css?v=7f">
+  <link rel="stylesheet" href="css/sundae.css?v=7f">
+  <link rel="stylesheet" href="css/comets.css?v=7f">
+  <link rel="stylesheet" href="css/jazz.css?v=7f">
 </head>
 <body>
   <div id="app">
@@ -88,7 +89,7 @@
           <span class="mode-preview movie-preview" id="preview-movie"></span>
         </button>
         <button type="button" class="mode-card mode-pixel" data-action="pixel" id="mode-pixel">
-          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=7e" alt="Pixel Quest" width="92" height="16"></span>
+          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=7f" alt="Pixel Quest" width="92" height="16"></span>
           <span class="mode-letters">8-bit heroes jump, bump blocks and grab coins. Tap anywhere!</span>
           <span class="mode-preview pixel-preview" id="preview-pixel"></span>
         </button>
@@ -121,6 +122,11 @@
           <span class="mode-title">Comet Drop</span>
           <span class="mode-letters">Drop a comet! It bounces down through the planets and every bump sings a note, 7 at the top to 1 at the bottom.</span>
           <span class="mode-preview comets-preview"><canvas id="preview-comets" aria-hidden="true"></canvas></span>
+        </button>
+        <button type="button" class="mode-card mode-jazz" data-action="jazz" id="mode-jazz">
+          <span class="mode-title">Little Jazz Club</span>
+          <span class="mode-letters">Real jazz tunes! Toot plays the tune, Plink plays the chords, then the whole band plays together.</span>
+          <span class="mode-preview jazz-preview"><canvas id="preview-jazz" aria-hidden="true"></canvas></span>
         </button>
       </div>
     </section>
@@ -342,6 +348,14 @@
     </button>
   </section>
 
+  <section id="screen-jazz" class="screen jazz" aria-label="Little Jazz Club">
+    <canvas class="jz-canvas" id="jz-canvas" aria-hidden="true"></canvas>
+    <button type="button" class="cards-exit jazz-exit" id="jazz-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+
   <section id="screen-songs" class="screen songs" aria-label="Music Box Songs">
     <canvas class="mb-canvas" id="mb-canvas" aria-hidden="true"></canvas>
     <button type="button" class="cards-exit songs-exit" id="songs-exit" aria-label="Hold to go back to the menu">
@@ -369,20 +383,22 @@
     </div>
   </section>
 
-  <script src="js/beat.js?v=7e" defer></script>
-  <script src="js/pals-art.js?v=7e" defer></script>
-  <script src="js/glow-art.js?v=7e" defer></script>
-  <script src="js/book-art.js?v=7e" defer></script>
-  <script src="js/anime-art.js?v=7e" defer></script>
-  <script src="js/movie-art.js?v=7e" defer></script>
-  <script src="js/pixel-game.js?v=7e" defer></script>
-  <script src="js/songs-data.js?v=7e" defer></script>
-  <script src="js/musicbox.js?v=7e" defer></script>
-  <script src="js/paintsong.js?v=7e" defer></script>
-  <script src="js/donkeygo.js?v=7e" defer></script>
-  <script src="js/glasschoir.js?v=7e" defer></script>
-  <script src="js/sundae.js?v=7e" defer></script>
-  <script src="js/comets.js?v=7e" defer></script>
-  <script src="js/app.js?v=7e" defer></script>
+  <script src="js/beat.js?v=7f" defer></script>
+  <script src="js/pals-art.js?v=7f" defer></script>
+  <script src="js/glow-art.js?v=7f" defer></script>
+  <script src="js/book-art.js?v=7f" defer></script>
+  <script src="js/anime-art.js?v=7f" defer></script>
+  <script src="js/movie-art.js?v=7f" defer></script>
+  <script src="js/pixel-game.js?v=7f" defer></script>
+  <script src="js/songs-data.js?v=7f" defer></script>
+  <script src="js/musicbox.js?v=7f" defer></script>
+  <script src="js/paintsong.js?v=7f" defer></script>
+  <script src="js/donkeygo.js?v=7f" defer></script>
+  <script src="js/glasschoir.js?v=7f" defer></script>
+  <script src="js/sundae.js?v=7f" defer></script>
+  <script src="js/comets.js?v=7f" defer></script>
+  <script src="js/jazz-data.js?v=7f" defer></script>
+  <script src="js/jazzclub.js?v=7f" defer></script>
+  <script src="js/app.js?v=7f" defer></script>
 </body>
 </html>
