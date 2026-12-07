@@ -295,6 +295,7 @@
     function landed(cm) {
       var L = st.L, now = performance.now();
       st.landed += 1;
+      if (st.rainbow || st.nest >= 7) { burst(cm.x, L.floorY, [cm.col, "#fff6c8", "#ffffff"], 10, 200 * L.sc, true); return; }
       var slot = st.nest, p = slotPos(slot);
       burst(cm.x, L.floorY, [cm.col, "#fff6c8", "#ffffff"], 12, 200 * L.sc, true);
       st.stars.push({ fly: { x0: cm.x, y0: L.floorY, t0: now, slot: slot, col: cm.col }, x: p[0], y: p[1], s: 0, ph: 0, sp: 0 });
