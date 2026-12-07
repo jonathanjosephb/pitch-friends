@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7c";
+  const APP_VERSION = "7d";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -98,7 +98,8 @@
     paint: $("screen-paint"),
     donkey: $("screen-donkey"),
     glass: $("screen-glass"),
-    sundae: $("screen-sundae")
+    sundae: $("screen-sundae"),
+    comets: $("screen-comets")
   };
 
   function later(ms, fn) {
@@ -5035,6 +5036,261 @@
   })();
 
 
+  /* ---------- Comet Drop (16th mode) ----------
+     A plinko PHYSICS toy in outer space (js/comets.js draws it and runs the physics). Tap anywhere to drop a little
+     comet; it tumbles down through seven rows of planets, one scale degree per row (top row 7, bottom row 1), and
+     every bump makes that planet sing its note. Tap a planet itself and it sings at once. Comets that reach the
+     bottom light the numbered sockets of the star nest; fill 1 to 7 and the planets sing 1 2 3 4 5 6 7 up the
+     board. Every note is one of jj's recordings (audio/C4..B4), decoded up front and started the instant of the
+     bump. The scale finale is scheduled on the audio clock. Spoken words are kid-voiced clips in audio/comets/,
+     the cheers are the shared audio/cheers/ clips. */
+  const CM_LINES = ["drop-a-star", "twinkle", "seven-stars"];
+  const CM_CHEERS = ["hooray", "bravo", "wonderful", "yay"];
+  const CM_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let cmRunning = false;
+  let cmGame = null;
+  let cmTimers = [];
+  let cmVoice = null;
+  const cmVoices = {};
+  let cmVoiceLoad = null;
+  let cmLog = [];
+  let cmSaid = [];
+  let cmSrcs = [];
+  let cmBus = null;
+  let cmHints = 0;
+  let cmLastAct = 0;
+  let cmLastNoteAt = {};
+
+  function cmLater(ms, fn) {
+    const id = setTimeout(() => { cmTimers = cmTimers.filter((x) => x !== id); fn(); }, ms);
+    cmTimers.push(id);
+    return id;
+  }
+  function cmClearTimers() { cmTimers.forEach(clearTimeout); cmTimers = []; }
+  function cmStopVoice() {
+    if (!cmVoice || !audioCtx) { cmVoice = null; return; }
+    const { src, gain } = cmVoice;
+    cmVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function cmSay(key) {
+    const buf = cmVoices[key];
+    if (!buf || !audioCtx) return 0;
+    cmStopVoice();
+    cmSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CM_CHEERS.indexOf(key) >= 0 ? CHEER_GAIN : 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      cmVoice = { src, gain, key };
+      src.onended = () => { if (cmVoice && cmVoice.src === src) cmVoice = null; };
+      src.start(0);
+      beat.duck(buf.duration * 1000 + 150);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function cmLoadVoices() {
+    if (cmVoiceLoad) return cmVoiceLoad;
+    cmVoiceLoad = Promise.all(CM_LINES.map(async (k) => {
+      try { cmVoices[k] = await decodeFromUrls(["audio/comets/" + k + ".m4a", "audio/comets/" + k + ".mp3"]); } catch (e) { /* the planets still sing */ }
+    }).concat(CM_CHEERS.map(async (k) => {
+      try { cmVoices[k] = await decodeFromUrls(["audio/cheers/" + k + ".m4a", "audio/cheers/" + k + ".mp3"]); } catch (e) { /* ignore */ }
+    })));
+    return cmVoiceLoad;
+  }
+  async function cmEnsureNotes() {
+    await Promise.all(CM_NOTES.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+  }
+  function cmOut() {
+    if (cmBus && cmBus.context === audioCtx) return cmBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 5;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      cmBus = comp;
+    } catch (e) { cmBus = masterGain; }
+    return cmBus;
+  }
+  function cmFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      v.src.stop(t + 0.07);
+    } catch (e) { /* already stopped */ }
+  }
+  /* one of jj's recordings at an exact audio-clock time (or right now) */
+  function cmStart(id, when, vol) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol;
+      src.connect(gain);
+      gain.connect(cmOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { cmSrcs = cmSrcs.filter((x) => x !== v); };
+      src.start(when);
+      cmSrcs.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function cmStopAll() {
+    if (!audioCtx) { cmSrcs = []; return; }
+    const t = audioCtx.currentTime;
+    cmSrcs.forEach((v) => cmFade(v, t));
+    cmSrcs = [];
+  }
+  /* a planet was bumped: sing its note this instant. Many can ring at once; the oldest fade out. */
+  function cmOnNote(id, deg, vol) {
+    if (!cmRunning || !audioCtx) return;
+    const nowMs = performance.now();
+    if (nowMs - (cmLastNoteAt[id] || 0) < 45) return;
+    cmLastNoteAt[id] = nowMs;
+    cmLastAct = nowMs;
+    const t = audioCtx.currentTime + 0.005;
+    const b = cmStart(id, t, 0.85 * vol);
+    while (cmSrcs.length > 9) cmFade(cmSrcs.shift(), t);
+    cmLog.push({ type: "note", id, deg: deg + 1, at: +t.toFixed(4) });
+    if (cmLog.length > 400) cmLog.splice(0, 200);
+    if (b) beat.duck(Math.min(900, b.duration * 500));
+  }
+  /* the star nest is full: the planets sing 1 2 3 4 5 6 7 up the board on the audio clock, then cheers */
+  function cmOnScale(ids, step, vol) {
+    if (!cmRunning || !audioCtx) return;
+    cmClearTimers(); cmHintLoop();
+    cmStopVoice(); cmStopAll();
+    const t = audioCtx.currentTime + 0.5;
+    ids.forEach((id, i) => cmStart(id, t + i * step, vol));
+    cmLog.push({ type: "scale", notes: ids.slice(), at: +t.toFixed(4), step });
+    beat.duck(ids.length * step * 1000 + 800);
+    cmLater(Math.round((0.5 + ids.length * step) * 1000) + 500, () => {
+      if (!cmRunning) return;
+      const ms = cmSay("seven-stars");
+      cmLater(Math.max(ms, 600) + 250, () => { if (cmRunning) cmSay(CM_CHEERS[Math.floor(Math.random() * CM_CHEERS.length)]); });
+    });
+  }
+  function cmOnWow() {
+    if (!cmRunning || cmVoice) return;
+    cmLater(250, () => { if (cmRunning && !cmVoice) cmSay("twinkle"); });
+  }
+  function cmHintLoop() {
+    cmLater(4000, () => {
+      if (!cmRunning) return;
+      if (performance.now() - cmLastAct > 12000 && cmHints < 3) { cmHints += 1; cmSay("drop-a-star"); cmLastAct = performance.now(); }
+      cmHintLoop();
+    });
+  }
+
+  async function startComets() {
+    if (!window.CometDrop) { console.error("Comet Drop missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await cmEnsureNotes();
+      await Promise.race([cmLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    cmClearTimers();
+    cmLog = []; cmSaid = []; cmHints = 0; cmLastAct = performance.now(); cmLastNoteAt = {};
+    cmRunning = true;
+    showScreen("comets");
+    if (!cmGame) cmGame = window.CometDrop.create($("cm-canvas"), { onNote: cmOnNote, onScale: cmOnScale, onWow: cmOnWow });
+    cmGame.reset();
+    startBeat(BEAT_PLAY);
+    cmGame.start();
+    /* "Drop a star!" and one comet falls by itself to show how it works */
+    cmLater(500, () => { if (cmRunning && !cmGame.state().drops) { cmHints += 1; const ms = cmSay("drop-a-star"); cmLater(Math.max(ms, 600), () => { if (cmRunning && !cmGame.state().drops) cmGame.drop(cmGame.emptyPoint().x); }); } });
+    cmHintLoop();
+  }
+
+  function exitComets() {
+    if (!cmRunning) return;
+    guardMenuClicks();
+    cmRunning = false;
+    cmClearTimers(); cmStopVoice(); cmStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (cmGame) cmGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireComets() {
+    $("mode-comets").addEventListener("click", () => startComets());
+    const cv = $("cm-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!cmRunning || !cmGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      cmGame.down(e.clientX - r.left, e.clientY - r.top);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!cmRunning || !cmGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (cmRunning) cmGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("comets-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitComets(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "comets" || !cmGame || e.repeat) return;
+      if (e.key === "Escape") { exitComets(); return; }
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); cmGame.drop(cmGame.emptyPoint().x + (Math.random() - 0.5) * 200); }
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -5077,6 +5333,12 @@
     const paintPv = () => { try { window.PaintSong.preview(pv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(paintPv);
     window.addEventListener("resize", () => { clearTimeout(paintPv.t); paintPv.t = setTimeout(paintPv, 200); });
+  }
+  if (window.CometDrop) {
+    const cv2 = $("preview-comets");
+    const cometPv = () => { try { window.CometDrop.preview(cv2); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(cometPv);
+    window.addEventListener("resize", () => { clearTimeout(cometPv.t); cometPv.t = setTimeout(cometPv, 200); });
   }
   if (window.SundaeChords) {
     const sv = $("preview-sundae");
@@ -5182,6 +5444,13 @@
     donkeyState: () => ({ running: dgRunning, played: dgLog.slice(), said: dgSaid.slice(), scales: dgScales, voices: Object.keys(dgVoices).length, game: dgGame ? dgGame.state() : null }),
     donkeyPose: (i) => (dgGame ? dgGame.pose(i) : null),
     donkeyFling: (om) => { if (dgGame) dgGame.fling(om); },
+    startComets: () => startComets(),
+    exitComets: () => exitComets(),
+    cometState: () => ({ running: cmRunning, log: cmLog.slice(-60), said: cmSaid.slice(), ringing: cmSrcs.length, voices: Object.keys(cmVoices).length, game: cmGame ? cmGame.state() : null }),
+    cometDrop: (x) => { if (cmGame) cmGame.drop(x); },
+    cometTapDegree: (d) => { if (cmGame) cmGame.tapDegree(d); },
+    cometPlanet: (d, i) => (cmGame ? cmGame.planetCenter(d, i) : null),
+    cometEmpty: () => (cmGame ? cmGame.emptyPoint() : null),
     startSundae: () => startSundae(),
     exitSundae: () => exitSundae(),
     sundaeState: () => ({ running: sdRunning, log: sdLog.slice(), said: sdSaid.slice(), chords: sdChords, ringing: sdSrcs.length, voices: Object.keys(sdVoices).length, game: sdGame ? sdGame.state() : null }),
