@@ -1,8 +1,8 @@
 /* Little Jazz Club (17th mode): real jazz standards played by two friends who take turns, so nothing gets muddy.
    TOOT the trumpet bird plays the TUNE (every tap is the next melody note, in the child's own rhythm), then PLINK
    the piano bear plays the CHORDS (every tap is the next chord of the changes), then BOTH play together one tap at
-   a time, then the whole band plays the eight bars by itself, swung, on the shared beat. Four public-domain
-   standards, one poster each along the top; four big buttons along the bottom jump to any act. Only drawing and
+   a time, then the whole band plays the eight bars by itself, swung, on the shared beat. Twelve public-domain
+   standards, one poster each along the top (four at a time, with an arrow tab for the next four); four big buttons along the bottom jump to any act. Only drawing and
    game logic live here; app.js plays jj's recordings (C4-B4), the cheers and the kid voices. Every melody note is
    labelled with its scale-degree number (1-7, with a flat or sharp where the tune has one), never a solfege name. */
 (function () {
@@ -15,13 +15,22 @@
   var BEAT = 60 / 96;       /* seconds per beat: the same 96 BPM as js/beat.js */
   var SWING = 0.62;         /* where the off-beat eighth lands inside a beat (0.5 straight, 0.667 triplet swing) */
   var BAR_BEATS = 32;
+  var PAGE = 4;             /* posters per page; an arrow tab flips to the next page when there are more songs */
   var ACTS = ["tune", "chords", "both", "band"];
   var ACT_VOICE = { tune: "tap-the-tune", chords: "now-chords", both: "together", band: "band-time" };
   var POSTER = [
     ["#ffb347", "#c2410c"],   /* Saints: New Orleans brass */
     ["#6b5bd6", "#1d1450"],   /* Blackbird: midnight */
     ["#55c1ff", "#1565c0"],   /* Blue Skies */
-    ["#ff9fb8", "#b83a6b"]    /* Tea for Two */
+    ["#ff9fb8", "#b83a6b"],   /* Tea for Two */
+    ["#7be0a5", "#1b8a5a"],   /* Just You, Just Me */
+    ["#ffe066", "#d98e00"],   /* When You're Smiling */
+    ["#ff8fa3", "#c9184a"],   /* Three Little Words */
+    ["#8ecae6", "#1d4e89"],   /* What'll I Do? */
+    ["#a58bff", "#3a1d8f"],   /* The Man I Love */
+    ["#ff6f91", "#7a1f5c"],   /* What Is This Thing Called Love? */
+    ["#9be15d", "#2e7d32"],   /* I Got Rhythm */
+    ["#ffb38a", "#d1495b"]    /* Georgia on My Mind */
   ];
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -49,6 +58,11 @@
     c.beginPath();
     for (var k = 0; k < 8; k++) { var a = rot + k * Math.PI / 4, q = k % 2 ? r * 0.26 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
     c.closePath();
+  }
+  function heart(c, x, y, s) {
+    c.beginPath(); c.moveTo(x, y + s * 0.9);
+    c.bezierCurveTo(x - s * 1.5, y - s * 0.1, x - s * 0.7, y - s * 1.2, x, y - s * 0.4);
+    c.bezierCurveTo(x + s * 0.7, y - s * 1.2, x + s * 1.5, y - s * 0.1, x, y + s * 0.9); c.closePath();
   }
   function star5(c, x, y, r, rot) {
     c.beginPath();
@@ -93,13 +107,13 @@
     var chords = song.chords.map(function (c, i) {
       var hits = [], b = c[0];
       for (var h = 0; h < 8; h++) {
-        if (b > c[0] + c[1] - 1.2) break;
+        if (h > 0 && b > c[0] + c[1] - 1.2) break;
         hits.push({ t: swingT(b), strong: h === 0 });
         b += 2;
       }
       return { i: i, tones: c[3], name: c[2], t: swingT(c[0]), end: swingT(c[0] + c[1]), hits: hits };
     });
-    return { notes: notes, chords: chords, length: swingT(BAR_BEATS), beat: BEAT };
+    return { notes: notes, chords: chords, length: swingT(song.len || BAR_BEATS), beat: BEAT };
   }
   /* the columns of the lanes: one per distinct start time of a note or a chord */
   function columns(song) {
@@ -292,7 +306,58 @@
     c.fillStyle = "#c2335d"; circ(c, x - s * 0.04, y + s * 0.1, s * 0.09); c.fill();
     c.beginPath(); c.moveTo(x - s * 0.1, y - s * 0.22); c.quadraticCurveTo(x - s * 0.2, y - s * 0.38, x - s * 0.08, y - s * 0.5); c.strokeStyle = "rgba(255,255,255,0.8)"; c.lineWidth = 2.4; c.stroke();
   }
-  var ICON = [iconSaints, iconBird, iconSky, iconTea];
+  function iconCouple(c, x, y, s) { /* two friendly faces and a heart */
+    [-1, 1].forEach(function (d) {
+      circ(c, x + d * s * 0.3, y + s * 0.1, s * 0.27); c.fillStyle = d < 0 ? "#ffd9a8" : "#f7c58b"; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+      circ(c, x + d * s * 0.3 - s * 0.08, y + s * 0.06, s * 0.035); circ(c, x + d * s * 0.3 + s * 0.08, y + s * 0.06, s * 0.035); c.fillStyle = INK; c.fill();
+    });
+    heart(c, x, y - s * 0.34, s * 0.2); c.fillStyle = "#ff3d6e"; c.fill(); c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke();
+  }
+  function iconSmile(c, x, y, s) { /* a smiling sun */
+    c.strokeStyle = "#fff3b0"; c.lineWidth = 2.6; c.lineCap = "round";
+    for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4; c.beginPath(); c.moveTo(x + Math.cos(a) * s * 0.42, y + Math.sin(a) * s * 0.42); c.lineTo(x + Math.cos(a) * s * 0.58, y + Math.sin(a) * s * 0.58); c.stroke(); }
+    circ(c, x, y, s * 0.36); c.fillStyle = "#ffd23f"; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    circ(c, x - s * 0.12, y - s * 0.08, s * 0.045); circ(c, x + s * 0.12, y - s * 0.08, s * 0.045); c.fillStyle = INK; c.fill();
+    c.beginPath(); c.arc(x, y + s * 0.02, s * 0.2, 0.25, Math.PI - 0.25); c.lineWidth = 2.4; c.stroke();
+  }
+  function iconWords(c, x, y, s) { /* three little word bubbles */
+    [["#fff", -0.3, 0.2], ["#ffe27a", 0.02, -0.12], ["#bfe3ff", 0.34, 0.2]].forEach(function (b) {
+      var bx = x + b[1] * s, by = y + b[2] * s;
+      rr(c, bx - s * 0.2, by - s * 0.14, s * 0.4, s * 0.28, s * 0.12); c.fillStyle = b[0]; c.fill(); c.lineWidth = 1.8; c.strokeStyle = INK; c.stroke();
+      c.beginPath(); c.moveTo(bx - s * 0.08, by + s * 0.14); c.lineTo(bx - s * 0.14, by + s * 0.26); c.lineTo(bx + s * 0.04, by + s * 0.14); c.closePath(); c.fillStyle = b[0]; c.fill(); c.stroke();
+      c.fillStyle = INK; for (var k = -1; k <= 1; k++) { circ(c, bx + k * s * 0.09, by, s * 0.028); c.fill(); }
+    });
+  }
+  function iconThought(c, x, y, s) { /* a thought cloud with a question mark */
+    c.fillStyle = "#fff";
+    circ(c, x - s * 0.22, y - s * 0.05, s * 0.2); c.fill(); circ(c, x + s * 0.02, y - s * 0.18, s * 0.26); c.fill(); circ(c, x + s * 0.26, y - s * 0.02, s * 0.2); c.fill();
+    rr(c, x - s * 0.4, y - s * 0.08, s * 0.8, s * 0.26, s * 0.12); c.fill();
+    circ(c, x - s * 0.26, y + s * 0.34, s * 0.07); c.fill(); circ(c, x - s * 0.38, y + s * 0.5, s * 0.04); c.fill();
+    text(c, "?", x, y - s * 0.02, s * 0.5, "#1d4e89", null);
+  }
+  function iconHat(c, x, y, s) { /* a top hat with a ribbon */
+    ell(c, x, y + s * 0.3, s * 0.52, s * 0.14); c.fillStyle = "#241a3a"; c.fill(); c.lineWidth = 2; c.strokeStyle = "rgba(255,255,255,0.6)"; c.stroke();
+    rr(c, x - s * 0.3, y - s * 0.34, s * 0.6, s * 0.66, s * 0.06); c.fillStyle = "#241a3a"; c.fill(); c.stroke();
+    c.fillStyle = "#ff4d6a"; c.fillRect(x - s * 0.3, y + s * 0.1, s * 0.6, s * 0.14);
+  }
+  function iconLove(c, x, y, s) { /* a heart with a question mark */
+    heart(c, x, y - s * 0.08, s * 0.42); c.fillStyle = "#ff3d6e"; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    text(c, "?", x, y - s * 0.06, s * 0.46, "#fff", INK);
+  }
+  function iconDrum(c, x, y, s) { /* a snare drum and two sticks */
+    c.strokeStyle = "#f3d9a4"; c.lineWidth = 3; c.lineCap = "round";
+    c.beginPath(); c.moveTo(x - s * 0.1, y - s * 0.1); c.lineTo(x - s * 0.5, y - s * 0.5); c.moveTo(x + s * 0.1, y - s * 0.1); c.lineTo(x + s * 0.5, y - s * 0.5); c.stroke();
+    rr(c, x - s * 0.42, y - s * 0.06, s * 0.84, s * 0.46, s * 0.05); c.fillStyle = "#ffe9a8"; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    ell(c, x, y - s * 0.06, s * 0.42, s * 0.12); c.fillStyle = "#fffdf4"; c.fill(); c.stroke();
+    c.fillStyle = "#e23b2f"; for (var k = 0; k < 4; k++) { c.beginPath(); c.moveTo(x - s * 0.42 + s * 0.21 * k, y + s * 0.4); c.lineTo(x - s * 0.315 + s * 0.21 * k, y + s * 0.02); c.lineTo(x - s * 0.21 + s * 0.21 * k, y + s * 0.4); c.closePath(); c.fill(); }
+  }
+  function iconPeach(c, x, y, s) { /* a Georgia peach */
+    circ(c, x - s * 0.1, y + s * 0.08, s * 0.34); c.fillStyle = "#ffb07a"; c.fill();
+    circ(c, x + s * 0.12, y + s * 0.08, s * 0.34); c.fillStyle = "#ff9a6a"; c.fill();
+    c.lineWidth = 2; c.strokeStyle = INK; c.beginPath(); c.arc(x - s * 0.1, y + s * 0.08, s * 0.34, 0.9, 5.4); c.stroke(); c.beginPath(); c.arc(x + s * 0.12, y + s * 0.08, s * 0.34, -2.2, 2.2); c.stroke();
+    ell(c, x + s * 0.18, y - s * 0.32, s * 0.2, s * 0.09, -0.5); c.fillStyle = "#4caf50"; c.fill(); c.lineWidth = 1.8; c.stroke();
+  }
+  var ICON = [iconSaints, iconBird, iconSky, iconTea, iconCouple, iconSmile, iconWords, iconThought, iconHat, iconLove, iconDrum, iconPeach];
 
   function iconAct(c, act, x, y, s, col) {
     c.save(); c.lineJoin = "round"; c.lineCap = "round";
@@ -319,7 +384,7 @@
     var ctx = canvas.getContext("2d"), dpr = 1;
     var st = {
       running: false, raf: 0, last: 0, w: 0, h: 0, L: null, bg: null,
-      song: 0, act: "tune", pos: 0, melOn: [], chOn: [], done: songs.map(function () { return {}; }),
+      song: 0, page: 0, act: "tune", pos: 0, melOn: [], chOn: [], done: songs.map(function () { return {}; }),
       trans: null, sched: [], hints: { tune: 0, chords: 0, both: 0, band: 0 }, lastAct: 0, begun: 0,
       toot: { play: 0, valve: 0, note: 0 }, plink: { play: 0, lit: [], litAt: 0, name: "" },
       bubbles: [], parts: [], conf: [], band: null, steps: 0, bandsPlayed: 0, rects: {}
@@ -373,10 +438,10 @@
 
     /* positions of the columns inside the lane panel */
     function lanePos() {
-      var L = st.L, P = L.lanes, s = song(), rows = P.rows, rowBeats = BAR_BEATS / rows, i;
+      var L = st.L, P = L.lanes, s = song(), rows = P.rows, rowBeats = BAR_BEATS / rows, lead = (s.len || BAR_BEATS) - BAR_BEATS, i;
       var perRow = [], maxc = 1;
       for (i = 0; i < rows; i++) perRow.push(0);
-      s.cols.forEach(function (col) { var r = Math.min(rows - 1, Math.floor(col.b / rowBeats)); col.row = r; col.idx = perRow[r]++; });
+      s.cols.forEach(function (col) { var r = col.b < lead + rowBeats ? 0 : Math.min(rows - 1, 1 + Math.floor((col.b - lead - rowBeats) / rowBeats)); col.row = r; col.idx = perRow[r]++; });
       perRow.forEach(function (n) { if (n > maxc) maxc = n; });
       var padX = 12, cw = (P.w - 2 * padX) / maxc, rh = (P.h - 8) / rows;
       var melH = rh * 0.6, chH = rh * 0.34;
@@ -403,6 +468,7 @@
     }
     function selectSong(i, voice) {
       st.song = (i + songs.length) % songs.length;
+      st.page = Math.floor(st.song / PAGE);
       goAct("tune", voice);
       if (cb.song) cb.song(st.song);
     }
@@ -492,6 +558,10 @@
     function down(x, y) {
       var r = st.rects, k;
       st.lastAct = performance.now();
+      var pm = r.postmore;
+      if (pm && songs.length > PAGE && x >= pm.x && x <= pm.x + pm.w && y >= pm.y && y <= pm.y + pm.h) {
+        selectSong(((st.page + 1) % Math.ceil(songs.length / PAGE)) * PAGE, true); st.lastAct = performance.now(); return "postmore";
+      }
       for (k = 0; k < songs.length; k++) { var p = r["post" + k]; if (p && x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) { selectSong(k, k !== st.song); st.lastAct = performance.now(); return "post" + k; } }
       for (k = 0; k < ACTS.length; k++) {
         var b = r["btn" + ACTS[k]];
@@ -570,9 +640,11 @@
       c.restore();
     }
     function drawPosters(c, now) {
-      var L = st.L, P = L.post, n = songs.length, pw = (P.w - P.gap * (n - 1)) / n, k;
-      for (k = 0; k < n; k++) {
-        var x = P.x + k * (pw + P.gap), sel = k === st.song, y = P.y - (sel ? 0 : -3), h = P.h - (sel ? 0 : 3);
+      var L = st.L, P = L.post, n = songs.length, paged = n > PAGE, slots = Math.min(n, PAGE), aw = paged ? (L.portrait ? 38 : 54) : 0;
+      var pw = (P.w - aw - (paged ? P.gap : 0) - P.gap * (slots - 1)) / slots, k, first = st.page * PAGE, last = Math.min(n, first + PAGE);
+      for (k = 0; k < n; k++) delete st.rects["post" + k];
+      for (k = first; k < last; k++) {
+        var x = P.x + (k - first) * (pw + P.gap), sel = k === st.song, y = P.y - (sel ? 0 : -3), h = P.h - (sel ? 0 : 3);
         st.rects["post" + k] = { x: x, y: P.y, w: pw, h: P.h };
         c.save();
         if (sel) { c.shadowColor = "#ffd24d"; c.shadowBlur = 14; }
@@ -585,7 +657,7 @@
         if (L.portrait) {
           var isz2 = h * 0.4;
           c.save(); c.globalAlpha = sel ? 1 : 0.85; ICON[k](c, x + pw * 0.5, y + h * 0.3, isz2); c.restore();
-          fitText(c, songs[k].short, x + pw * 0.5, y + h * 0.64, pw - 8, 13, "#fff", INK, 8);
+          fitText(c, songs[k].short, x + pw * 0.5, y + h * 0.64, pw - 6, 13, "#fff", INK, 8);
           fitText(c, songs[k].year, x + pw * 0.5, y + h * 0.88, pw - 10, 10, "rgba(255,255,255,0.88)", INK, 8);
         } else {
           var isz = Math.min(h * 0.46, pw * 0.3);
@@ -594,6 +666,19 @@
           fitText(c, songs[k].year, x + pw * 0.6, y + h * 0.7, pw * 0.5, Math.min(h * 0.24, 13), "rgba(255,255,255,0.88)", INK, 8);
         }
         if (cnt === 4) { star5(c, x + pw - 12, y + 12, 9, 0); c.fillStyle = "#ffd24d"; c.fill(); c.lineWidth = 1.5; c.strokeStyle = INK; c.stroke(); }
+      }
+      if (paged) { /* the arrow tab: the next four songs, with a dot for each page */
+        var ax = P.x + P.w - aw, pages = Math.ceil(n / PAGE), pu = 0.5 + 0.5 * Math.sin(now / 1000 * 4);
+        st.rects.postmore = { x: ax, y: P.y, w: aw, h: P.h };
+        c.save();
+        rr(c, ax, P.y, aw, P.h, 14);
+        var ag = c.createLinearGradient(ax, P.y, ax, P.y + P.h); ag.addColorStop(0, "#5a46b8"); ag.addColorStop(1, "#2a1d68");
+        c.fillStyle = ag; c.fill(); c.lineWidth = 2.5; c.strokeStyle = "rgba(255,226,122,0.75)"; c.stroke();
+        var cx = ax + aw / 2, cy = P.y + P.h * 0.4, sz = Math.min(aw * 0.26, 13) * (1 + pu * 0.12);
+        c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = Math.max(4, sz * 0.5); c.strokeStyle = "#ffe27a";
+        c.beginPath(); c.moveTo(cx - sz * 0.45, cy - sz); c.lineTo(cx + sz * 0.55, cy); c.lineTo(cx - sz * 0.45, cy + sz); c.stroke();
+        for (var d = 0; d < pages; d++) { circ(c, cx + (d - (pages - 1) / 2) * 11, P.y + P.h * 0.82, d === st.page ? 4 : 3); c.fillStyle = d === st.page ? "#ffe27a" : "rgba(255,255,255,0.45)"; c.fill(); }
+        c.restore();
       }
     }
     function drawButtons(c, now) {
@@ -728,7 +813,7 @@
       st.raf = requestAnimationFrame(frame);
     }
     function reset() {
-      clearSched(); st.song = 0; st.act = "tune"; st.pos = 0; st.band = null; st.bubbles = []; st.parts = []; st.conf = [];
+      clearSched(); st.song = 0; st.page = 0; st.act = "tune"; st.pos = 0; st.band = null; st.bubbles = []; st.parts = []; st.conf = [];
       st.done = songs.map(function () { return {}; }); st.hints = { tune: 0, chords: 0, both: 0, band: 0 }; st.steps = 0; st.bandsPlayed = 0;
       st.toot = { play: 0, valve: 0, note: 0 }; st.plink = { play: 0, lit: [], litAt: 0, name: "" }; st.lastAct = performance.now();
       resetPass();
