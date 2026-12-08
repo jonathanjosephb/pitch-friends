@@ -1,0 +1,35 @@
+/* ===== Twin Eggs: an ear-memory meadow of eggs, drawn on one canvas (js/twineggs.js). Tap an egg and its chick
+   sings; find the egg that sings the same note. ===== */
+.screen.twins {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: #8fd45f;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.screen.twins.active { display: block; }
+.te-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.twins-exit { color: #5a3a20; background: rgba(255, 255, 255, 0.7); border: 1.5px solid rgba(90, 58, 32, 0.6); opacity: 0.95; }
+
+/* menu card: a sunny meadow */
+.mode-card.mode-twins {
+  position: relative;
+  color: #4a2d15;
+  border: 4px solid #4a8f2e;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 85% 18%, rgba(255, 244, 170, 0.9), transparent 38%),
+    linear-gradient(170deg, #d6f1ff, #c8efa6);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.55), 0 10px 18px rgba(60, 110, 40, 0.35);
+}
+.mode-twins .mode-title { color: #c2542a; text-shadow: 0 2px 0 #fff7d6, 0 0 10px rgba(255, 255, 255, 0.9); }
+.mode-twins .mode-letters { color: #4a2d15; text-shadow: 0 1px 1px rgba(255, 255, 255, 0.8); }
+.twins-preview { display: block; height: 84px; background: rgba(255, 255, 255, 0.35); border-radius: 10px; overflow: hidden; }
+.twins-preview canvas { display: block; width: 100%; height: 100%; }

@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7f";
+  const APP_VERSION = "7g";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -100,7 +100,8 @@
     glass: $("screen-glass"),
     sundae: $("screen-sundae"),
     comets: $("screen-comets"),
-    jazz: $("screen-jazz")
+    jazz: $("screen-jazz"),
+    twins: $("screen-twins")
   };
 
   function later(ms, fn) {
@@ -5562,6 +5563,254 @@
   })();
 
 
+  /* ---------- Twin Eggs (18th mode) ----------
+     An ear-memory game (js/twineggs.js draws it and decides what each tap means). Every egg in the meadow hides a
+     chick that sings one of jj's notes; tap an egg and its chick sings, tap a second egg and if it sings the same
+     note the two are twins (they sing it together and stay out), if not they tuck back in. Tap an open chick to hear
+     its note again. Each level has more twin pairs and closer notes; when all the twins are out they sing their
+     notes up the meadow, lowest to highest, while the scale-degree numbers light up. Every note is one of jj's
+     recordings (audio/C4..B4), decoded up front and started on the tap; only one note rings at a time so the ear can
+     compare. Spoken words are kid-voiced clips in audio/twins/, the cheers are the shared audio/cheers/ clips.
+     No drum beat on purpose: the child is listening for pitch. */
+  const TE_LINES = ["tap-an-egg", "find-the-twin", "twins", "all-found"];
+  const TE_CHEERS = ["hooray", "bravo", "wonderful", "yay", "hurrah", "well-done"];
+  const TE_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let teRunning = false;
+  let teGame = null;
+  let teTimers = [];
+  let teVoice = null;
+  const teVoices = {};
+  let teVoiceLoad = null;
+  let teLog = [];
+  let teSaid = [];
+  let teSrcs = [];
+  let teBus = null;
+  let teHints = 0;
+
+  function teLater(ms, fn) {
+    const id = setTimeout(() => { teTimers = teTimers.filter((x) => x !== id); fn(); }, ms);
+    teTimers.push(id);
+    return id;
+  }
+  function teClearTimers() { teTimers.forEach(clearTimeout); teTimers = []; }
+  function teStopVoice() {
+    if (!teVoice || !audioCtx) { teVoice = null; return; }
+    const { src, gain } = teVoice;
+    teVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function teSay(key) {
+    const buf = teVoices[key];
+    if (!buf || !audioCtx) return 0;
+    teStopVoice();
+    teSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = TE_CHEERS.indexOf(key) >= 0 ? CHEER_GAIN : 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      teVoice = { src, gain, key };
+      src.onended = () => { if (teVoice && teVoice.src === src) teVoice = null; };
+      src.start(0);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function teLoadVoices() {
+    if (teVoiceLoad) return teVoiceLoad;
+    teVoiceLoad = Promise.all(TE_LINES.map(async (k) => {
+      try { teVoices[k] = await decodeFromUrls(["audio/twins/" + k + ".m4a", "audio/twins/" + k + ".mp3"]); } catch (e) { /* the chicks still sing */ }
+    }).concat(TE_CHEERS.map(async (k) => {
+      try { teVoices[k] = await decodeFromUrls(["audio/cheers/" + k + ".m4a", "audio/cheers/" + k + ".mp3"]); } catch (e) { /* ignore */ }
+    })));
+    return teVoiceLoad;
+  }
+  async function teEnsureNotes() {
+    await Promise.all(TE_NOTES.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+  }
+  function teOut() {
+    if (teBus && teBus.context === audioCtx) return teBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 5;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      teBus = comp;
+    } catch (e) { teBus = masterGain; }
+    return teBus;
+  }
+  function teFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      v.src.stop(t + 0.07);
+    } catch (e) { /* already stopped */ }
+  }
+  function teStart(id, when, vol) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol;
+      src.connect(gain);
+      gain.connect(teOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { teSrcs = teSrcs.filter((x) => x !== v); };
+      src.start(when);
+      teSrcs.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function teStopAll() {
+    if (!audioCtx) { teSrcs = []; return; }
+    const t = audioCtx.currentTime;
+    teSrcs.forEach((v) => teFade(v, t));
+    teSrcs = [];
+  }
+  /* an egg opened (or a chick was tapped again): its note sings now, and the one before it stops so the ear can compare */
+  function teOnNote(id, deg, vol, kind) {
+    if (!teRunning || !audioCtx) return;
+    teStopVoice(); teStopAll();
+    const t = audioCtx.currentTime + 0.005;
+    teStart(id, t, 0.9 * vol);
+    teLog.push({ type: "note", kind, id, deg: deg + 1, at: +t.toFixed(4) });
+    if (teLog.length > 300) teLog.splice(0, 150);
+  }
+  /* twins found: they sing their note together once more, and the first pair of each level gets a "Twins!" */
+  function teOnMatch(deg, first, last) {
+    if (!teRunning || !audioCtx) return;
+    teStopAll();
+    const t = audioCtx.currentTime + 0.005;
+    teStart(TE_NOTES[deg], t, 1.0);
+    teLog.push({ type: "match", id: TE_NOTES[deg], deg: deg + 1, first, last, at: +t.toFixed(4) });
+    if (first && !last) teLater(1100, () => { if (teRunning && !teVoice) teSay("twins"); });
+  }
+  /* all twins are out: they sing up the meadow, lowest to highest, on the audio clock, then "All the twins!" and a cheer */
+  function teOnWin(degs, step) {
+    if (!teRunning || !audioCtx) return;
+    teClearTimers(); teStopVoice(); teStopAll();
+    const t = audioCtx.currentTime + 0.55;
+    degs.forEach((d, i) => teStart(TE_NOTES[d], t + i * step, 0.95));
+    teLog.push({ type: "win", notes: degs.map((d) => TE_NOTES[d]), at: +t.toFixed(4), step });
+    teLater(Math.round((0.55 + degs.length * step) * 1000) + 700, () => {
+      if (!teRunning) return;
+      const ms = teSay("all-found");
+      teLater(Math.max(ms, 700) + 200, () => { if (teRunning) teSay(TE_CHEERS[Math.floor(Math.random() * TE_CHEERS.length)]); });
+    });
+  }
+  function teOnSkip() { teClearTimers(); teStopVoice(); teStopAll(); }
+  function teOnHint() {
+    if (!teRunning || teVoice || teHints >= 6) return;
+    teHints += 1;
+    teSay("find-the-twin");
+  }
+  function teOnLevel(level) {
+    teLog.push({ type: "level", level: level + 1 });
+    if (level === 0 && teHints === 0) teLater(700, () => { if (teRunning && teGame && !teGame.state().taps) teSay("tap-an-egg"); });
+  }
+
+  async function startTwins() {
+    if (!window.TwinEggs) { console.error("Twin Eggs missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await teEnsureNotes();
+      await Promise.race([teLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    teClearTimers();
+    if (beat.isOn()) beat.stop(true);
+    teLog = []; teSaid = []; teHints = 0;
+    teRunning = true;
+    showScreen("twins");
+    if (!teGame) teGame = window.TwinEggs.create($("te-canvas"), { onNote: teOnNote, onMatch: teOnMatch, onWin: teOnWin, onSkip: teOnSkip, onHint: teOnHint, onLevel: teOnLevel });
+    teGame.start();
+    teGame.reset();
+  }
+
+  function exitTwins() {
+    if (!teRunning) return;
+    guardMenuClicks();
+    teRunning = false;
+    teClearTimers(); teStopVoice(); teStopAll();
+    stopSound();
+    if (teGame) teGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireTwins() {
+    $("mode-twins").addEventListener("click", () => startTwins());
+    const cv = $("te-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!teRunning || !teGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      teGame.down(e.clientX - r.left, e.clientY - r.top);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!teRunning || !teGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (teRunning) teGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("twins-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitTwins(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "twins" || !teGame || e.repeat) return;
+      if (e.key === "Escape") exitTwins();
+    });
+  })();
+
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -5616,6 +5865,12 @@
     const jazzPv = () => { try { window.JazzClub.preview(jv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(jazzPv);
     window.addEventListener("resize", () => { clearTimeout(jazzPv.t); jazzPv.t = setTimeout(jazzPv, 200); });
+  }
+  if (window.TwinEggs) {
+    const tv = $("preview-twins");
+    const twinsPv = () => { try { window.TwinEggs.preview(tv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(twinsPv);
+    window.addEventListener("resize", () => { clearTimeout(twinsPv.t); twinsPv.t = setTimeout(twinsPv, 200); });
   }
   if (window.SundaeChords) {
     const sv = $("preview-sundae");
@@ -5737,6 +5992,12 @@
     jazzStagePoint: () => (jzGame ? jzGame.stagePoint() : null),
     jazzSong: (i) => { if (jzGame) jzGame.selectSong(i); },
     jazzAct: (a) => { if (jzGame) jzGame.goAct(a); },
+    startTwins: () => startTwins(),
+    exitTwins: () => exitTwins(),
+    twinState: () => ({ running: teRunning, log: teLog.slice(-60), said: teSaid.slice(), ringing: teSrcs.length, voices: Object.keys(teVoices).length, game: teGame ? teGame.state() : null }),
+    twinDown: (x, y) => (teGame ? teGame.down(x, y) : null),
+    twinEgg: (i) => (teGame ? teGame.eggCenter(i) : null),
+    twinSkip: () => { if (teGame) teGame.skip(); },
     startSundae: () => startSundae(),
     exitSundae: () => exitSundae(),
     sundaeState: () => ({ running: sdRunning, log: sdLog.slice(), said: sdSaid.slice(), chords: sdChords, ringing: sdSrcs.length, voices: Object.keys(sdVoices).length, game: sdGame ? sdGame.state() : null }),
