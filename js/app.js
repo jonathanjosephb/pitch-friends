@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7h";
+  const APP_VERSION = "7i";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -101,7 +101,8 @@
     sundae: $("screen-sundae"),
     comets: $("screen-comets"),
     jazz: $("screen-jazz"),
-    twins: $("screen-twins")
+    twins: $("screen-twins"),
+    stars: $("screen-stars")
   };
 
   function later(ms, fn) {
@@ -5811,6 +5812,263 @@
   })();
 
 
+  /* ---------- Star Weavers (19th mode) ----------
+     Connect-the-stars (js/starweavers.js draws it and decides what each tap means). A night sky of big numbered
+     glowing dots; every dot is one of jj's notes (its colour is that note's colour) and it sings the moment it is
+     tapped. Tap the glowing next dot (or drag a finger through it) and a ribbon of light weaves over to it; connect
+     the last dot and the line-drawing closes, flashes and comes alive as a little star creature that sings the tune it
+     was drawn with (Mary Had a Little Lamb, Twinkle, Ode to Joy, Row Row Row Your Boat, Frere Jacques; first notes of each),
+     one note per beat of the shared 96 BPM beat (js/beat.js, ducked under the notes), on the audio clock. Tap the
+     creature and it sings again at once. A tap on any dot plays its note and cuts the one before. Every note is one of
+     jj's recordings (audio/C4..B4); spoken words are kid-voiced clips in audio/stars/, cheers are audio/cheers/. */
+  const SW_LINES = ["connect-the-stars", "it-is-alive", "next-one"];
+  const SW_CHEERS = ["hooray", "bravo", "wonderful", "yay", "hurrah", "well-done"];
+  const SW_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let swRunning = false;
+  let swGame = null;
+  let swTimers = [];
+  let swVoice = null;
+  const swVoices = {};
+  let swVoiceLoad = null;
+  let swLog = [];
+  let swSaid = [];
+  let swSrcs = [];
+  let swBus = null;
+  let swHints = 0;
+
+  function swLater(ms, fn) {
+    const id = setTimeout(() => { swTimers = swTimers.filter((x) => x !== id); fn(); }, ms);
+    swTimers.push(id);
+    return id;
+  }
+  function swClearTimers() { swTimers.forEach(clearTimeout); swTimers = []; }
+  function swStopVoice() {
+    if (!swVoice || !audioCtx) { swVoice = null; return; }
+    const { src, gain } = swVoice;
+    swVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function swSay(key) {
+    const buf = swVoices[key];
+    if (!buf || !audioCtx) return 0;
+    swStopVoice();
+    swSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = SW_CHEERS.indexOf(key) >= 0 ? CHEER_GAIN : 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      swVoice = { src, gain, key };
+      src.onended = () => { if (swVoice && swVoice.src === src) swVoice = null; };
+      src.start(0);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function swLoadVoices() {
+    if (swVoiceLoad) return swVoiceLoad;
+    swVoiceLoad = Promise.all(SW_LINES.map(async (k) => {
+      try { swVoices[k] = await decodeFromUrls(["audio/stars/" + k + ".m4a", "audio/stars/" + k + ".mp3"]); } catch (e) { /* the stars still sing */ }
+    }).concat(SW_CHEERS.map(async (k) => {
+      try { swVoices[k] = await decodeFromUrls(["audio/cheers/" + k + ".m4a", "audio/cheers/" + k + ".mp3"]); } catch (e) { /* ignore */ }
+    })));
+    return swVoiceLoad;
+  }
+  async function swEnsureNotes() {
+    await Promise.all(SW_NOTES.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+  }
+  function swOut() {
+    if (swBus && swBus.context === audioCtx) return swBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 5;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      swBus = comp;
+    } catch (e) { swBus = masterGain; }
+    return swBus;
+  }
+  function swFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      v.src.stop(t + 0.07);
+    } catch (e) { /* already stopped */ }
+  }
+  /* one of jj's recordings, started at `when` on the audio clock; if `cutAt` is given it fades out there so a tune stays one voice */
+  function swStart(id, when, vol, cutAt) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol;
+      src.connect(gain);
+      gain.connect(swOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { swSrcs = swSrcs.filter((x) => x !== v); };
+      src.start(when);
+      if (cutAt) {
+        gain.gain.setValueAtTime(vol, cutAt - 0.05);
+        gain.gain.linearRampToValueAtTime(0, cutAt + 0.04);
+        src.stop(cutAt + 0.06);
+      }
+      swSrcs.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function swStopAll() {
+    if (!audioCtx) { swSrcs = []; return; }
+    const t = audioCtx.currentTime;
+    swSrcs.forEach((v) => swFade(v, t));
+    swSrcs = [];
+  }
+  /* a star was tapped: its note sings now and the one before it stops */
+  function swOnNote(id, deg, vol, kind) {
+    if (!swRunning || !audioCtx) return;
+    swClearTimers(); swStopVoice(); swStopAll();
+    const t = audioCtx.currentTime + 0.005;
+    const b = swStart(id, t, 0.92 * vol);
+    if (b) beat.duck(Math.min(900, b.duration * 500));
+    swLog.push({ type: "note", kind, id, deg: deg + 1, at: +t.toFixed(4) });
+    if (swLog.length > 300) swLog.splice(0, 150);
+  }
+  /* the creature sings its tune: one note per beat on the audio clock, each one cutting the one before */
+  function swOnSing(degs, step, delay, first) {
+    if (!swRunning || !audioCtx) return;
+    swClearTimers(); swStopVoice(); swStopAll();
+    const t0 = audioCtx.currentTime + delay;
+    degs.forEach((d, i) => { swStart(SW_NOTES[d], t0 + i * step, 1.0, i < degs.length - 1 ? t0 + (i + 1) * step : 0); });
+    beat.duck(Math.round((delay + degs.length * step + 0.8) * 1000));
+    swLog.push({ type: "sing", first, notes: degs.map((d) => SW_NOTES[d]), starts: degs.map((d, i) => +(t0 + i * step).toFixed(3)), at: +t0.toFixed(4), step });
+    if (first) {
+      const wait = Math.round((delay + degs.length * step + 0.7) * 1000);
+      swLater(wait, () => {
+        if (!swRunning) return;
+        const ms = swSay("it-is-alive");
+        swLater(Math.max(ms, 600) + 150, () => { if (swRunning) swSay(SW_CHEERS[Math.floor(Math.random() * SW_CHEERS.length)]); });
+      });
+    }
+  }
+  function swOnSkip() { swClearTimers(); swStopVoice(); swStopAll(); }
+  function swOnHint() {
+    if (!swRunning || swVoice || swHints >= 5) return;
+    swHints += 1;
+    swSay("connect-the-stars");
+  }
+  function swOnPicture(idx, first) {
+    swLog.push({ type: "picture", idx });
+    if (first && swHints === 0) swLater(800, () => { if (swRunning && swGame && !swGame.state().taps) swSay("connect-the-stars"); });
+    else if (!first) swLater(150, () => { if (swRunning && !swVoice && swGame && !swGame.state().ptaps) swSay("next-one"); });
+  }
+
+  async function startStars() {
+    if (!window.StarWeavers) { console.error("Star Weavers missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await swEnsureNotes();
+      await Promise.race([swLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    swClearTimers();
+    swLog = []; swSaid = []; swHints = 0;
+    swRunning = true;
+    showScreen("stars");
+    if (!swGame) swGame = window.StarWeavers.create($("sw-canvas"), { onNote: swOnNote, onSing: swOnSing, onSkip: swOnSkip, onHint: swOnHint, onPicture: swOnPicture });
+    swGame.start();
+    swGame.reset(0);
+    startBeat(BEAT_PLAY);
+  }
+
+  function exitStars() {
+    if (!swRunning) return;
+    guardMenuClicks();
+    swRunning = false;
+    swClearTimers(); swStopVoice(); swStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (swGame) swGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireStars() {
+    $("mode-stars").addEventListener("click", () => startStars());
+    const cv = $("sw-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!swRunning || !swGame) return;
+      e.preventDefault();
+      resumeCtx();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const r = cv.getBoundingClientRect();
+      swGame.down(e.clientX - r.left, e.clientY - r.top);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!swRunning || !swGame || !(e.buttons || e.pointerType === "touch")) return;
+      const r = cv.getBoundingClientRect();
+      swGame.move(e.clientX - r.left, e.clientY - r.top);
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!swRunning || !swGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (swRunning) swGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("stars-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitStars(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "stars" || !swGame || e.repeat) return;
+      if (e.key === "Escape") exitStars();
+    });
+  })();
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -5865,6 +6123,12 @@
     const jazzPv = () => { try { window.JazzClub.preview(jv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(jazzPv);
     window.addEventListener("resize", () => { clearTimeout(jazzPv.t); jazzPv.t = setTimeout(jazzPv, 200); });
+  }
+  if (window.StarWeavers) {
+    const sv = $("preview-stars");
+    const starsPv = () => { try { window.StarWeavers.preview(sv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(starsPv);
+    window.addEventListener("resize", () => { clearTimeout(starsPv.t); starsPv.t = setTimeout(starsPv, 200); });
   }
   if (window.TwinEggs) {
     const tv = $("preview-twins");
@@ -5992,6 +6256,15 @@
     jazzStagePoint: () => (jzGame ? jzGame.stagePoint() : null),
     jazzSong: (i) => { if (jzGame) jzGame.selectSong(i); },
     jazzAct: (a) => { if (jzGame) jzGame.goAct(a); },
+    startStars: () => startStars(),
+    exitStars: () => exitStars(),
+    starState: () => ({ running: swRunning, log: swLog.slice(-60), said: swSaid.slice(), ringing: swSrcs.length, voices: Object.keys(swVoices).length, game: swGame ? swGame.state() : null }),
+    starDown: (x, y) => (swGame ? swGame.down(x, y) : null),
+    starMove: (x, y) => (swGame ? swGame.move(x, y) : null),
+    starDot: (k) => (swGame ? swGame.dotPoint(k) : null),
+    starBody: () => (swGame ? swGame.bodyPoint() : null),
+    starNextBtn: () => (swGame ? swGame.nextPoint() : null),
+    starGoto: (i) => { if (swGame) swGame.goto(i); },
     startTwins: () => startTwins(),
     exitTwins: () => exitTwins(),
     twinState: () => ({ running: teRunning, log: teLog.slice(-60), said: teSaid.slice(), ringing: teSrcs.length, voices: Object.keys(teVoices).length, game: teGame ? teGame.state() : null }),
