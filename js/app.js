@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7i";
+  const APP_VERSION = "7j";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -102,7 +102,8 @@
     comets: $("screen-comets"),
     jazz: $("screen-jazz"),
     twins: $("screen-twins"),
-    stars: $("screen-stars")
+    stars: $("screen-stars"),
+    lily: $("screen-lily")
   };
 
   function later(ms, fn) {
@@ -6069,6 +6070,230 @@
     });
   })();
 
+  /* ---------- Lily Pad Loop (20th mode) ----------
+     A looping sequencer as a night pond (js/lilyloop.js draws it). Eight lily pads in a ring, a dragonfly flies round on the
+     shared 96 BPM beat, one pad per beat (the loop clock starts together with js/beat.js, so every pad lands on a beat), and each
+     frog it passes sings its note: jj's recordings (audio/C4..B4) started on the audio clock a little ahead of time, each one
+     cutting the one before so the tune stays one voice. Tap a pad: its frog switches at once to the next note and sings it (the
+     loop keeps going and plays the new note next lap). Tap the lotus: a surprise tune fills the ring. Cheers are audio/cheers/. */
+  const LP_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  const LP_CHEERS = ["hooray", "bravo", "wonderful", "yay", "hurrah", "well-done"];
+  const LP_STEP = 60 / 96;
+  let lpRunning = false;
+  let lpGame = null;
+  let lpT0 = null;
+  let lpNext = 0;
+  let lpTimer = 0;
+  let lpSrcs = [];
+  let lpPrev = null;
+  let lpBus = null;
+  let lpLog = [];
+  let lpCheer = null;
+  const lpVoices = {};
+  let lpVoiceLoad = null;
+
+  function lpOut() {
+    if (lpBus && lpBus.context === audioCtx) return lpBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      lpBus = comp;
+    } catch (e) { lpBus = masterGain; }
+    return lpBus;
+  }
+  function lpFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      v.src.stop(t + 0.07);
+    } catch (e) { /* already stopped */ }
+  }
+  /* start a note at "when"; the previous note of the loop fades out right there so only one frog sings at a time */
+  function lpStart(id, when, vol) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      if (lpPrev) lpFade(lpPrev, when);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol;
+      src.connect(gain);
+      gain.connect(lpOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { lpSrcs = lpSrcs.filter((x) => x !== v); };
+      src.start(when);
+      lpSrcs.push(v);
+      lpPrev = v;
+      return buf;
+    } catch (e) { return null; }
+  }
+  function lpStopAll() {
+    if (!audioCtx) { lpSrcs = []; lpPrev = null; return; }
+    const t = audioCtx.currentTime;
+    lpSrcs.forEach((v) => lpFade(v, t));
+    lpSrcs = []; lpPrev = null;
+  }
+  function lpTick() {
+    if (!lpRunning || !audioCtx || !lpGame || lpT0 == null) return;
+    if (audioCtx.state !== "running") return;
+    const ahead = audioCtx.currentTime + 0.18;
+    if (lpNext * LP_STEP + lpT0 < audioCtx.currentTime - 0.05) lpNext = Math.ceil((audioCtx.currentTime - lpT0) / LP_STEP);
+    while (lpT0 + lpNext * LP_STEP < ahead) {
+      const slot = lpNext % 8;
+      const deg = lpGame.slots()[slot];
+      const when = lpT0 + lpNext * LP_STEP;
+      if (deg >= 0) {
+        lpStart(LP_NOTES[deg], when, 0.92);
+        lpLog.push({ type: "loop", slot, id: LP_NOTES[deg], at: +when.toFixed(4) });
+        if (lpLog.length > 300) lpLog.splice(0, 150);
+      }
+      lpNext += 1;
+    }
+  }
+  async function lpEnsure() {
+    await Promise.all(LP_NOTES.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+    if (!lpVoiceLoad) {
+      lpVoiceLoad = Promise.all(LP_CHEERS.map(async (k) => {
+        try { lpVoices[k] = await decodeFromUrls(["audio/cheers/" + k + ".m4a", "audio/cheers/" + k + ".mp3"]); } catch (e) { /* ignore */ }
+      }));
+    }
+  }
+  function lpSayCheer() {
+    const k = LP_CHEERS[Math.floor(Math.random() * LP_CHEERS.length)];
+    const buf = lpVoices[k];
+    if (!buf || !audioCtx) return;
+    try {
+      if (lpCheer) { try { lpCheer.stop(); } catch (e) { /* ignore */ } }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      lpCheer = src;
+      src.start(audioCtx.currentTime + 0.1);
+    } catch (e) { /* ignore */ }
+  }
+  /* a pad was tapped: its note sings now, over the loop (the loop's current note stops) */
+  function lpOnPad(i, deg) {
+    if (!lpRunning || !audioCtx) return;
+    lpStopAll();
+    if (deg < 0) { lpLog.push({ type: "pad", slot: i, rest: true }); return; }
+    const t = audioCtx.currentTime + 0.005;
+    const b = lpStart(LP_NOTES[deg], t, 0.95);
+    if (b) beat.duck(Math.min(700, b.duration * 400));
+    lpLog.push({ type: "pad", slot: i, id: LP_NOTES[deg], at: +t.toFixed(4) });
+  }
+  function lpOnSurprise(slots, tune) {
+    if (!lpRunning) return;
+    lpStopAll();
+    lpLog.push({ type: "surprise", tune, slots });
+    lpSayCheer();
+  }
+
+  async function startLily() {
+    if (!window.LilyLoop) { console.error("Lily Pad Loop missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    lpLog = [];
+    lpStopAll();
+    lpRunning = true;
+    showScreen("lily");
+    if (!lpGame) lpGame = window.LilyLoop.create($("ll-canvas"), {
+      onPad: lpOnPad, onSurprise: lpOnSurprise,
+      clock: () => (audioCtx ? { t0: lpT0, step: LP_STEP, now: audioCtx.currentTime } : null)
+    });
+    lpGame.start();
+    lpGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    lpT0 = audioCtx.currentTime + 0.08 + 0.625 * 0;
+    lpNext = 0;
+    clearInterval(lpTimer);
+    lpTimer = setInterval(lpTick, 25);
+    lpTick();
+  }
+
+  function exitLily() {
+    if (!lpRunning) return;
+    guardMenuClicks();
+    lpRunning = false;
+    clearInterval(lpTimer); lpTimer = 0; lpT0 = null;
+    lpStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (lpGame) lpGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireLily() {
+    $("mode-lily").addEventListener("click", () => startLily());
+    const cv = $("ll-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!lpRunning || !lpGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      lpGame.down(e.clientX - r.left, e.clientY - r.top);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!lpRunning || !lpGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (lpRunning) lpGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("lily-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitLily(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "lily" || !lpGame || e.repeat) return;
+      if (e.key === "Escape") exitLily();
+    });
+  })();
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -6129,6 +6354,12 @@
     const starsPv = () => { try { window.StarWeavers.preview(sv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(starsPv);
     window.addEventListener("resize", () => { clearTimeout(starsPv.t); starsPv.t = setTimeout(starsPv, 200); });
+  }
+  if (window.LilyLoop) {
+    const lv = $("preview-lily");
+    const lilyPv = () => { try { window.LilyLoop.preview(lv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(lilyPv);
+    window.addEventListener("resize", () => { clearTimeout(lilyPv.t); lilyPv.t = setTimeout(lilyPv, 200); });
   }
   if (window.TwinEggs) {
     const tv = $("preview-twins");
@@ -6256,6 +6487,12 @@
     jazzStagePoint: () => (jzGame ? jzGame.stagePoint() : null),
     jazzSong: (i) => { if (jzGame) jzGame.selectSong(i); },
     jazzAct: (a) => { if (jzGame) jzGame.goAct(a); },
+    startLily: () => startLily(),
+    exitLily: () => exitLily(),
+    lilyState: () => ({ running: lpRunning, log: lpLog.slice(-60), ringing: lpSrcs.length, t0: lpT0, now: audioCtx ? audioCtx.currentTime : null, game: lpGame ? lpGame.state() : null }),
+    lilyDown: (x, y) => (lpGame ? lpGame.down(x, y) : null),
+    lilyPad: (i) => (lpGame ? lpGame.padPoint(i) : null),
+    lilyLotus: () => (lpGame ? lpGame.lotusPoint() : null),
     startStars: () => startStars(),
     exitStars: () => exitStars(),
     starState: () => ({ running: swRunning, log: swLog.slice(-60), said: swSaid.slice(), ringing: swSrcs.length, voices: Object.keys(swVoices).length, game: swGame ? swGame.state() : null }),
