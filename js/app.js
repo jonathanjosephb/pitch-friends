@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7j";
+  const APP_VERSION = "7k";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -103,7 +103,8 @@
     jazz: $("screen-jazz"),
     twins: $("screen-twins"),
     stars: $("screen-stars"),
-    lily: $("screen-lily")
+    lily: $("screen-lily"),
+    jbox: $("screen-jbox")
   };
 
   function later(ms, fn) {
@@ -6294,6 +6295,337 @@
     });
   })();
 
+  /* ---------- Jazz Music Box (21st mode) ----------
+     A music box that plays real jazz standards, and the child draws on its paper roll (js/jazzbox-data.js has the eight
+     songs, js/jazzbox.js draws the box and decides what each touch means). Pick a disc on the shelf: the box starts a loop on
+     the shared 96 BPM beat (the loop clock starts together with js/beat.js) and plays the song's chords, struck low to high
+     like a music-box comp, and for five of the songs also the tune. The three songs that are still in copyright (Autumn Leaves,
+     Misty, I Fall in Love Too Easily) are chord changes only. Drawing: the height of the finger picks one of the notes of the
+     chord that is sounding (the glowing rows), every touch and every row crossing sings that note at once, and the box
+     remembers the notes and plays them back on the next lap, in the same place in the song. Every sound is one of jj's
+     recordings (audio/C4..B4 with the black keys) started on the audio clock; the spoken lines are kid-voiced clips in
+     audio/jbox/, the cheers are the shared audio/cheers/ clips. */
+  const JB_LINES = ["pick-a-song", "draw-the-music", "so-pretty"];
+  const JB_CHEERS = ["hooray", "bravo", "wonderful", "yay", "hurrah", "well-done"];
+  const JB_IDS = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+  const JB_STEP = 60 / 96;
+  const JB_BEAT = { level: 0.15, duck: 0.07 };
+  const JB_ECHO_MAX = 44;
+  let jbRunning = false;
+  let jbGame = null;
+  let jbT0 = null;
+  let jbCursor = 0;
+  let jbTimer = 0;
+  let jbSong = -1;
+  let jbTune = true;
+  let jbSrcs = [];
+  let jbBus = null;
+  let jbEcho = [];
+  let jbLog = [];
+  let jbKid = {};
+  let jbVoice = null;
+  const jbVoices = {};
+  let jbVoiceLoad = null;
+  let jbSaid = [];
+  let jbCount = 0;
+  let jbPraised = false;
+  let jbCheered = false;
+  let jbLastCheer = "";
+  let jbTimers = [];
+
+  function jbLater(ms, fn) {
+    const id = setTimeout(() => { jbTimers = jbTimers.filter((x) => x !== id); fn(); }, ms);
+    jbTimers.push(id);
+    return id;
+  }
+  function jbClearTimers() { jbTimers.forEach(clearTimeout); jbTimers = []; }
+  function jbStopVoice() {
+    if (!jbVoice || !audioCtx) { jbVoice = null; return; }
+    const { src, gain } = jbVoice;
+    jbVoice = null;
+    try { src.onended = null; } catch (e) { /* ignore */ }
+    try {
+      const t = audioCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + 0.03);
+      src.stop(t + 0.04);
+    } catch (e) { /* already stopped */ }
+  }
+  function jbSay(key) {
+    const buf = jbVoices[key];
+    if (!buf || !audioCtx) return 0;
+    jbStopVoice();
+    jbSaid.push(key);
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = JB_CHEERS.indexOf(key) >= 0 ? CHEER_GAIN : 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      jbVoice = { src, gain, key };
+      src.onended = () => { if (jbVoice && jbVoice.src === src) jbVoice = null; };
+      src.start(0);
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  function jbCheer() {
+    const pool = JB_CHEERS.filter((k) => k !== jbLastCheer);
+    jbLastCheer = pool[Math.floor(Math.random() * pool.length)];
+    jbSay(jbLastCheer);
+  }
+  function jbLoadVoices() {
+    if (jbVoiceLoad) return jbVoiceLoad;
+    jbVoiceLoad = Promise.all(JB_LINES.map(async (k) => {
+      try { jbVoices[k] = await decodeFromUrls(["audio/jbox/" + k + ".m4a", "audio/jbox/" + k + ".mp3"]); } catch (e) { /* the box still plays */ }
+    }).concat(JB_CHEERS.map(async (k) => {
+      try { jbVoices[k] = await decodeFromUrls(["audio/cheers/" + k + ".m4a", "audio/cheers/" + k + ".mp3"]); } catch (e) { /* ignore */ }
+    })));
+    return jbVoiceLoad;
+  }
+  async function jbEnsureNotes() {
+    await Promise.all(JB_IDS.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+  }
+  function jbOut() {
+    if (jbBus && jbBus.context === audioCtx) return jbBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      jbBus = comp;
+    } catch (e) { jbBus = masterGain; }
+    return jbBus;
+  }
+  function jbFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      v.src.stop(t + 0.07);
+    } catch (e) { /* already stopped */ }
+  }
+  /* one of jj's recordings at an exact audio-clock time; stopAt (optional) fades it out there */
+  function jbTone(m, when, vol, stopAt, kind) {
+    const id = JB_IDS[m - 60], buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol;
+      if (stopAt && stopAt > when + 0.08) { gain.gain.setValueAtTime(vol, stopAt - 0.05); gain.gain.linearRampToValueAtTime(0, stopAt); }
+      src.connect(gain);
+      gain.connect(jbOut());
+      const v = { src, gain, id, m, t: when, kind: kind || "c" };
+      src.onended = () => { jbSrcs = jbSrcs.filter((x) => x !== v); };
+      src.start(when);
+      if (stopAt && stopAt > when + 0.08) src.stop(stopAt + 0.02);
+      jbSrcs.push(v);
+      return v;
+    } catch (e) { return null; }
+  }
+  function jbStopAll() {
+    jbStopVoice();
+    if (!audioCtx) { jbSrcs = []; jbKid = {}; return; }
+    const t = audioCtx.currentTime;
+    jbSrcs.forEach((v) => jbFade(v, t));
+    jbSrcs = []; jbKid = {};
+  }
+  function jbPos() {
+    if (!audioCtx || jbT0 == null || jbSong < 0) return 0;
+    const len = window.JBOX_SONGS[jbSong].len;
+    const b = (audioCtx.currentTime - jbT0) / JB_STEP;
+    return ((b % len) + len) % len;
+  }
+  /* look ahead 0.2 s and put the chords, the tune and the child's remembered notes on the audio clock */
+  function jbTick() {
+    if (!jbRunning || !audioCtx || jbT0 == null || jbSong < 0) return;
+    if (audioCtx.state !== "running") return;
+    const song = window.JBOX_SONGS[jbSong], len = song.len, ev = window.JazzBox.events(jbSong);
+    const nowB = (audioCtx.currentTime - jbT0) / JB_STEP;
+    const horizon = (audioCtx.currentTime + 0.2 - jbT0) / JB_STEP;
+    if (jbCursor < nowB - 0.4) jbCursor = Math.max(0, nowB);
+    for (let lap = Math.floor(jbCursor / len); lap <= Math.floor(horizon / len); lap++) {
+      for (let j = 0; j < ev.length; j++) {
+        const e = ev[j], tb = e.b + lap * len;
+        if (tb < jbCursor || tb >= horizon) continue;
+        if (e.kind === "m" && !jbTune) continue;
+        const when = jbT0 + tb * JB_STEP, stopAt = jbT0 + (e.end + lap * len) * JB_STEP;
+        jbTone(e.m, when, e.v, stopAt, e.kind);
+        if (e.kind === "m") jbLog.push({ type: "tune", m: e.m, at: +when.toFixed(3) });
+      }
+      for (let j = 0; j < jbEcho.length; j++) {
+        const q = jbEcho[j], tb = q.b + lap * len;
+        if (tb < jbCursor || tb >= horizon) continue;
+        const when = jbT0 + tb * JB_STEP;
+        jbTone(q.m, when, 0.6, when + 0.9, "echo");
+        jbLog.push({ type: "echo", m: q.m, at: +when.toFixed(3) });
+      }
+    }
+    jbCursor = horizon;
+    if (jbLog.length > 400) jbLog.splice(0, 200);
+  }
+  /* a finger drew a note: it sings now, and the box remembers where in the song it was */
+  function jbOnNote(m, info) {
+    if (!jbRunning || !audioCtx || jbSong < 0) return;
+    const id = info && info.id != null ? info.id : 0, t = audioCtx.currentTime + 0.004;
+    if (jbKid[id]) jbFade(jbKid[id], t);
+    const v = jbTone(m, t, 1.0, 0, "kid");
+    jbKid[id] = v;
+    if (v) beat.duck(Math.min(700, buffers[v.id].duration * 380));
+    const pos = jbPos();
+    const dup = jbEcho.some((q) => q.m === m && Math.abs(q.b - pos) < 0.12);
+    if (!dup && jbT0 != null) {
+      jbEcho.push({ b: +pos.toFixed(3), m });
+      if (jbEcho.length > JB_ECHO_MAX) jbEcho.shift();
+    }
+    jbLog.push({ type: "kid", m, id: JB_IDS[m - 60], pos: +pos.toFixed(2), at: +t.toFixed(3) });
+    jbCount += 1;
+    if (jbCount === 14 && !jbPraised) { jbPraised = true; jbLater(500, () => { if (jbRunning) jbSay("so-pretty"); }); }
+    if (jbCount === 45 && !jbCheered) { jbCheered = true; jbLater(500, () => { if (jbRunning) jbCheer(); }); }
+  }
+  function jbOnPick(k, hasTune) {
+    if (!jbRunning || !audioCtx) return;
+    jbStopAll();
+    jbClearTimers();
+    jbSong = k; jbTune = !!hasTune; jbEcho = []; jbCount = 0; jbPraised = false; jbCheered = false; jbCursor = 0;
+    jbLog.push({ type: "pick", song: window.JBOX_SONGS[k].id });
+    resumeCtx();
+    if (beat.isOn()) beat.stop(true);
+    startBeat(JB_BEAT);
+    jbT0 = audioCtx.currentTime + 0.08;
+    clearInterval(jbTimer);
+    jbTimer = setInterval(jbTick, 25);
+    jbTick();
+    jbLater(900, () => { if (jbRunning && jbSong === k && jbCount === 0) jbSay("draw-the-music"); });
+  }
+  function jbOnShelf() {
+    jbStopAll();
+    jbClearTimers();
+    clearInterval(jbTimer); jbTimer = 0; jbT0 = null; jbSong = -1; jbEcho = [];
+    leaveBeat(false);
+    jbLater(300, () => { if (jbRunning) jbSay("pick-a-song"); });
+  }
+  function jbOnTune(on) {
+    jbTune = !!on;
+    if (!jbTune && audioCtx) {
+      const t = audioCtx.currentTime;
+      jbSrcs.filter((v) => v.kind === "m").forEach((v) => jbFade(v, t));
+    }
+  }
+  function jbOnClear() {
+    jbEcho = [];
+    jbCount = 0;
+    jbLog.push({ type: "clear" });
+  }
+
+  async function startJbox() {
+    if (!window.JazzBox || !window.JBOX_SONGS) { console.error("Jazz Music Box missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await jbEnsureNotes();
+      await Promise.race([jbLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    jbLog = []; jbSaid = []; jbEcho = []; jbSong = -1; jbT0 = null; jbCount = 0;
+    jbStopAll();
+    jbRunning = true;
+    showScreen("jbox");
+    if (!jbGame) jbGame = window.JazzBox.create($("jb-canvas"), {
+      onPick: jbOnPick, onShelf: jbOnShelf, onTune: jbOnTune, onClear: jbOnClear, onNote: jbOnNote,
+      echo: () => jbEcho,
+      clock: () => (audioCtx && jbT0 != null ? { t0: jbT0, beat: JB_STEP, now: audioCtx.currentTime } : null)
+    });
+    jbGame.reset();
+    jbGame.start();
+    resumeCtx();
+    jbLater(500, () => { if (jbRunning && jbSong < 0) jbSay("pick-a-song"); });
+  }
+
+  function exitJbox() {
+    if (!jbRunning) return;
+    guardMenuClicks();
+    jbRunning = false;
+    clearInterval(jbTimer); jbTimer = 0; jbT0 = null; jbSong = -1;
+    jbClearTimers();
+    jbStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (jbGame) jbGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireJbox() {
+    $("mode-jbox").addEventListener("click", () => startJbox());
+    const cv = $("jb-canvas");
+    const pt = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener("pointerdown", (e) => {
+      if (!jbRunning || !jbGame) return;
+      e.preventDefault();
+      resumeCtx();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const [x, y] = pt(e);
+      jbGame.down(e.pointerId, x, y);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!jbRunning || !jbGame) return;
+      e.preventDefault();
+      const [x, y] = pt(e);
+      jbGame.move(e.pointerId, x, y);
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => cv.addEventListener(t, (e) => { if (jbGame) jbGame.up(e.pointerId); }));
+    let rsz = 0;
+    const onResize = () => {
+      if (!jbRunning || !jbGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (jbRunning) jbGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("jbox-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitJbox(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "jbox" || !jbGame || e.repeat) return;
+      if (e.key === "Escape") exitJbox();
+    });
+  })();
+
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -6354,6 +6686,12 @@
     const starsPv = () => { try { window.StarWeavers.preview(sv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(starsPv);
     window.addEventListener("resize", () => { clearTimeout(starsPv.t); starsPv.t = setTimeout(starsPv, 200); });
+  }
+  if (window.JazzBox) {
+    const jv = $("preview-jbox");
+    const jboxPv = () => { try { window.JazzBox.preview(jv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(jboxPv);
+    window.addEventListener("resize", () => { clearTimeout(jboxPv.t); jboxPv.t = setTimeout(jboxPv, 200); });
   }
   if (window.LilyLoop) {
     const lv = $("preview-lily");
@@ -6487,6 +6825,10 @@
     jazzStagePoint: () => (jzGame ? jzGame.stagePoint() : null),
     jazzSong: (i) => { if (jzGame) jzGame.selectSong(i); },
     jazzAct: (a) => { if (jzGame) jzGame.goAct(a); },
+    startJbox: () => startJbox(),
+    exitJbox: () => exitJbox(),
+    jboxState: () => ({ running: jbRunning, song: jbSong, tune: jbTune, count: jbCount, echo: jbEcho.slice(), log: jbLog.slice(-80), said: jbSaid.slice(), ringing: jbSrcs.length, t0: jbT0, now: audioCtx ? audioCtx.currentTime : null, pos: jbPos(), game: jbGame ? jbGame.state() : null }),
+    jboxGame: () => jbGame,
     startLily: () => startLily(),
     exitLily: () => exitLily(),
     lilyState: () => ({ running: lpRunning, log: lpLog.slice(-60), ringing: lpSrcs.length, t0: lpT0, now: audioCtx ? audioCtx.currentTime : null, game: lpGame ? lpGame.state() : null }),
