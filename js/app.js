@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7k";
+  const APP_VERSION = "7l";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -104,7 +104,8 @@
     twins: $("screen-twins"),
     stars: $("screen-stars"),
     lily: $("screen-lily"),
-    jbox: $("screen-jbox")
+    jbox: $("screen-jbox"),
+    planet: $("screen-planet")
   };
 
   function later(ms, fn) {
@@ -6295,6 +6296,220 @@
     });
   })();
 
+  /* ---------- Little Planet Parade (22nd mode) ----------
+     A tiny rollable planet (js/planetparade.js draws it). Roly always stands at the front; touching anywhere rolls the
+     planet under his feet. Walk up to a sleeping Moonling (or tap it) and it wakes, sings its note (jj's recording, audio/C4..B4,
+     started at once on the audio clock) and joins the conga line. Tap Roly: the line parades the child's own tune, one friend per
+     beat on the shared 96 BPM grid (the grid clock starts with js/beat.js). All seven found: they sing the scale together, cheers
+     from audio/cheers/, and a new planet rolls in. */
+  const PN_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  const PN_STEP = 60 / 96;
+  let pnRunning = false;
+  let pnGame = null;
+  let pnT0 = null;
+  let pnSrcs = [];
+  let pnPrev = null;
+  let pnLog = [];
+  let pnCheer = null;
+
+  function pnFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      v.src.stop(t + 0.07);
+    } catch (e) { /* already stopped */ }
+  }
+  function pnStart(id, when, vol) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      if (pnPrev) pnFade(pnPrev, when);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol;
+      src.connect(gain);
+      gain.connect(lpOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { pnSrcs = pnSrcs.filter((x) => x !== v); };
+      src.start(when);
+      pnSrcs.push(v);
+      pnPrev = v;
+      return buf;
+    } catch (e) { return null; }
+  }
+  function pnStopAll() {
+    if (!audioCtx) { pnSrcs = []; pnPrev = null; return; }
+    const t = audioCtx.currentTime;
+    pnSrcs.forEach((v) => pnFade(v, t));
+    pnSrcs = []; pnPrev = null;
+  }
+  function pnNow(deg, type) {
+    if (!pnRunning || !audioCtx) return;
+    pnStopAll();
+    const t = audioCtx.currentTime + 0.005;
+    const b = pnStart(PN_NOTES[deg], t, 0.95);
+    if (b) beat.duck(Math.min(700, b.duration * 400));
+    pnLog.push({ type, id: PN_NOTES[deg], at: +t.toFixed(4) });
+    if (pnLog.length > 200) pnLog.splice(0, 100);
+  }
+  /* the next point on the shared beat grid, in audio time */
+  function pnGrid() {
+    const now = audioCtx.currentTime + 0.12;
+    if (pnT0 == null) return now;
+    return pnT0 + Math.ceil((now - pnT0) / PN_STEP) * PN_STEP;
+  }
+  function pnSchedule(degs, type) {
+    if (!pnRunning || !audioCtx) return 0;
+    pnStopAll();
+    const w = pnGrid();
+    degs.forEach((d, i) => {
+      const t = w + i * PN_STEP;
+      pnStart(PN_NOTES[d], t, 0.92);
+      pnLog.push({ type, id: PN_NOTES[d], at: +t.toFixed(4) });
+    });
+    return w - audioCtx.currentTime;
+  }
+  function pnSayCheer() {
+    const k = LP_CHEERS[Math.floor(Math.random() * LP_CHEERS.length)];
+    const buf = lpVoices[k];
+    if (!buf || !audioCtx) return;
+    try {
+      if (pnCheer) { try { pnCheer.stop(); } catch (e) { /* ignore */ } }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      pnCheer = src;
+      src.start(audioCtx.currentTime + 0.1);
+    } catch (e) { /* ignore */ }
+  }
+  function pnOnFinale(order) {
+    const d = pnSchedule(order, "finale");
+    if (audioCtx) {
+      const k = "hooray";
+      const buf = lpVoices[k] || lpVoices.yay;
+      if (buf) {
+        try {
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          const gain = audioCtx.createGain();
+          gain.gain.value = CHEER_GAIN;
+          src.connect(gain); gain.connect(masterGain);
+          pnCheer = src;
+          src.start(audioCtx.currentTime + d + 7 * PN_STEP + 0.2);
+        } catch (e) { /* ignore */ }
+      }
+    }
+    return d;
+  }
+
+  async function startPlanet() {
+    if (!window.PlanetParade) { console.error("Little Planet Parade missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    pnLog = [];
+    pnStopAll();
+    pnRunning = true;
+    showScreen("planet");
+    if (!pnGame) pnGame = window.PlanetParade.create($("pn-canvas"), {
+      onFound: (deg) => pnNow(deg, "found"),
+      onSing: (deg) => pnNow(deg, "sing"),
+      onParade: (degs) => pnSchedule(degs, "parade"),
+      onFinale: (order) => pnOnFinale(order),
+      onNewPlanet: (n) => pnLog.push({ type: "planet", n })
+    });
+    pnGame.start();
+    pnGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    pnT0 = audioCtx.currentTime + 0.08;
+  }
+
+  function exitPlanet() {
+    if (!pnRunning) return;
+    guardMenuClicks();
+    pnRunning = false;
+    pnT0 = null;
+    pnStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (pnGame) pnGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wirePlanet() {
+    $("mode-planet").addEventListener("click", () => startPlanet());
+    const cv = $("pn-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!pnRunning || !pnGame) return;
+      e.preventDefault();
+      resumeCtx();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const r = cv.getBoundingClientRect();
+      pnGame.down(e.clientX - r.left, e.clientY - r.top);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!pnRunning || !pnGame) return;
+      const r = cv.getBoundingClientRect();
+      pnGame.move(e.clientX - r.left, e.clientY - r.top);
+    });
+    ["pointerup", "pointercancel"].forEach((t) => cv.addEventListener(t, () => { if (pnGame) pnGame.up(); }));
+    let rsz = 0;
+    const onResize = () => {
+      if (!pnRunning || !pnGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (pnRunning) pnGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("planet-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitPlanet(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "planet" || !pnGame || e.repeat) return;
+      if (e.key === "Escape") exitPlanet();
+    });
+  })();
+
   /* ---------- Jazz Music Box (21st mode) ----------
      A music box that plays real jazz standards, and the child draws on its paper roll (js/jazzbox-data.js has the eight
      songs, js/jazzbox.js draws the box and decides what each touch means). Pick a disc on the shelf: the box starts a loop on
@@ -6699,6 +6914,12 @@
     requestAnimationFrame(lilyPv);
     window.addEventListener("resize", () => { clearTimeout(lilyPv.t); lilyPv.t = setTimeout(lilyPv, 200); });
   }
+  if (window.PlanetParade) {
+    const pvv = $("preview-planet");
+    const planetPv = () => { try { window.PlanetParade.preview(pvv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(planetPv);
+    window.addEventListener("resize", () => { clearTimeout(planetPv.t); planetPv.t = setTimeout(planetPv, 200); });
+  }
   if (window.TwinEggs) {
     const tv = $("preview-twins");
     const twinsPv = () => { try { window.TwinEggs.preview(tv); } catch (e) { /* preview only */ } };
@@ -6829,6 +7050,10 @@
     exitJbox: () => exitJbox(),
     jboxState: () => ({ running: jbRunning, song: jbSong, tune: jbTune, count: jbCount, echo: jbEcho.slice(), log: jbLog.slice(-80), said: jbSaid.slice(), ringing: jbSrcs.length, t0: jbT0, now: audioCtx ? audioCtx.currentTime : null, pos: jbPos(), game: jbGame ? jbGame.state() : null }),
     jboxGame: () => jbGame,
+    startPlanet: () => startPlanet(),
+    exitPlanet: () => exitPlanet(),
+    planetState: () => ({ running: pnRunning, log: pnLog.slice(-60), ringing: pnSrcs.length, t0: pnT0, now: audioCtx ? audioCtx.currentTime : null, game: pnGame ? pnGame.state() : null }),
+    planetGame: () => pnGame,
     startLily: () => startLily(),
     exitLily: () => exitLily(),
     lilyState: () => ({ running: lpRunning, log: lpLog.slice(-60), ringing: lpSrcs.length, t0: lpT0, now: audioCtx ? audioCtx.currentTime : null, game: lpGame ? lpGame.state() : null }),
