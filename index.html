@@ -17,25 +17,26 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=7l">
-  <link rel="stylesheet" href="css/pals.css?v=7l">
-  <link rel="stylesheet" href="css/glow.css?v=7l">
-  <link rel="stylesheet" href="css/book.css?v=7l">
-  <link rel="stylesheet" href="css/anime.css?v=7l">
-  <link rel="stylesheet" href="css/movie.css?v=7l">
-  <link rel="stylesheet" href="css/pixel.css?v=7l">
-  <link rel="stylesheet" href="css/songs.css?v=7l">
-  <link rel="stylesheet" href="css/paint.css?v=7l">
-  <link rel="stylesheet" href="css/donkey.css?v=7l">
-  <link rel="stylesheet" href="css/glass.css?v=7l">
-  <link rel="stylesheet" href="css/sundae.css?v=7l">
-  <link rel="stylesheet" href="css/comets.css?v=7l">
-  <link rel="stylesheet" href="css/jazz.css?v=7l">
-  <link rel="stylesheet" href="css/twins.css?v=7l">
-  <link rel="stylesheet" href="css/stars.css?v=7l">
-  <link rel="stylesheet" href="css/lily.css?v=7l">
-  <link rel="stylesheet" href="css/jbox.css?v=7l">
-  <link rel="stylesheet" href="css/planet.css?v=7l">
+  <link rel="stylesheet" href="css/app.css?v=7m">
+  <link rel="stylesheet" href="css/pals.css?v=7m">
+  <link rel="stylesheet" href="css/glow.css?v=7m">
+  <link rel="stylesheet" href="css/book.css?v=7m">
+  <link rel="stylesheet" href="css/anime.css?v=7m">
+  <link rel="stylesheet" href="css/movie.css?v=7m">
+  <link rel="stylesheet" href="css/pixel.css?v=7m">
+  <link rel="stylesheet" href="css/songs.css?v=7m">
+  <link rel="stylesheet" href="css/paint.css?v=7m">
+  <link rel="stylesheet" href="css/donkey.css?v=7m">
+  <link rel="stylesheet" href="css/glass.css?v=7m">
+  <link rel="stylesheet" href="css/sundae.css?v=7m">
+  <link rel="stylesheet" href="css/comets.css?v=7m">
+  <link rel="stylesheet" href="css/jazz.css?v=7m">
+  <link rel="stylesheet" href="css/twins.css?v=7m">
+  <link rel="stylesheet" href="css/stars.css?v=7m">
+  <link rel="stylesheet" href="css/lily.css?v=7m">
+  <link rel="stylesheet" href="css/jbox.css?v=7m">
+  <link rel="stylesheet" href="css/planet.css?v=7m">
+  <link rel="stylesheet" href="css/firefly.css?v=7m">
 </head>
 <body>
   <div id="app">
@@ -94,7 +95,7 @@
           <span class="mode-preview movie-preview" id="preview-movie"></span>
         </button>
         <button type="button" class="mode-card mode-pixel" data-action="pixel" id="mode-pixel">
-          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=7l" alt="Pixel Quest" width="92" height="16"></span>
+          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=7m" alt="Pixel Quest" width="92" height="16"></span>
           <span class="mode-letters">8-bit heroes jump, bump blocks and grab coins. Tap anywhere!</span>
           <span class="mode-preview pixel-preview" id="preview-pixel"></span>
         </button>
@@ -157,6 +158,11 @@
           <span class="mode-title">Little Planet Parade</span>
           <span class="mode-letters">Roll the tiny planet and Roly walks round it! Wake up the sleepy Moonlings: each one sings a note and joins your parade!</span>
           <span class="mode-preview planet-preview"><canvas id="preview-planet" aria-hidden="true"></canvas></span>
+        </button>
+        <button type="button" class="mode-card mode-firefly" data-action="firefly" id="mode-firefly">
+          <span class="mode-title">Firefly Lantern</span>
+          <span class="mode-letters">Open a jar and a swarm of fireflies pours out and sings! Move the lantern and the glowing swarms follow it and take turns singing!</span>
+          <span class="mode-preview firefly-preview"><canvas id="preview-firefly" aria-hidden="true"></canvas></span>
         </button>
       </div>
     </section>
@@ -426,6 +432,14 @@
     </button>
   </section>
 
+  <section id="screen-firefly" class="screen firefly" aria-label="Firefly Lantern">
+    <canvas class="ff-canvas" id="ff-canvas" aria-hidden="true"></canvas>
+    <button type="button" class="cards-exit firefly-exit" id="firefly-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+
   <section id="screen-songs" class="screen songs" aria-label="Music Box Songs">
     <canvas class="mb-canvas" id="mb-canvas" aria-hidden="true"></canvas>
     <button type="button" class="cards-exit songs-exit" id="songs-exit" aria-label="Hold to go back to the menu">
@@ -453,28 +467,29 @@
     </div>
   </section>
 
-  <script src="js/beat.js?v=7l" defer></script>
-  <script src="js/pals-art.js?v=7l" defer></script>
-  <script src="js/glow-art.js?v=7l" defer></script>
-  <script src="js/book-art.js?v=7l" defer></script>
-  <script src="js/anime-art.js?v=7l" defer></script>
-  <script src="js/movie-art.js?v=7l" defer></script>
-  <script src="js/pixel-game.js?v=7l" defer></script>
-  <script src="js/songs-data.js?v=7l" defer></script>
-  <script src="js/musicbox.js?v=7l" defer></script>
-  <script src="js/paintsong.js?v=7l" defer></script>
-  <script src="js/donkeygo.js?v=7l" defer></script>
-  <script src="js/glasschoir.js?v=7l" defer></script>
-  <script src="js/sundae.js?v=7l" defer></script>
-  <script src="js/comets.js?v=7l" defer></script>
-  <script src="js/jazz-data.js?v=7l" defer></script>
-  <script src="js/jazzclub.js?v=7l" defer></script>
-  <script src="js/twineggs.js?v=7l" defer></script>
-  <script src="js/starweavers.js?v=7l" defer></script>
-  <script src="js/lilyloop.js?v=7l" defer></script>
-  <script src="js/jazzbox-data.js?v=7l" defer></script>
-  <script src="js/jazzbox.js?v=7l" defer></script>
-  <script src="js/planetparade.js?v=7l" defer></script>
-  <script src="js/app.js?v=7l" defer></script>
+  <script src="js/beat.js?v=7m" defer></script>
+  <script src="js/pals-art.js?v=7m" defer></script>
+  <script src="js/glow-art.js?v=7m" defer></script>
+  <script src="js/book-art.js?v=7m" defer></script>
+  <script src="js/anime-art.js?v=7m" defer></script>
+  <script src="js/movie-art.js?v=7m" defer></script>
+  <script src="js/pixel-game.js?v=7m" defer></script>
+  <script src="js/songs-data.js?v=7m" defer></script>
+  <script src="js/musicbox.js?v=7m" defer></script>
+  <script src="js/paintsong.js?v=7m" defer></script>
+  <script src="js/donkeygo.js?v=7m" defer></script>
+  <script src="js/glasschoir.js?v=7m" defer></script>
+  <script src="js/sundae.js?v=7m" defer></script>
+  <script src="js/comets.js?v=7m" defer></script>
+  <script src="js/jazz-data.js?v=7m" defer></script>
+  <script src="js/jazzclub.js?v=7m" defer></script>
+  <script src="js/twineggs.js?v=7m" defer></script>
+  <script src="js/starweavers.js?v=7m" defer></script>
+  <script src="js/lilyloop.js?v=7m" defer></script>
+  <script src="js/jazzbox-data.js?v=7m" defer></script>
+  <script src="js/jazzbox.js?v=7m" defer></script>
+  <script src="js/planetparade.js?v=7m" defer></script>
+  <script src="js/firefly.js?v=7m" defer></script>
+  <script src="js/app.js?v=7m" defer></script>
 </body>
 </html>

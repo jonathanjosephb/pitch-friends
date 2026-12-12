@@ -1,0 +1,17 @@
+/* ===== Firefly Lantern: swarms of fireflies in jars, one canvas (js/firefly.js). ===== */
+.screen.firefly {
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0; background: #050b26; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.screen.firefly.active { display: block; }
+.ff-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.firefly-exit { color: #fff6d6; background: rgba(255, 255, 255, 0.14); border: 1.5px solid rgba(255, 255, 255, 0.55); opacity: 0.95; }
+.mode-card.mode-firefly {
+  position: relative; color: #fff6e0; border: 4px solid #ffc04a; border-radius: 22px;
+  background: radial-gradient(circle at 85% 15%, rgba(255, 220, 130, 0.5), transparent 30%), linear-gradient(170deg, #050b26, #16442f);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.18), 0 10px 18px rgba(10, 40, 30, 0.5);
+}
+.mode-firefly .mode-title { color: #ffe08a; text-shadow: 0 0 12px rgba(255, 200, 80, 0.8), 0 2px 0 #5a3a0a; }
+.mode-firefly .mode-letters { color: #fff3d6; text-shadow: 0 1px 2px rgba(0, 10, 20, 0.7); }
+.firefly-preview { display: block; height: 84px; background: rgba(0, 0, 0, 0.25); border-radius: 10px; overflow: hidden; }
+.firefly-preview canvas { display: block; width: 100%; height: 100%; }

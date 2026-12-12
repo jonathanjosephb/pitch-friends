@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7l";
+  const APP_VERSION = "7m";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -105,7 +105,8 @@
     stars: $("screen-stars"),
     lily: $("screen-lily"),
     jbox: $("screen-jbox"),
-    planet: $("screen-planet")
+    planet: $("screen-planet"),
+    firefly: $("screen-firefly")
   };
 
   function later(ms, fn) {
@@ -6296,6 +6297,203 @@
     });
   })();
 
+  /* ---------- Firefly Lantern (23rd mode) ----------
+     A swarm you steer with light (js/firefly.js draws and simulates it). Seven jars hold seven flocks of fireflies, one per note
+     colour. Tap a jar: the flock pours out and sings its note at once (jj's recording, audio/C4..B4). Drag anywhere to move Lumi the
+     lantern; the flocks follow and every beat of the shared 96 BPM grid (the clock starts together with js/beat.js) the flocks
+     inside her light take turns, clockwise round her, and the one whose turn it is sings. All seven in the light: a rainbow finale
+     sings 1 to 7, then cheers from audio/cheers/. */
+  const FF_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  const FF_STEP = 60 / 96;
+  let ffRunning = false;
+  let ffGame = null;
+  let ffT0 = null;
+  let ffNext = 0;
+  let ffTimer = 0;
+  let ffSrcs = [];
+  let ffPrev = null;
+  let ffLog = [];
+  let ffCheer = null;
+
+  function ffFade(v, t) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+      v.src.stop(t + 0.07);
+    } catch (e) { /* already stopped */ }
+  }
+  function ffStart(id, when, vol) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      if (ffPrev) ffFade(ffPrev, when);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = vol;
+      src.connect(gain);
+      gain.connect(lpOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { ffSrcs = ffSrcs.filter((x) => x !== v); };
+      src.start(when);
+      ffSrcs.push(v);
+      ffPrev = v;
+      return buf;
+    } catch (e) { return null; }
+  }
+  function ffStopAll() {
+    if (!audioCtx) { ffSrcs = []; ffPrev = null; return; }
+    const t = audioCtx.currentTime;
+    ffSrcs.forEach((v) => ffFade(v, t));
+    ffSrcs = []; ffPrev = null;
+    if (ffCheer) { try { ffCheer.stop(); } catch (e) { /* ignore */ } ffCheer = null; }
+  }
+  function ffTick() {
+    if (!ffRunning || !audioCtx || !ffGame || ffT0 == null) return;
+    if (audioCtx.state !== "running") return;
+    const ahead = audioCtx.currentTime + 0.18;
+    if (ffNext * FF_STEP + ffT0 < audioCtx.currentTime - 0.05) ffNext = Math.ceil((audioCtx.currentTime - ffT0) / FF_STEP);
+    while (ffT0 + ffNext * FF_STEP < ahead) {
+      const deg = ffGame.nextSinger(ffNext);
+      const when = ffT0 + ffNext * FF_STEP;
+      if (deg >= 0) {
+        ffStart(FF_NOTES[deg], when, 0.92);
+        ffLog.push({ type: "beat", k: ffNext, id: FF_NOTES[deg], at: +when.toFixed(4) });
+        if (ffLog.length > 300) ffLog.splice(0, 150);
+      }
+      ffNext += 1;
+    }
+  }
+  /* a jar or a flock was tapped: its note sings now */
+  function ffOnSing(deg) {
+    if (!ffRunning || !audioCtx) return;
+    const t = audioCtx.currentTime + 0.005;
+    const b = ffStart(FF_NOTES[deg], t, 0.95);
+    if (b) beat.duck(Math.min(700, b.duration * 400));
+    ffLog.push({ type: "tap", id: FF_NOTES[deg], at: +t.toFixed(4) });
+  }
+  function ffOnFinale(k0) {
+    ffLog.push({ type: "finale", k0 });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx || ffT0 == null) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      ffCheer = src;
+      src.start(Math.max(audioCtx.currentTime + 0.05, ffT0 + (k0 + 7) * FF_STEP + 0.1));
+    } catch (e) { /* ignore */ }
+  }
+
+  async function startFirefly() {
+    if (!window.FireflyLantern) { console.error("Firefly Lantern missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ffLog = [];
+    ffStopAll();
+    ffRunning = true;
+    showScreen("firefly");
+    if (!ffGame) ffGame = window.FireflyLantern.create($("ff-canvas"), {
+      onSing: ffOnSing, onFinale: ffOnFinale,
+      clock: () => (audioCtx ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    ffGame.start();
+    ffGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+    ffNext = 0;
+    clearInterval(ffTimer);
+    ffTimer = setInterval(ffTick, 25);
+    ffTick();
+  }
+
+  function exitFirefly() {
+    if (!ffRunning) return;
+    guardMenuClicks();
+    ffRunning = false;
+    clearInterval(ffTimer); ffTimer = 0; ffT0 = null;
+    ffStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (ffGame) ffGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+
+  (function wireFirefly() {
+    $("mode-firefly").addEventListener("click", () => startFirefly());
+    const cv = $("ff-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!ffRunning || !ffGame) return;
+      e.preventDefault();
+      resumeCtx();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const r = cv.getBoundingClientRect();
+      ffGame.down(e.clientX - r.left, e.clientY - r.top);
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) { /* ignore */ }
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!ffRunning || !ffGame) return;
+      const r = cv.getBoundingClientRect();
+      ffGame.move(e.clientX - r.left, e.clientY - r.top);
+    });
+    ["pointerup", "pointercancel"].forEach((t) => cv.addEventListener(t, () => { if (ffGame) ffGame.up(); }));
+    let rsz = 0;
+    const onResize = () => {
+      if (!ffRunning || !ffGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (ffRunning) ffGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("firefly-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitFirefly(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "firefly" || !ffGame || e.repeat) return;
+      if (e.key === "Escape") exitFirefly();
+    });
+  })();
+
   /* ---------- Little Planet Parade (22nd mode) ----------
      A tiny rollable planet (js/planetparade.js draws it). Roly always stands at the front; touching anywhere rolls the
      planet under his feet. Walk up to a sleeping Moonling (or tap it) and it wakes, sings its note (jj's recording, audio/C4..B4,
@@ -6920,6 +7118,12 @@
     requestAnimationFrame(planetPv);
     window.addEventListener("resize", () => { clearTimeout(planetPv.t); planetPv.t = setTimeout(planetPv, 200); });
   }
+  if (window.FireflyLantern) {
+    const fv = $("preview-firefly");
+    const fireflyPv = () => { try { window.FireflyLantern.preview(fv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(fireflyPv);
+    window.addEventListener("resize", () => { clearTimeout(fireflyPv.t); fireflyPv.t = setTimeout(fireflyPv, 200); });
+  }
   if (window.TwinEggs) {
     const tv = $("preview-twins");
     const twinsPv = () => { try { window.TwinEggs.preview(tv); } catch (e) { /* preview only */ } };
@@ -7054,6 +7258,15 @@
     exitPlanet: () => exitPlanet(),
     planetState: () => ({ running: pnRunning, log: pnLog.slice(-60), ringing: pnSrcs.length, t0: pnT0, now: audioCtx ? audioCtx.currentTime : null, game: pnGame ? pnGame.state() : null }),
     planetGame: () => pnGame,
+    startFirefly: () => startFirefly(),
+    exitFirefly: () => exitFirefly(),
+    fireflyState: () => ({ running: ffRunning, log: ffLog.slice(-60), ringing: ffSrcs.length, t0: ffT0, now: audioCtx ? audioCtx.currentTime : null, game: ffGame ? ffGame.state() : null }),
+    fireflyDown: (x, y) => (ffGame ? ffGame.down(x, y) : null),
+    fireflyMove: (x, y) => (ffGame ? ffGame.move(x, y) : null),
+    fireflyUp: () => (ffGame ? ffGame.up() : null),
+    fireflyJar: (i) => (ffGame ? ffGame.jarPoint(i) : null),
+    fireflyFlock: (i) => (ffGame ? ffGame.flockPoint(i) : null),
+    fireflyLantern: () => (ffGame ? ffGame.lanternPoint() : null),
     startLily: () => startLily(),
     exitLily: () => exitLily(),
     lilyState: () => ({ running: lpRunning, log: lpLog.slice(-60), ringing: lpSrcs.length, t0: lpT0, now: audioCtx ? audioCtx.currentTime : null, game: lpGame ? lpGame.state() : null }),
