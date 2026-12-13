@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7m";
+  const APP_VERSION = "7n";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -106,7 +106,8 @@
     lily: $("screen-lily"),
     jbox: $("screen-jbox"),
     planet: $("screen-planet"),
-    firefly: $("screen-firefly")
+    firefly: $("screen-firefly"),
+    marbles: $("screen-marbles")
   };
 
   function later(ms, fn) {
@@ -6494,6 +6495,136 @@
     });
   })();
 
+  /* ---------- Chalkboard Marbles (24th mode) ----------
+     A marble run the child draws in chalk (js/marbles.js draws and simulates it). Seven bells (jj's recordings audio/C4..B4) along the
+     bottom; on the shared 96 BPM beat a marble drops every second beat; the bell a marble lands in rings, snapped to the next eighth
+     of the groove; tapping a bell rings it at once. All seven rung within a while: cheer from audio/cheers/. Reuses the Firefly
+     playback helpers (one voice at a time, short fades). */
+  let mrRunning = false;
+  let mrGame = null;
+  function mrOnSing(deg, quant) {
+    if (!mrRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    const half = FF_STEP / 2;
+    const when = quant ? ffT0 + Math.ceil((now + 0.02 - ffT0) / half) * half : now + 0.005;
+    const b = ffStart(FF_NOTES[deg], when, 0.95);
+    if (b) beat.duck(Math.min(700, b.duration * 400));
+    ffLog.push({ type: quant ? "land" : "tap", id: FF_NOTES[deg], at: +when.toFixed(4) });
+    if (ffLog.length > 300) ffLog.splice(0, 150);
+  }
+  function mrOnFinale() {
+    ffLog.push({ type: "finale" });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      ffCheer = src;
+      src.start(audioCtx.currentTime + 0.5);
+    } catch (e) { /* ignore */ }
+  }
+  async function startMarbles() {
+    if (!window.ChalkMarbles) { console.error("Chalkboard Marbles missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ffLog = [];
+    ffStopAll();
+    mrRunning = true;
+    showScreen("marbles");
+    if (!mrGame) mrGame = window.ChalkMarbles.create($("mr-canvas"), {
+      onSing: mrOnSing, onFinale: mrOnFinale,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    mrGame.start();
+    mrGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitMarbles() {
+    if (!mrRunning) return;
+    guardMenuClicks();
+    mrRunning = false;
+    ffT0 = null;
+    ffStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (mrGame) mrGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireMarbles() {
+    $("mode-marbles").addEventListener("click", () => startMarbles());
+    const cv = $("mr-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!mrRunning || !mrGame) return;
+      e.preventDefault();
+      resumeCtx();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const r = cv.getBoundingClientRect();
+      mrGame.down(e.clientX - r.left, e.clientY - r.top);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!mrRunning || !mrGame) return;
+      const r = cv.getBoundingClientRect();
+      mrGame.move(e.clientX - r.left, e.clientY - r.top);
+    });
+    ["pointerup", "pointercancel"].forEach((t) => cv.addEventListener(t, () => { if (mrGame) mrGame.up(); }));
+    let rsz = 0;
+    const onResize = () => {
+      if (!mrRunning || !mrGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (mrRunning) mrGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("marbles-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitMarbles(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "marbles" || !mrGame || e.repeat) return;
+      if (e.key === "Escape") exitMarbles();
+    });
+  })();
+
   /* ---------- Little Planet Parade (22nd mode) ----------
      A tiny rollable planet (js/planetparade.js draws it). Roly always stands at the front; touching anywhere rolls the
      planet under his feet. Walk up to a sleeping Moonling (or tap it) and it wakes, sings its note (jj's recording, audio/C4..B4,
@@ -7124,6 +7255,12 @@
     requestAnimationFrame(fireflyPv);
     window.addEventListener("resize", () => { clearTimeout(fireflyPv.t); fireflyPv.t = setTimeout(fireflyPv, 200); });
   }
+  if (window.ChalkMarbles) {
+    const mv = $("preview-marbles");
+    const marblesPv = () => { try { window.ChalkMarbles.preview(mv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(marblesPv);
+    window.addEventListener("resize", () => { clearTimeout(marblesPv.t); marblesPv.t = setTimeout(marblesPv, 200); });
+  }
   if (window.TwinEggs) {
     const tv = $("preview-twins");
     const twinsPv = () => { try { window.TwinEggs.preview(tv); } catch (e) { /* preview only */ } };
@@ -7261,6 +7398,13 @@
     startFirefly: () => startFirefly(),
     exitFirefly: () => exitFirefly(),
     fireflyState: () => ({ running: ffRunning, log: ffLog.slice(-60), ringing: ffSrcs.length, t0: ffT0, now: audioCtx ? audioCtx.currentTime : null, game: ffGame ? ffGame.state() : null }),
+    startMarbles: () => startMarbles(),
+    exitMarbles: () => exitMarbles(),
+    marblesState: () => ({ running: mrRunning, log: ffLog.slice(-60), game: mrGame ? mrGame.state() : null }),
+    marblesDown: (x, y) => (mrGame ? mrGame.down(x, y) : null),
+    marblesMove: (x, y) => (mrGame ? mrGame.move(x, y) : null),
+    marblesUp: () => (mrGame ? mrGame.up() : null),
+    marblesBell: (i) => (mrGame ? mrGame.bellPoint(i) : null),
     fireflyDown: (x, y) => (ffGame ? ffGame.down(x, y) : null),
     fireflyMove: (x, y) => (ffGame ? ffGame.move(x, y) : null),
     fireflyUp: () => (ffGame ? ffGame.up() : null),
