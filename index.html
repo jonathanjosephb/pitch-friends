@@ -17,27 +17,28 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=7n">
-  <link rel="stylesheet" href="css/pals.css?v=7n">
-  <link rel="stylesheet" href="css/glow.css?v=7n">
-  <link rel="stylesheet" href="css/book.css?v=7n">
-  <link rel="stylesheet" href="css/anime.css?v=7n">
-  <link rel="stylesheet" href="css/movie.css?v=7n">
-  <link rel="stylesheet" href="css/pixel.css?v=7n">
-  <link rel="stylesheet" href="css/songs.css?v=7n">
-  <link rel="stylesheet" href="css/paint.css?v=7n">
-  <link rel="stylesheet" href="css/donkey.css?v=7n">
-  <link rel="stylesheet" href="css/glass.css?v=7n">
-  <link rel="stylesheet" href="css/sundae.css?v=7n">
-  <link rel="stylesheet" href="css/comets.css?v=7n">
-  <link rel="stylesheet" href="css/jazz.css?v=7n">
-  <link rel="stylesheet" href="css/twins.css?v=7n">
-  <link rel="stylesheet" href="css/stars.css?v=7n">
-  <link rel="stylesheet" href="css/lily.css?v=7n">
-  <link rel="stylesheet" href="css/jbox.css?v=7n">
-  <link rel="stylesheet" href="css/planet.css?v=7n">
-  <link rel="stylesheet" href="css/firefly.css?v=7n">
-  <link rel="stylesheet" href="css/marbles.css?v=7n">
+  <link rel="stylesheet" href="css/app.css?v=7o">
+  <link rel="stylesheet" href="css/pals.css?v=7o">
+  <link rel="stylesheet" href="css/glow.css?v=7o">
+  <link rel="stylesheet" href="css/book.css?v=7o">
+  <link rel="stylesheet" href="css/anime.css?v=7o">
+  <link rel="stylesheet" href="css/movie.css?v=7o">
+  <link rel="stylesheet" href="css/pixel.css?v=7o">
+  <link rel="stylesheet" href="css/songs.css?v=7o">
+  <link rel="stylesheet" href="css/paint.css?v=7o">
+  <link rel="stylesheet" href="css/donkey.css?v=7o">
+  <link rel="stylesheet" href="css/glass.css?v=7o">
+  <link rel="stylesheet" href="css/sundae.css?v=7o">
+  <link rel="stylesheet" href="css/comets.css?v=7o">
+  <link rel="stylesheet" href="css/jazz.css?v=7o">
+  <link rel="stylesheet" href="css/twins.css?v=7o">
+  <link rel="stylesheet" href="css/stars.css?v=7o">
+  <link rel="stylesheet" href="css/lily.css?v=7o">
+  <link rel="stylesheet" href="css/jbox.css?v=7o">
+  <link rel="stylesheet" href="css/planet.css?v=7o">
+  <link rel="stylesheet" href="css/firefly.css?v=7o">
+  <link rel="stylesheet" href="css/marbles.css?v=7o">
+  <link rel="stylesheet" href="css/swing.css?v=7o">
 </head>
 <body>
   <div id="app">
@@ -96,7 +97,7 @@
           <span class="mode-preview movie-preview" id="preview-movie"></span>
         </button>
         <button type="button" class="mode-card mode-pixel" data-action="pixel" id="mode-pixel">
-          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=7n" alt="Pixel Quest" width="92" height="16"></span>
+          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=7o" alt="Pixel Quest" width="92" height="16"></span>
           <span class="mode-letters">8-bit heroes jump, bump blocks and grab coins. Tap anywhere!</span>
           <span class="mode-preview pixel-preview" id="preview-pixel"></span>
         </button>
@@ -169,6 +170,11 @@
           <span class="mode-title">Chalkboard Marbles</span>
           <span class="mode-letters">Draw chalk ramps and marbles roll down them into the singing bells! Tap the board to drop a marble!</span>
           <span class="mode-preview marbles-preview"><canvas id="preview-marbles" aria-hidden="true"></canvas></span>
+        </button>
+        <button type="button" class="mode-card mode-swing" data-action="swing" id="mode-swing">
+          <span class="mode-title">Swing Lights</span>
+          <span class="mode-letters">Seven glowing crystals swing like a magic wave and sing every time they swing through the bottom! Tap a light to swing it!</span>
+          <span class="mode-preview swing-preview"><canvas id="preview-swing" aria-hidden="true"></canvas></span>
         </button>
       </div>
     </section>
@@ -454,6 +460,14 @@
     </button>
   </section>
 
+  <section id="screen-swing" class="screen swing" aria-label="Swing Lights">
+    <canvas class="sg-canvas" id="sg-canvas" aria-hidden="true"></canvas>
+    <button type="button" class="cards-exit swing-exit" id="swing-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+
   <section id="screen-songs" class="screen songs" aria-label="Music Box Songs">
     <canvas class="mb-canvas" id="mb-canvas" aria-hidden="true"></canvas>
     <button type="button" class="cards-exit songs-exit" id="songs-exit" aria-label="Hold to go back to the menu">
@@ -481,30 +495,30 @@
     </div>
   </section>
 
-  <script src="js/beat.js?v=7n" defer></script>
-  <script src="js/pals-art.js?v=7n" defer></script>
-  <script src="js/glow-art.js?v=7n" defer></script>
-  <script src="js/book-art.js?v=7n" defer></script>
-  <script src="js/anime-art.js?v=7n" defer></script>
-  <script src="js/movie-art.js?v=7n" defer></script>
-  <script src="js/pixel-game.js?v=7n" defer></script>
-  <script src="js/songs-data.js?v=7n" defer></script>
-  <script src="js/musicbox.js?v=7n" defer></script>
-  <script src="js/paintsong.js?v=7n" defer></script>
-  <script src="js/donkeygo.js?v=7n" defer></script>
-  <script src="js/glasschoir.js?v=7n" defer></script>
-  <script src="js/sundae.js?v=7n" defer></script>
-  <script src="js/comets.js?v=7n" defer></script>
-  <script src="js/jazz-data.js?v=7n" defer></script>
-  <script src="js/jazzclub.js?v=7n" defer></script>
-  <script src="js/twineggs.js?v=7n" defer></script>
-  <script src="js/starweavers.js?v=7n" defer></script>
-  <script src="js/lilyloop.js?v=7n" defer></script>
-  <script src="js/jazzbox-data.js?v=7n" defer></script>
-  <script src="js/jazzbox.js?v=7n" defer></script>
-  <script src="js/planetparade.js?v=7n" defer></script>
-  <script src="js/firefly.js?v=7n" defer></script>
-  <script src="js/marbles.js?v=7n" defer></script>
-  <script src="js/app.js?v=7n" defer></script>
+  <script src="js/beat.js?v=7o" defer></script>
+  <script src="js/pals-art.js?v=7o" defer></script>
+  <script src="js/glow-art.js?v=7o" defer></script>
+  <script src="js/book-art.js?v=7o" defer></script>
+  <script src="js/anime-art.js?v=7o" defer></script>
+  <script src="js/movie-art.js?v=7o" defer></script>
+  <script src="js/pixel-game.js?v=7o" defer></script>
+  <script src="js/songs-data.js?v=7o" defer></script>
+  <script src="js/musicbox.js?v=7o" defer></script>
+  <script src="js/paintsong.js?v=7o" defer></script>
+  <script src="js/donkeygo.js?v=7o" defer></script>
+  <script src="js/glasschoir.js?v=7o" defer></script>
+  <script src="js/sundae.js?v=7o" defer></script>
+  <script src="js/comets.js?v=7o" defer></script>
+  <script src="js/jazz-data.js?v=7o" defer></script>
+  <script src="js/jazzclub.js?v=7o" defer></script>
+  <script src="js/twineggs.js?v=7o" defer></script>
+  <script src="js/starweavers.js?v=7o" defer></script>
+  <script src="js/lilyloop.js?v=7o" defer></script>
+  <script src="js/jazzbox-data.js?v=7o" defer></script>
+  <script src="js/jazzbox.js?v=7o" defer></script>
+  <script src="js/planetparade.js?v=7o" defer></script>
+  <script src="js/firefly.js?v=7o" defer></script>
+  <script src="js/marbles.js?v=7o" defer></script>
+  <script src="js/app.js?v=7o" defer></script>
 </body>
 </html>

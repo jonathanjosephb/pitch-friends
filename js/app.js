@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7n";
+  const APP_VERSION = "7o";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -107,7 +107,8 @@
     jbox: $("screen-jbox"),
     planet: $("screen-planet"),
     firefly: $("screen-firefly"),
-    marbles: $("screen-marbles")
+    marbles: $("screen-marbles"),
+    swing: $("screen-swing")
   };
 
   function later(ms, fn) {
@@ -6625,6 +6626,135 @@
     });
   })();
 
+  /* ---------- Swing Lights (25th mode) ----------
+     A pendulum wave (js/swinglights.js draws and times it from the shared 96 BPM audio clock). Seven crystals (jj's recordings
+     audio/C4..B4): each time one swings through the bottom it sings, snapped to the next eighth of the groove; tapping one sings it at
+     once and sets it swinging. All seven sung within a while: cheer from audio/cheers/. Reuses the Firefly playback helpers. */
+  let sgRunning = false;
+  let sgGame = null;
+  function sgOnSing(deg, quant) {
+    if (!sgRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    const half = FF_STEP / 2;
+    const when = quant ? ffT0 + Math.ceil((now + 0.02 - ffT0) / half) * half : now + 0.005;
+    const b = ffStart(FF_NOTES[deg], when, 0.95);
+    if (b) beat.duck(Math.min(700, b.duration * 400));
+    ffLog.push({ type: quant ? "swing" : "tap", id: FF_NOTES[deg], at: +when.toFixed(4) });
+    if (ffLog.length > 300) ffLog.splice(0, 150);
+  }
+  function sgOnFinale() {
+    ffLog.push({ type: "finale" });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      ffCheer = src;
+      src.start(audioCtx.currentTime + 0.5);
+    } catch (e) { /* ignore */ }
+  }
+  async function startSwing() {
+    if (!window.SwingLights) { console.error("Swing Lights missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ffLog = [];
+    ffStopAll();
+    sgRunning = true;
+    showScreen("swing");
+    if (!sgGame) sgGame = window.SwingLights.create($("sg-canvas"), {
+      onSing: sgOnSing, onFinale: sgOnFinale,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    sgGame.start();
+    sgGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitSwing() {
+    if (!sgRunning) return;
+    guardMenuClicks();
+    sgRunning = false;
+    ffT0 = null;
+    ffStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (sgGame) sgGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireSwing() {
+    $("mode-swing").addEventListener("click", () => startSwing());
+    const cv = $("sg-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!sgRunning || !sgGame) return;
+      e.preventDefault();
+      resumeCtx();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const r = cv.getBoundingClientRect();
+      sgGame.down(e.clientX - r.left, e.clientY - r.top);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!sgRunning || !sgGame) return;
+      const r = cv.getBoundingClientRect();
+      sgGame.move(e.clientX - r.left, e.clientY - r.top);
+    });
+    ["pointerup", "pointercancel"].forEach((t) => cv.addEventListener(t, () => { if (sgGame) sgGame.up(); }));
+    let rsz = 0;
+    const onResize = () => {
+      if (!sgRunning || !sgGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (sgRunning) sgGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("swing-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitSwing(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "swing" || !sgGame || e.repeat) return;
+      if (e.key === "Escape") exitSwing();
+    });
+  })();
+
   /* ---------- Little Planet Parade (22nd mode) ----------
      A tiny rollable planet (js/planetparade.js draws it). Roly always stands at the front; touching anywhere rolls the
      planet under his feet. Walk up to a sleeping Moonling (or tap it) and it wakes, sings its note (jj's recording, audio/C4..B4,
@@ -7261,6 +7391,12 @@
     requestAnimationFrame(marblesPv);
     window.addEventListener("resize", () => { clearTimeout(marblesPv.t); marblesPv.t = setTimeout(marblesPv, 200); });
   }
+  if (window.SwingLights) {
+    const sv = $("preview-swing");
+    const swingPv = () => { try { window.SwingLights.preview(sv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(swingPv);
+    window.addEventListener("resize", () => { clearTimeout(swingPv.t); swingPv.t = setTimeout(swingPv, 200); });
+  }
   if (window.TwinEggs) {
     const tv = $("preview-twins");
     const twinsPv = () => { try { window.TwinEggs.preview(tv); } catch (e) { /* preview only */ } };
@@ -7398,6 +7534,12 @@
     startFirefly: () => startFirefly(),
     exitFirefly: () => exitFirefly(),
     fireflyState: () => ({ running: ffRunning, log: ffLog.slice(-60), ringing: ffSrcs.length, t0: ffT0, now: audioCtx ? audioCtx.currentTime : null, game: ffGame ? ffGame.state() : null }),
+    startSwing: () => startSwing(),
+    exitSwing: () => exitSwing(),
+    swingState: () => ({ running: sgRunning, log: ffLog.slice(-60), game: sgGame ? sgGame.state() : null }),
+    swingDown: (x, y) => (sgGame ? sgGame.down(x, y) : null),
+    swingBob: (i) => (sgGame ? sgGame.bobPoint(i) : null),
+    swingPad: (i) => (sgGame ? sgGame.padPoint(i) : null),
     startMarbles: () => startMarbles(),
     exitMarbles: () => exitMarbles(),
     marblesState: () => ({ running: mrRunning, log: ffLog.slice(-60), game: mrGame ? mrGame.state() : null }),
