@@ -73,7 +73,7 @@
       for (var i = 0; i < 7; i++) {
         var ratio = SWINGS[0] / SWINGS[i];
         var L = maxL * (0.25 + 0.75 * ratio * ratio);
-        var amp = Math.min(0.42, Math.asin(Math.min(0.99, (jw * 0.5) / L)));
+        var amp = Math.min(0.42, Math.asin(Math.min(0.99, Math.max(jw * 0.18, jw * 0.5 - g.rb * 1.1) / L)));
         if (!pens[i]) pens[i] = { amp: 0, target: 0, tr: [], glow: 0, prev: 0, x: 0, y: 0, th: 0 };
         pens[i].L = L; pens[i].A = amp; pens[i].px = (i + 0.5) * jw;
       }
