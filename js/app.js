@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7o";
+  const APP_VERSION = "7p";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -108,7 +108,8 @@
     planet: $("screen-planet"),
     firefly: $("screen-firefly"),
     marbles: $("screen-marbles"),
-    swing: $("screen-swing")
+    swing: $("screen-swing"),
+    ink: $("screen-ink")
   };
 
   function later(ms, fn) {
@@ -6626,6 +6627,137 @@
     });
   })();
 
+  /* ---------- Swirly Ink Sea (26th mode) ----------
+     Paper marbling on a living fluid (js/inksea.js simulates and draws it). Seven ink pots (jj's recordings audio/C4..B4): tapping a
+     pot or the water sings at once (cuts the old note) and drops ink that blooms and pushes the other inks outward; dragging stirs
+     the water. Ori the paper boat floats on the current and on every beat of the shared 96 BPM grid (the grid clock starts with
+     js/beat.js) sings the colour under it, started exactly on the beat on the audio clock. All seven heard = a print of the picture
+     is lifted onto the clothesline, cheer from audio/cheers/. Reuses the Firefly playback helpers. */
+  let ikRunning = false;
+  let ikGame = null;
+  function ikOnSing(deg, beatIdx) {
+    if (!ikRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    const b = ffStart(FF_NOTES[deg], when, 0.95);
+    if (b) beat.duck(Math.min(700, b.duration * 400));
+    ffLog.push({ type: beatIdx == null ? "tap" : "boat", id: FF_NOTES[deg], at: +when.toFixed(4) });
+    if (ffLog.length > 300) ffLog.splice(0, 150);
+  }
+  function ikOnFinale() {
+    ffLog.push({ type: "finale" });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      ffCheer = src;
+      src.start(audioCtx.currentTime + 0.4);
+    } catch (e) { /* ignore */ }
+  }
+  async function startInk() {
+    if (!window.InkSea) { console.error("Swirly Ink Sea missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ffLog = [];
+    ffStopAll();
+    ikRunning = true;
+    showScreen("ink");
+    if (!ikGame) ikGame = window.InkSea.create($("ik-canvas"), {
+      onSing: ikOnSing, onFinale: ikOnFinale,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    ikGame.start();
+    ikGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitInk() {
+    if (!ikRunning) return;
+    guardMenuClicks();
+    ikRunning = false;
+    ffT0 = null;
+    ffStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (ikGame) ikGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireInk() {
+    $("mode-ink").addEventListener("click", () => startInk());
+    const cv = $("ik-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!ikRunning || !ikGame) return;
+      e.preventDefault();
+      resumeCtx();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const r = cv.getBoundingClientRect();
+      ikGame.down(e.clientX - r.left, e.clientY - r.top);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!ikRunning || !ikGame) return;
+      const r = cv.getBoundingClientRect();
+      ikGame.move(e.clientX - r.left, e.clientY - r.top);
+    });
+    ["pointerup", "pointercancel"].forEach((t) => cv.addEventListener(t, () => { if (ikGame) ikGame.up(); }));
+    let rsz = 0;
+    const onResize = () => {
+      if (!ikRunning || !ikGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (ikRunning) ikGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("ink-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitInk(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "ink" || !ikGame || e.repeat) return;
+      if (e.key === "Escape") exitInk();
+    });
+  })();
+
   /* ---------- Swing Lights (25th mode) ----------
      A pendulum wave (js/swinglights.js draws and times it from the shared 96 BPM audio clock). Seven crystals (jj's recordings
      audio/C4..B4): each time one swings through the bottom it sings, snapped to the next eighth of the groove; tapping one sings it at
@@ -7391,6 +7523,12 @@
     requestAnimationFrame(marblesPv);
     window.addEventListener("resize", () => { clearTimeout(marblesPv.t); marblesPv.t = setTimeout(marblesPv, 200); });
   }
+  if (window.InkSea) {
+    const iv = $("preview-ink");
+    const inkPv = () => { try { window.InkSea.preview(iv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(inkPv);
+    window.addEventListener("resize", () => { clearTimeout(inkPv.t); inkPv.t = setTimeout(inkPv, 200); });
+  }
   if (window.SwingLights) {
     const sv = $("preview-swing");
     const swingPv = () => { try { window.SwingLights.preview(sv); } catch (e) { /* preview only */ } };
@@ -7534,6 +7672,12 @@
     startFirefly: () => startFirefly(),
     exitFirefly: () => exitFirefly(),
     fireflyState: () => ({ running: ffRunning, log: ffLog.slice(-60), ringing: ffSrcs.length, t0: ffT0, now: audioCtx ? audioCtx.currentTime : null, game: ffGame ? ffGame.state() : null }),
+    startInk: () => startInk(),
+    exitInk: () => exitInk(),
+    inkState: () => ({ running: ikRunning, log: ffLog.slice(-60), game: ikGame ? ikGame.state() : null }),
+    inkPot: (i) => (ikGame ? ikGame.potPoint(i) : null),
+    inkBoat: () => (ikGame ? ikGame.boatPoint() : null),
+    inkPond: (fx, fy) => (ikGame ? ikGame.pondPoint(fx, fy) : null),
     startSwing: () => startSwing(),
     exitSwing: () => exitSwing(),
     swingState: () => ({ running: sgRunning, log: ffLog.slice(-60), game: sgGame ? sgGame.state() : null }),
