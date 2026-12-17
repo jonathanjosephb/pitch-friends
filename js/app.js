@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7q";
+  const APP_VERSION = "7r";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -110,7 +110,8 @@
     marbles: $("screen-marbles"),
     swing: $("screen-swing"),
     ink: $("screen-ink"),
-    dominoes: $("screen-dominoes")
+    dominoes: $("screen-dominoes"),
+    coaster: $("screen-coaster")
   };
 
   function later(ms, fn) {
@@ -6891,6 +6892,139 @@
   })();
 
 
+  /* ---------- Quilt Coaster (28th mode) ----------
+     A first-person roller-coaster ride over a patchwork quilt (js/quiltcoaster.js draws it in 3D and times it from the shared
+     96 BPM grid; the grid clock starts with js/beat.js). Every bar the track splits: left = down to the friend one note lower,
+     right = up to the friend one note higher. A tap sings the chosen friend at once (jj's recording, audio/C4..B4, cuts the old
+     note); riding through the friend's tunnel gate sings it again exactly on the downbeat, so the steered route is the tune.
+     Top of the hill (7): cheer from audio/cheers/, "Wheee!" (kid voice from audio/donkey/), then the big drop sings 7..1 on the
+     beat. Reuses the Firefly playback helpers. */
+  let qcRunning = false;
+  let qcGame = null;
+  function qcOnSing(deg, beatIdx) {
+    if (!qcRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    const b = ffStart(FF_NOTES[deg], when, 0.95);
+    if (b) beat.duck(Math.min(700, b.duration * 400));
+    ffLog.push({ type: beatIdx == null ? "tap" : "ride", id: FF_NOTES[deg], beat: beatIdx, at: +when.toFixed(4) });
+    if (ffLog.length > 300) ffLog.splice(0, 150);
+  }
+  function qcOnFinale() {
+    ffLog.push({ type: "finale" });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      ffCheer = src;
+      src.start(audioCtx.currentTime + 0.4);
+    } catch (e) { /* ignore */ }
+  }
+  function qcOnSay(key) {
+    if (!qcRunning) return;
+    ffLog.push({ type: "say", key });
+    dgSay(key);
+  }
+  async function startCoaster() {
+    if (!window.QuiltCoaster) { console.error("Quilt Coaster missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([Promise.all([lpVoiceLoad, dgLoadVoices()]), new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ffLog = [];
+    ffStopAll();
+    qcRunning = true;
+    showScreen("coaster");
+    if (!qcGame) qcGame = window.QuiltCoaster.create($("qc-canvas"), {
+      onSing: qcOnSing, onFinale: qcOnFinale, onSay: qcOnSay,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    qcGame.start();
+    qcGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitCoaster() {
+    if (!qcRunning) return;
+    guardMenuClicks();
+    qcRunning = false;
+    ffT0 = null;
+    ffStopAll();
+    dgStopVoice();
+    leaveBeat(false);
+    stopSound();
+    if (qcGame) qcGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireCoaster() {
+    $("mode-coaster").addEventListener("click", () => startCoaster());
+    const cv = $("qc-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!qcRunning || !qcGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      qcGame.down(e.clientX - r.left, e.clientY - r.top);
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!qcRunning || !qcGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (qcRunning) qcGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("coaster-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitCoaster(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "coaster" || !qcGame || e.repeat) return;
+      if (e.key === "Escape") exitCoaster();
+      else if (e.key === "ArrowLeft" || e.key === "ArrowDown") qcGame.pick(0);
+      else if (e.key === "ArrowRight" || e.key === "ArrowUp") qcGame.pick(1);
+    });
+  })();
+
   /* ---------- Swing Lights (25th mode) ----------
      A pendulum wave (js/swinglights.js draws and times it from the shared 96 BPM audio clock). Seven crystals (jj's recordings
      audio/C4..B4): each time one swings through the bottom it sings, snapped to the next eighth of the groove; tapping one sings it at
@@ -7662,6 +7796,12 @@
     requestAnimationFrame(inkPv);
     window.addEventListener("resize", () => { clearTimeout(inkPv.t); inkPv.t = setTimeout(inkPv, 200); });
   }
+  if (window.QuiltCoaster) {
+    const qv = $("preview-coaster");
+    const qcPv = () => { try { window.QuiltCoaster.preview(qv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(qcPv);
+    window.addEventListener("resize", () => { clearTimeout(qcPv.t); qcPv.t = setTimeout(qcPv, 200); });
+  }
   if (window.TippyDominoes) {
     const dv = $("preview-dominoes");
     const dzPv = () => { try { window.TippyDominoes.preview(dv); } catch (e) { /* preview only */ } };
@@ -7822,6 +7962,10 @@
     dominoesState: () => ({ running: dzRunning, log: ffLog.slice(-60), game: dzGame ? dzGame.state() : null }),
     dominoPoint: (i) => (dzGame ? dzGame.domPoint(i) : null),
     dominoGift: () => (dzGame ? dzGame.giftPoint() : null),
+    startCoaster: () => startCoaster(),
+    exitCoaster: () => exitCoaster(),
+    coasterState: () => ({ running: qcRunning, log: ffLog.slice(-60), game: qcGame ? qcGame.state() : null }),
+    coasterButton: (side) => (qcGame ? qcGame.btnPoint(side) : null),
     startSwing: () => startSwing(),
     exitSwing: () => exitSwing(),
     swingState: () => ({ running: sgRunning, log: ffLog.slice(-60), game: sgGame ? sgGame.state() : null }),
