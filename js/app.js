@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7s";
+  const APP_VERSION = "7t";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -112,7 +112,8 @@
     ink: $("screen-ink"),
     dominoes: $("screen-dominoes"),
     coaster: $("screen-coaster"),
-    coral: $("screen-coral")
+    coral: $("screen-coral"),
+    choochoo: $("screen-choochoo")
   };
 
   function later(ms, fn) {
@@ -6894,6 +6895,209 @@
 
 
 
+  /* ---------- Choo-Choo Chords (30th mode) ----------
+     Sunlit Nordic painted wooden toy train & harmony railway (js/choochoo.js). Melody bell-arches (1..7)
+     and 3- or 4-note wooden harmony carriages sound together using ONLY jj's real C4..B4 recordings,
+     routed through a shared DynamicsCompressorNode with separate melody and chord voice buckets so
+     chords never cut the melody and melody never cuts a sustaining chord. */
+  let trRunning = false;
+  let trGame = null;
+  let trBus = null;
+  let trMelV = [];
+  let trChdV = [];
+  let trLog = [];
+
+  function trOut() {
+    if (trBus && trBus.context === audioCtx) return trBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      trBus = comp;
+    } catch (e) { trBus = masterGain; }
+    return trBus;
+  }
+  function trFadeList(list, t) {
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + 0.06);
+        v.src.stop(t + 0.08);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function trStopAll() {
+    if (!audioCtx) { trMelV = []; trChdV = []; return; }
+    const t = audioCtx.currentTime;
+    trFadeList(trMelV, t); trMelV = [];
+    trFadeList(trChdV, t); trChdV = [];
+  }
+  function trStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(trOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "mel") trMelV = trMelV.filter((x) => x !== v);
+        else trChdV = trChdV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "mel") trMelV.push(v);
+      else trChdV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function trOnMelody(deg, beatIdx, kind) {
+    if (!trRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    trFadeList(trMelV, when); trMelV = [];
+    const id = FF_NOTES[deg];
+    const b = trStartVoice(id, when, 0.94, "mel");
+    if (b) beat.duck(Math.min(720, b.duration * 420));
+    trLog.push({ type: kind || "tap", id, beat: beatIdx, at: +when.toFixed(4) });
+    if (trLog.length > 300) trLog.splice(0, 150);
+  }
+  function trOnHarmony(degs, chKey, beatIdx) {
+    if (!trRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    trFadeList(trChdV, when); trChdV = [];
+    const perVol = degs.length > 3 ? 0.36 : 0.42;
+    const ids = degs.map((d) => FF_NOTES[d]);
+    let dur = 0;
+    ids.forEach((id) => {
+      const b = trStartVoice(id, when, perVol, "chd");
+      if (b) dur = Math.max(dur, b.duration);
+    });
+    if (dur) beat.duck(Math.min(900, dur * 500));
+    trLog.push({ type: "harmony", chord: chKey, notes: ids, beat: beatIdx, at: +when.toFixed(4) });
+    if (trLog.length > 300) trLog.splice(0, 150);
+  }
+  function trOnFinale(songId) {
+    trLog.push({ type: "finale", songId });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      src.start(audioCtx.currentTime + 0.05);
+    } catch (e) { /* ignore */ }
+  }
+  async function startChooChoo() {
+    if (!window.ChooChooChords) { console.error("Choo-Choo Chords missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    trLog = [];
+    trStopAll();
+    ffStopAll();
+    trRunning = true;
+    showScreen("choochoo");
+    if (!trGame) trGame = window.ChooChooChords.create($("tr-canvas"), {
+      onMelody: trOnMelody,
+      onHarmony: trOnHarmony,
+      onFinale: trOnFinale,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    trGame.start();
+    trGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitChooChoo() {
+    if (!trRunning) return;
+    guardMenuClicks();
+    trRunning = false;
+    ffT0 = null;
+    trStopAll();
+    ffStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (trGame) trGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireChooChoo() {
+    $("mode-choochoo").addEventListener("click", () => startChooChoo());
+    const cv = $("tr-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!trRunning || !trGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      trGame.down(e.clientX - r.left, e.clientY - r.top);
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!trRunning || !trGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (trRunning) trGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("choochoo-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitChooChoo(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "choochoo" || !trGame || e.repeat) return;
+      if (e.key === "Escape") exitChooChoo();
+      else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); trGame.advance(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); trGame.bloom(); }
+      else if (e.key === "n" || e.key === "N") { e.preventDefault(); trGame.nextSong(); }
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -8001,6 +8205,12 @@
     requestAnimationFrame(inkPv);
     window.addEventListener("resize", () => { clearTimeout(inkPv.t); inkPv.t = setTimeout(inkPv, 200); });
   }
+  if (window.ChooChooChords) {
+    const cv = $("preview-choochoo");
+    const trPv = () => { try { window.ChooChooChords.preview(cv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(trPv);
+    window.addEventListener("resize", () => { clearTimeout(trPv.t); trPv.t = setTimeout(trPv, 200); });
+  }
   if (window.CoralChorus) {
     const cv = $("preview-coral");
     const coralPv = () => { try { window.CoralChorus.preview(cv); } catch (e) { /* preview only */ } };
@@ -8173,6 +8383,12 @@
     dominoesState: () => ({ running: dzRunning, log: ffLog.slice(-60), game: dzGame ? dzGame.state() : null }),
     dominoPoint: (i) => (dzGame ? dzGame.domPoint(i) : null),
     dominoGift: () => (dzGame ? dzGame.giftPoint() : null),
+    startChooChoo: () => startChooChoo(),
+    exitChooChoo: () => exitChooChoo(),
+    chooChooState: () => ({ running: trRunning, log: trLog.slice(-60), game: trGame ? trGame.state() : null }),
+    chooChooAdvance: () => (trGame ? trGame.advance() : null),
+    chooChooBloom: () => (trGame ? trGame.bloom() : null),
+    chooChooNextSong: () => (trGame ? trGame.nextSong() : null),
     startCoral: () => startCoral(),
     exitCoral: () => exitCoral(),
     coralState: () => ({ running: ccRunning, log: ccLog.slice(-60), game: ccGame ? ccGame.state() : null }),
