@@ -1,0 +1,30 @@
+/* ===== Coral Chorus (29th mode): sunlit underwater coral reef songs with melody + harmony chords (js/coralchorus.js). ===== */
+.screen.coral {
+  position: fixed; inset: 0; padding: 0; overflow: hidden;
+  background: linear-gradient(180deg, #1aa7c8 0%, #0d6f9e 48%, #083b66 100%);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.screen.coral.active { display: block; }
+.cc-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.coral-exit {
+  color: #fff;
+  background: rgba(8, 59, 102, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  opacity: 0.96;
+}
+.mode-card.mode-coral {
+  background: linear-gradient(160deg, #c8f7ff 0%, #7ce0f0 42%, #3ca6c9 100%);
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 10px 24px rgba(10, 78, 118, 0.22);
+}
+.mode-coral .mode-title {
+  color: #08486e;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.78);
+}
+.mode-coral .mode-letters { color: #0f3854; }
+.coral-preview {
+  display: block; height: 84px;
+  background: rgba(8, 60, 102, 0.22);
+  border-radius: 10px; overflow: hidden;
+}
+.coral-preview canvas { display: block; width: 100%; height: 100%; }

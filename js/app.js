@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7r";
+  const APP_VERSION = "7s";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -111,7 +111,8 @@
     swing: $("screen-swing"),
     ink: $("screen-ink"),
     dominoes: $("screen-dominoes"),
-    coaster: $("screen-coaster")
+    coaster: $("screen-coaster"),
+    coral: $("screen-coral")
   };
 
   function later(ms, fn) {
@@ -6892,6 +6893,210 @@
   })();
 
 
+
+  /* ---------- Coral Chorus (29th mode) ----------
+     Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
+     jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
+     and giant singing clams). Melody voices and harmony chord voices are tracked separately through a
+     shared DynamicsCompressorNode so chords never cut the melody and melody never cuts a sustaining chord. */
+  let ccRunning = false;
+  let ccGame = null;
+  let ccBus = null;
+  let ccMelV = [];
+  let ccChdV = [];
+  let ccLog = [];
+
+  function ccOut() {
+    if (ccBus && ccBus.context === audioCtx) return ccBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      ccBus = comp;
+    } catch (e) { ccBus = masterGain; }
+    return ccBus;
+  }
+  function ccFadeList(list, t) {
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + 0.06);
+        v.src.stop(t + 0.08);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function ccStopAll() {
+    if (!audioCtx) { ccMelV = []; ccChdV = []; return; }
+    const t = audioCtx.currentTime;
+    ccFadeList(ccMelV, t); ccMelV = [];
+    ccFadeList(ccChdV, t); ccChdV = [];
+  }
+  function ccStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(ccOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "mel") ccMelV = ccMelV.filter((x) => x !== v);
+        else ccChdV = ccChdV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "mel") ccMelV.push(v);
+      else ccChdV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function ccOnMelody(deg, beatIdx, kind) {
+    if (!ccRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    ccFadeList(ccMelV, when); ccMelV = [];
+    const id = FF_NOTES[deg];
+    const b = ccStartVoice(id, when, 0.94, "mel");
+    if (b) beat.duck(Math.min(720, b.duration * 420));
+    ccLog.push({ type: kind || "tap", id, beat: beatIdx, at: +when.toFixed(4) });
+    if (ccLog.length > 300) ccLog.splice(0, 150);
+  }
+  function ccOnHarmony(degs, chKey, beatIdx) {
+    if (!ccRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    ccFadeList(ccChdV, when); ccChdV = [];
+    const perVol = degs.length > 3 ? 0.36 : 0.42;
+    const ids = degs.map((d) => FF_NOTES[d]);
+    let dur = 0;
+    ids.forEach((id) => {
+      const b = ccStartVoice(id, when, perVol, "chd");
+      if (b) dur = Math.max(dur, b.duration);
+    });
+    if (dur) beat.duck(Math.min(900, dur * 500));
+    ccLog.push({ type: "harmony", chord: chKey, notes: ids, beat: beatIdx, at: +when.toFixed(4) });
+    if (ccLog.length > 300) ccLog.splice(0, 150);
+  }
+  function ccOnFinale(songId) {
+    ccLog.push({ type: "finale", songId });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      ffCheer = src;
+      src.start(audioCtx.currentTime + 0.12);
+    } catch (e) { /* ignore */ }
+  }
+  async function startCoral() {
+    if (!window.CoralChorus) { console.error("Coral Chorus missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ccLog = [];
+    ccStopAll();
+    ffStopAll();
+    ccRunning = true;
+    showScreen("coral");
+    if (!ccGame) ccGame = window.CoralChorus.create($("cc-canvas"), {
+      onMelody: ccOnMelody,
+      onHarmony: ccOnHarmony,
+      onFinale: ccOnFinale,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    ccGame.start();
+    ccGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitCoral() {
+    if (!ccRunning) return;
+    guardMenuClicks();
+    ccRunning = false;
+    ffT0 = null;
+    ccStopAll();
+    ffStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (ccGame) ccGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireCoral() {
+    $("mode-coral").addEventListener("click", () => startCoral());
+    const cv = $("cc-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!ccRunning || !ccGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      ccGame.down(e.clientX - r.left, e.clientY - r.top);
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!ccRunning || !ccGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (ccRunning) ccGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("coral-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitCoral(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "coral" || !ccGame || e.repeat) return;
+      if (e.key === "Escape") exitCoral();
+      else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); ccGame.advance(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); ccGame.bloom(); }
+      else if (e.key === "n" || e.key === "N") { e.preventDefault(); ccGame.nextSong(); }
+    });
+  })();
+
   /* ---------- Quilt Coaster (28th mode) ----------
      A first-person roller-coaster ride over a patchwork quilt (js/quiltcoaster.js draws it in 3D and times it from the shared
      96 BPM grid; the grid clock starts with js/beat.js). Every bar the track splits: left = down to the friend one note lower,
@@ -7796,6 +8001,12 @@
     requestAnimationFrame(inkPv);
     window.addEventListener("resize", () => { clearTimeout(inkPv.t); inkPv.t = setTimeout(inkPv, 200); });
   }
+  if (window.CoralChorus) {
+    const cv = $("preview-coral");
+    const coralPv = () => { try { window.CoralChorus.preview(cv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(coralPv);
+    window.addEventListener("resize", () => { clearTimeout(coralPv.t); coralPv.t = setTimeout(coralPv, 200); });
+  }
   if (window.QuiltCoaster) {
     const qv = $("preview-coaster");
     const qcPv = () => { try { window.QuiltCoaster.preview(qv); } catch (e) { /* preview only */ } };
@@ -7962,6 +8173,12 @@
     dominoesState: () => ({ running: dzRunning, log: ffLog.slice(-60), game: dzGame ? dzGame.state() : null }),
     dominoPoint: (i) => (dzGame ? dzGame.domPoint(i) : null),
     dominoGift: () => (dzGame ? dzGame.giftPoint() : null),
+    startCoral: () => startCoral(),
+    exitCoral: () => exitCoral(),
+    coralState: () => ({ running: ccRunning, log: ccLog.slice(-60), game: ccGame ? ccGame.state() : null }),
+    coralAdvance: () => (ccGame ? ccGame.advance() : null),
+    coralBloom: () => (ccGame ? ccGame.bloom() : null),
+    coralNextSong: () => (ccGame ? ccGame.nextSong() : null),
     startCoaster: () => startCoaster(),
     exitCoaster: () => exitCoaster(),
     coasterState: () => ({ running: qcRunning, log: ffLog.slice(-60), game: qcGame ? qcGame.state() : null }),
