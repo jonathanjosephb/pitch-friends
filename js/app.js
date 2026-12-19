@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8c";
+  const APP_VERSION = "8d";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -116,7 +116,8 @@
     choochoo: $("screen-choochoo"),
     kitefest: $("screen-kitefest"),
     nutcracker: $("screen-nutcracker"),
-    claytower: $("screen-claytower")
+    claytower: $("screen-claytower"),
+    swanlake: $("screen-swanlake")
   };
 
   function later(ms, fn) {
@@ -1830,7 +1831,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -7910,6 +7911,207 @@
     });
   })();
 
+
+  /* ---------- Mirror Lake (34th mode) ----------
+     Moonlit Swan Lake mirror world (js/swanlake.js). The White Swan's melody feathers (sky) and the
+     Black Swan's harmony lily-lanterns (water reflection) sound using ONLY jj's real chromatic C4..B4
+     recordings at their recorded pitch, through a shared DynamicsCompressorNode with separate melody
+     and chord voice buckets. Six Tchaikovsky Swan Lake pieces, each transposed as a whole. */
+  let slRunning = false;
+  let slGame = null;
+  let slBus = null;
+  let slMelV = [];
+  let slChdV = [];
+  let slLog = [];
+  const SL_IDS = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+
+  function slOut() {
+    if (slBus && slBus.context === audioCtx) return slBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      slBus = comp;
+    } catch (e) { slBus = masterGain; }
+    return slBus;
+  }
+  function slFadeList(list, t) {
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + 0.06);
+        v.src.stop(t + 0.08);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function slStopAll() {
+    if (!audioCtx) { slMelV = []; slChdV = []; return; }
+    const t = audioCtx.currentTime;
+    slFadeList(slMelV, t); slMelV = [];
+    slFadeList(slChdV, t); slChdV = [];
+  }
+  function slStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(slOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "mel") slMelV = slMelV.filter((x) => x !== v);
+        else slChdV = slChdV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "mel") slMelV.push(v);
+      else slChdV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  async function slEnsureNotes() {
+    await Promise.all(SL_IDS.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+  }
+  function slWhen(beatIdx) {
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    return when;
+  }
+  function slOnMelody(id, beatIdx, kind) {
+    if (!slRunning || !audioCtx || ffT0 == null) return;
+    if (SL_IDS.indexOf(id) < 0) return;
+    const when = slWhen(beatIdx);
+    slFadeList(slMelV, when); slMelV = [];
+    slStartVoice(id, when, 0.94, "mel");
+    slLog.push({ type: kind || "touch", id, beat: beatIdx, at: +when.toFixed(4) });
+    
+  }
+  function slOnHarmony(ids, chKey, beatIdx) {
+    if (!slRunning || !audioCtx || ffT0 == null || !ids) return;
+    const when = slWhen(beatIdx);
+    slFadeList(slChdV, when); slChdV = [];
+    const perVol = ids.length > 3 ? 0.34 : 0.4;
+    ids.forEach((id) => { if (SL_IDS.indexOf(id) >= 0) slStartVoice(id, when, perVol, "chd"); });
+    slLog.push({ type: "harmony", chord: chKey, notes: ids, beat: beatIdx, at: +when.toFixed(4) });
+    
+  }
+  async function startMirrorLake() {
+    if (!window.MirrorLake) { console.error("Mirror Lake missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await slEnsureNotes();
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    slLog = [];
+    slStopAll();
+    slRunning = true;
+    showScreen("swanlake");
+    if (!slGame) slGame = window.MirrorLake.create($("sl-canvas"), {
+      onMelody: slOnMelody,
+      onHarmony: slOnHarmony,
+      onStop: slStopAll,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    slGame.start();
+    slGame.reset();
+    slGame.resize();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitMirrorLake() {
+    if (!slRunning) return;
+    guardMenuClicks();
+    slRunning = false;
+    ffT0 = null;
+    slStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (slGame) slGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireMirrorLake() {
+    $("mode-swanlake").addEventListener("click", () => startMirrorLake());
+    const cv = $("sl-canvas");
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener("pointerdown", (e) => {
+      if (!slRunning || !slGame) return;
+      e.preventDefault();
+      resumeCtx();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      const [x, y] = pos(e);
+      slGame.down(x, y);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!slRunning || !slGame) return;
+      const [x, y] = pos(e);
+      slGame.move(x, y);
+    });
+    const upFn = () => { if (slGame) slGame.up(); };
+    cv.addEventListener("pointerup", upFn);
+    cv.addEventListener("pointercancel", upFn);
+    let rsz = 0;
+    const onResize = () => {
+      if (!slRunning || !slGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (slRunning) slGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("swanlake-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitMirrorLake(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "swanlake" || !slGame || e.repeat) return;
+      if (e.key === "Escape") exitMirrorLake();
+      else if (e.key === " ") { e.preventDefault(); slGame.advance(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); slGame.water(); }
+      else if (e.key === "p" || e.key === "P") { e.preventDefault(); slGame.togglePlay(); }
+      else if (e.key === "n" || e.key === "N" || e.key === "ArrowRight") { e.preventDefault(); slGame.nextSong(); }
+      else if (e.key === "m" || e.key === "M") { e.preventDefault(); slGame.toggleMood(); }
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -9060,6 +9262,12 @@
     requestAnimationFrame(ctPv);
     window.addEventListener("resize", () => { clearTimeout(ctPv.t); ctPv.t = setTimeout(ctPv, 200); });
   }
+  if (window.MirrorLake) {
+    const slv = $("preview-swanlake");
+    const slPv = () => { try { window.MirrorLake.preview(slv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(slPv);
+    window.addEventListener("resize", () => { clearTimeout(slPv.t); slPv.t = setTimeout(slPv, 200); });
+  }
   if (window.CoralChorus) {
     const cv = $("preview-coral");
     const coralPv = () => { try { window.CoralChorus.preview(cv); } catch (e) { /* preview only */ } };
@@ -9242,6 +9450,11 @@
     clayTowerMagic: () => (ctGame ? ctGame.magicChord() : null),
     clayTowerTopple: (dir) => (ctGame ? ctGame.topple(dir) : null),
     clayTowerSing: () => (ctGame ? ctGame.singTower() : null),
+    startMirrorLake: () => startMirrorLake(),
+    exitMirrorLake: () => exitMirrorLake(),
+    mirrorLakeState: () => ({ running: slRunning, log: slLog.slice(-2000), game: slGame ? slGame.state() : null }),
+    mirrorLakeSongs: () => (window.MirrorLake ? window.MirrorLake.SONGS : null),
+    mirrorLakeChords: () => (window.MirrorLake ? window.MirrorLake.CHORDS : null),
     startNutcracker: () => startNutcrackerBallet(),
     exitNutcracker: () => exitNutcrackerBallet(),
     kiteFestivalState: () => ({ running: kfRunning, log: kfLog.slice(-60), game: kfGame ? kfGame.state() : null }),

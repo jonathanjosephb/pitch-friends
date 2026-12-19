@@ -1,0 +1,29 @@
+/* ===== Mirror Lake (34th mode): moonlit Swan Lake mirror world (js/swanlake.js) ===== */
+.screen.swanlake {
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0;
+  background: #070b24; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.screen.swanlake.active { display: block; }
+.sl-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.swanlake-exit {
+  color: #eef1ff; background: rgba(12, 16, 44, 0.66);
+  border: 1.5px solid rgba(200, 212, 255, 0.7); opacity: 0.96;
+}
+.mode-card.mode-swanlake {
+  position: relative; color: #eef1ff;
+  border: 2px solid rgba(200, 212, 255, 0.75); border-radius: 22px;
+  background:
+    radial-gradient(circle at 82% 18%, rgba(244, 241, 255, 0.35), transparent 30%),
+    linear-gradient(180deg, #070b24 0%, #1c2a63 52%, #2c3a72 53%, #070b24 100%);
+  box-shadow: 0 10px 24px rgba(6, 8, 30, 0.35);
+}
+.mode-swanlake .mode-title {
+  color: #f4f1ff; text-shadow: 0 2px 6px rgba(6, 8, 30, 0.7);
+}
+.mode-swanlake .mode-letters { color: #dfe6ff; }
+.swanlake-preview {
+  display: block; height: 84px; background: rgba(6, 8, 30, 0.3);
+  border-radius: 12px; overflow: hidden;
+}
+.swanlake-preview canvas { display: block; width: 100%; height: 100%; }

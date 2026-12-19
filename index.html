@@ -17,36 +17,37 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=8c">
-  <link rel="stylesheet" href="css/pals.css?v=8c">
-  <link rel="stylesheet" href="css/glow.css?v=8c">
-  <link rel="stylesheet" href="css/book.css?v=8c">
-  <link rel="stylesheet" href="css/anime.css?v=8c">
-  <link rel="stylesheet" href="css/movie.css?v=8c">
-  <link rel="stylesheet" href="css/pixel.css?v=8c">
-  <link rel="stylesheet" href="css/songs.css?v=8c">
-  <link rel="stylesheet" href="css/paint.css?v=8c">
-  <link rel="stylesheet" href="css/donkey.css?v=8c">
-  <link rel="stylesheet" href="css/glass.css?v=8c">
-  <link rel="stylesheet" href="css/sundae.css?v=8c">
-  <link rel="stylesheet" href="css/comets.css?v=8c">
-  <link rel="stylesheet" href="css/jazz.css?v=8c">
-  <link rel="stylesheet" href="css/twins.css?v=8c">
-  <link rel="stylesheet" href="css/stars.css?v=8c">
-  <link rel="stylesheet" href="css/lily.css?v=8c">
-  <link rel="stylesheet" href="css/jbox.css?v=8c">
-  <link rel="stylesheet" href="css/planet.css?v=8c">
-  <link rel="stylesheet" href="css/firefly.css?v=8c">
-  <link rel="stylesheet" href="css/marbles.css?v=8c">
-  <link rel="stylesheet" href="css/swing.css?v=8c">
-  <link rel="stylesheet" href="css/ink.css?v=8c">
-  <link rel="stylesheet" href="css/dominoes.css?v=8c">
-  <link rel="stylesheet" href="css/coaster.css?v=8c">
-  <link rel="stylesheet" href="css/coral.css?v=8c">
-  <link rel="stylesheet" href="css/choochoo.css?v=8c">
-  <link rel="stylesheet" href="css/kitefest.css?v=8c">
-  <link rel="stylesheet" href="css/nutcracker.css?v=8c">
-  <link rel="stylesheet" href="css/claytower.css?v=8c">
+  <link rel="stylesheet" href="css/app.css?v=8d">
+  <link rel="stylesheet" href="css/pals.css?v=8d">
+  <link rel="stylesheet" href="css/glow.css?v=8d">
+  <link rel="stylesheet" href="css/book.css?v=8d">
+  <link rel="stylesheet" href="css/anime.css?v=8d">
+  <link rel="stylesheet" href="css/movie.css?v=8d">
+  <link rel="stylesheet" href="css/pixel.css?v=8d">
+  <link rel="stylesheet" href="css/songs.css?v=8d">
+  <link rel="stylesheet" href="css/paint.css?v=8d">
+  <link rel="stylesheet" href="css/donkey.css?v=8d">
+  <link rel="stylesheet" href="css/glass.css?v=8d">
+  <link rel="stylesheet" href="css/sundae.css?v=8d">
+  <link rel="stylesheet" href="css/comets.css?v=8d">
+  <link rel="stylesheet" href="css/jazz.css?v=8d">
+  <link rel="stylesheet" href="css/twins.css?v=8d">
+  <link rel="stylesheet" href="css/stars.css?v=8d">
+  <link rel="stylesheet" href="css/lily.css?v=8d">
+  <link rel="stylesheet" href="css/jbox.css?v=8d">
+  <link rel="stylesheet" href="css/planet.css?v=8d">
+  <link rel="stylesheet" href="css/firefly.css?v=8d">
+  <link rel="stylesheet" href="css/marbles.css?v=8d">
+  <link rel="stylesheet" href="css/swing.css?v=8d">
+  <link rel="stylesheet" href="css/ink.css?v=8d">
+  <link rel="stylesheet" href="css/dominoes.css?v=8d">
+  <link rel="stylesheet" href="css/coaster.css?v=8d">
+  <link rel="stylesheet" href="css/coral.css?v=8d">
+  <link rel="stylesheet" href="css/choochoo.css?v=8d">
+  <link rel="stylesheet" href="css/kitefest.css?v=8d">
+  <link rel="stylesheet" href="css/nutcracker.css?v=8d">
+  <link rel="stylesheet" href="css/claytower.css?v=8d">
+  <link rel="stylesheet" href="css/swanlake.css?v=8d">
 </head>
 <body>
   <div id="app">
@@ -105,7 +106,7 @@
           <span class="mode-preview movie-preview" id="preview-movie"></span>
         </button>
         <button type="button" class="mode-card mode-pixel" data-action="pixel" id="mode-pixel">
-          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=8c" alt="Pixel Quest" width="92" height="16"></span>
+          <span class="mode-title"><img class="px-title" src="pixel/title.png?v=8d" alt="Pixel Quest" width="92" height="16"></span>
           <span class="mode-letters">8-bit heroes jump, bump blocks and grab coins. Tap anywhere!</span>
           <span class="mode-preview pixel-preview" id="preview-pixel"></span>
         </button>
@@ -223,6 +224,11 @@
           <span class="mode-title">Wobbly Clay Tower</span>
           <span class="mode-letters">Stack sculpted clay friends on a springy wooden turntable! Every friend in your wobbling tower sings together in real harmony — swipe to topple them in bouncy clay physics!</span>
           <span class="mode-preview claytower-preview"><canvas id="preview-claytower" aria-hidden="true"></canvas></span>
+        </button>
+        <button type="button" class="mode-card mode-swanlake" data-action="swanlake" id="mode-swanlake">
+          <span class="mode-title">Mirror Lake</span>
+          <span class="mode-letters">Swan Lake on a moonlit mirror lake! Touch the sky and the White Swan sings Tchaikovsky’s melody feathers; touch the water and the Black Swan’s reflection rings the chords. Press Play to watch the swans perform!</span>
+          <span class="mode-preview swanlake-preview"><canvas id="preview-swanlake" aria-hidden="true"></canvas></span>
         </button>
       </div>
     </section>
@@ -554,6 +560,14 @@
     </button>
   </section>
 
+  <section id="screen-swanlake" class="screen swanlake" aria-label="Mirror Lake">
+    <canvas class="sl-canvas" id="sl-canvas" aria-label="Touch the sky for melody feathers and the water for harmony ripples"></canvas>
+    <button type="button" class="cards-exit swanlake-exit" id="swanlake-exit" aria-label="Hold to go back to the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <svg class="cards-exit-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+    </button>
+  </section>
+
   <section id="screen-coaster" class="screen coaster" aria-label="Quilt Coaster">
     <canvas class="qc-canvas" id="qc-canvas" aria-hidden="true"></canvas>
     <button type="button" class="cards-exit coaster-exit" id="coaster-exit" aria-label="Hold to go back to the menu">
@@ -605,39 +619,40 @@
     </div>
   </section>
 
-  <script src="js/beat.js?v=8c" defer></script>
-  <script src="js/pals-art.js?v=8c" defer></script>
-  <script src="js/glow-art.js?v=8c" defer></script>
-  <script src="js/book-art.js?v=8c" defer></script>
-  <script src="js/anime-art.js?v=8c" defer></script>
-  <script src="js/movie-art.js?v=8c" defer></script>
-  <script src="js/pixel-game.js?v=8c" defer></script>
-  <script src="js/songs-data.js?v=8c" defer></script>
-  <script src="js/musicbox.js?v=8c" defer></script>
-  <script src="js/paintsong.js?v=8c" defer></script>
-  <script src="js/donkeygo.js?v=8c" defer></script>
-  <script src="js/glasschoir.js?v=8c" defer></script>
-  <script src="js/sundae.js?v=8c" defer></script>
-  <script src="js/comets.js?v=8c" defer></script>
-  <script src="js/jazz-data.js?v=8c" defer></script>
-  <script src="js/jazzclub.js?v=8c" defer></script>
-  <script src="js/twineggs.js?v=8c" defer></script>
-  <script src="js/starweavers.js?v=8c" defer></script>
-  <script src="js/lilyloop.js?v=8c" defer></script>
-  <script src="js/jazzbox-data.js?v=8c" defer></script>
-  <script src="js/jazzbox.js?v=8c" defer></script>
-  <script src="js/planetparade.js?v=8c" defer></script>
-  <script src="js/firefly.js?v=8c" defer></script>
-  <script src="js/marbles.js?v=8c" defer></script>
-  <script src="js/swinglights.js?v=8c" defer></script>
-  <script src="js/inksea.js?v=8c" defer></script>
-  <script src="js/tippydominoes.js?v=8c" defer></script>
-  <script src="js/quiltcoaster.js?v=8c" defer></script>
-  <script src="js/coralchorus.js?v=8c" defer></script>
-  <script src="js/choochoo.js?v=8c" defer></script>
-  <script src="js/kitefestival.js?v=8c" defer></script>
-  <script src="js/nutcrackerballet.js?v=8c" defer></script>
-  <script src="js/claytower.js?v=8c" defer></script>
-  <script src="js/app.js?v=8c" defer></script>
+  <script src="js/beat.js?v=8d" defer></script>
+  <script src="js/pals-art.js?v=8d" defer></script>
+  <script src="js/glow-art.js?v=8d" defer></script>
+  <script src="js/book-art.js?v=8d" defer></script>
+  <script src="js/anime-art.js?v=8d" defer></script>
+  <script src="js/movie-art.js?v=8d" defer></script>
+  <script src="js/pixel-game.js?v=8d" defer></script>
+  <script src="js/songs-data.js?v=8d" defer></script>
+  <script src="js/musicbox.js?v=8d" defer></script>
+  <script src="js/paintsong.js?v=8d" defer></script>
+  <script src="js/donkeygo.js?v=8d" defer></script>
+  <script src="js/glasschoir.js?v=8d" defer></script>
+  <script src="js/sundae.js?v=8d" defer></script>
+  <script src="js/comets.js?v=8d" defer></script>
+  <script src="js/jazz-data.js?v=8d" defer></script>
+  <script src="js/jazzclub.js?v=8d" defer></script>
+  <script src="js/twineggs.js?v=8d" defer></script>
+  <script src="js/starweavers.js?v=8d" defer></script>
+  <script src="js/lilyloop.js?v=8d" defer></script>
+  <script src="js/jazzbox-data.js?v=8d" defer></script>
+  <script src="js/jazzbox.js?v=8d" defer></script>
+  <script src="js/planetparade.js?v=8d" defer></script>
+  <script src="js/firefly.js?v=8d" defer></script>
+  <script src="js/marbles.js?v=8d" defer></script>
+  <script src="js/swinglights.js?v=8d" defer></script>
+  <script src="js/inksea.js?v=8d" defer></script>
+  <script src="js/tippydominoes.js?v=8d" defer></script>
+  <script src="js/quiltcoaster.js?v=8d" defer></script>
+  <script src="js/coralchorus.js?v=8d" defer></script>
+  <script src="js/choochoo.js?v=8d" defer></script>
+  <script src="js/kitefestival.js?v=8d" defer></script>
+  <script src="js/nutcrackerballet.js?v=8d" defer></script>
+  <script src="js/claytower.js?v=8d" defer></script>
+  <script src="js/swanlake.js?v=8d" defer></script>
+  <script src="js/app.js?v=8d" defer></script>
 </body>
 </html>
