@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7y";
+  const APP_VERSION = "7z";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -115,7 +115,8 @@
     coral: $("screen-coral"),
     choochoo: $("screen-choochoo"),
     kitefest: $("screen-kitefest"),
-    nutcracker: $("screen-nutcracker")
+    nutcracker: $("screen-nutcracker"),
+    claytower: $("screen-claytower")
   };
 
   function later(ms, fn) {
@@ -7709,6 +7710,190 @@
     });
   })();
 
+
+  /* ---------- Wobbly Clay Tower (33rd mode) ----------
+     Stop-motion polymer-clay physics stacking harmony studio (js/claytower.js).
+     Every stacked clay friend sings together in genuine simultaneous harmony using ONLY jj's
+     real C4..B4 recordings routed through a shared DynamicsCompressorNode. */
+  let ctRunning = false;
+  let ctGame = null;
+  let ctBus = null;
+  let ctSoloV = [];
+  let ctChordV = [];
+  let ctLog = [];
+
+  function ctOut() {
+    if (ctBus && ctBus.context === audioCtx) return ctBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      ctBus = comp;
+    } catch (e) { ctBus = masterGain; }
+    return ctBus;
+  }
+  function ctFadeList(list, t) {
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+        v.src.stop(t + 0.07);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function ctStopAll() {
+    if (!audioCtx) { ctSoloV = []; ctChordV = []; return; }
+    const t = audioCtx.currentTime;
+    ctFadeList(ctSoloV, t); ctSoloV = [];
+    ctFadeList(ctChordV, t); ctChordV = [];
+  }
+  function ctStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(ctOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") ctSoloV = ctSoloV.filter((x) => x !== v);
+        else ctChordV = ctChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") ctSoloV.push(v);
+      else ctChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function ctOnSolo(deg) {
+    if (!ctRunning || !audioCtx) return;
+    const when = audioCtx.currentTime + 0.005;
+    ctFadeList(ctSoloV, when); ctSoloV = [];
+    const id = FF_NOTES[deg];
+    const b = ctStartVoice(id, when, 0.86, "solo");
+    if (b) beat.duck(Math.min(600, b.duration * 350));
+    ctLog.push({ type: "solo", id, at: +when.toFixed(4) });
+    if (ctLog.length > 300) ctLog.splice(0, 150);
+  }
+  function ctOnChord(degs, info) {
+    if (!ctRunning || !audioCtx || !degs || !degs.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    ctFadeList(ctSoloV, when); ctSoloV = [];
+    ctFadeList(ctChordV, when); ctChordV = [];
+    const n = degs.length;
+    const perVol = n === 1 ? 0.9 : n === 2 ? 0.62 : n === 3 ? 0.46 : n === 4 ? 0.38 : 0.32;
+    const ids = degs.map((d) => FF_NOTES[d]);
+    let maxDur = 0;
+    ids.forEach((id) => {
+      const b = ctStartVoice(id, when, perVol, "chord");
+      if (b && b.duration > maxDur) maxDur = b.duration;
+    });
+    if (maxDur > 0) beat.duck(Math.min(900, maxDur * 450));
+    ctLog.push({ type: "chord", ids, chord: info ? info.name : "", kind: info ? info.kind : "", count: ids.length, at: +when.toFixed(4) });
+    if (ctLog.length > 300) ctLog.splice(0, 150);
+  }
+  function ctOnCheer() {
+    ctLog.push({ type: "cheer" });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      ffCheer = src;
+      src.start(audioCtx.currentTime + 0.25);
+    } catch (e) { /* ignore */ }
+  }
+  async function startClayTower() {
+    if (!window.ClayTower) { console.error("ClayTower missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 1500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ctLog = [];
+    ctStopAll();
+    ctRunning = true;
+    showScreen("claytower");
+    if (!ctGame) ctGame = window.ClayTower.create($("ct-canvas"), {
+      onSolo: ctOnSolo,
+      onChord: ctOnChord,
+      onCheer: ctOnCheer,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    ctGame.start();
+    ctGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitClayTower() {
+    if (!ctRunning) return;
+    guardMenuClicks();
+    ctRunning = false;
+    ffT0 = null;
+    ctStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (ctGame) ctGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireClayTower() {
+    $("mode-claytower").addEventListener("click", () => startClayTower());
+    const btn = $("claytower-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitClayTower(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "claytower" || !ctGame || e.repeat) return;
+      if (e.key === "Escape") exitClayTower();
+      else if (e.key >= "1" && e.key <= "7") { e.preventDefault(); ctGame.stackToggle(Number(e.key) - 1); }
+      else if (e.key === " ") { e.preventDefault(); ctGame.singTower(); }
+      else if (e.key === "Enter") { e.preventDefault(); ctGame.magicChord(); }
+      else if (e.key === "Backspace" || e.key === "t" || e.key === "T") { e.preventDefault(); ctGame.topple(1); }
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -8853,6 +9038,12 @@
     requestAnimationFrame(nbPv);
     window.addEventListener("resize", () => { clearTimeout(nbPv.t); nbPv.t = setTimeout(nbPv, 200); });
   }
+  if (window.ClayTower) {
+    const ctv = $("preview-claytower");
+    const ctPv = () => { try { window.ClayTower.preview(ctv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(ctPv);
+    window.addEventListener("resize", () => { clearTimeout(ctPv.t); ctPv.t = setTimeout(ctPv, 200); });
+  }
   if (window.CoralChorus) {
     const cv = $("preview-coral");
     const coralPv = () => { try { window.CoralChorus.preview(cv); } catch (e) { /* preview only */ } };
@@ -9028,6 +9219,13 @@
     startKiteFestival: () => startKiteFestival(),
     exitKiteFestival: () => exitKiteFestival(),
     nutcrackerState: () => ({ running: nbRunning, log: nbLog.slice(-60), game: nbGame ? nbGame.state() : null }),
+    startClayTower: () => startClayTower(),
+    exitClayTower: () => exitClayTower(),
+    clayTowerState: () => ({ running: ctRunning, log: ctLog.slice(-60), game: ctGame ? ctGame.state() : null }),
+    clayTowerStack: (deg) => (ctGame ? ctGame.stackToggle(deg) : null),
+    clayTowerMagic: () => (ctGame ? ctGame.magicChord() : null),
+    clayTowerTopple: (dir) => (ctGame ? ctGame.topple(dir) : null),
+    clayTowerSing: () => (ctGame ? ctGame.singTower() : null),
     startNutcracker: () => startNutcrackerBallet(),
     exitNutcracker: () => exitNutcrackerBallet(),
     kiteFestivalState: () => ({ running: kfRunning, log: kfLog.slice(-60), game: kfGame ? kfGame.state() : null }),

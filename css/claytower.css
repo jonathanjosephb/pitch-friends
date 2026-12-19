@@ -1,0 +1,31 @@
+/* ===== Wobbly Clay Tower (33rd mode): stop-motion polymer-clay physics stacking harmony studio (js/claytower.js) ===== */
+.screen.claytower {
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0;
+  background: #f6e4cc; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.screen.claytower.active { display: block; }
+.ct-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.claytower-exit {
+  color: #5b3722; background: rgba(255, 248, 236, 0.86);
+  border: 2px solid rgba(154, 96, 56, 0.55); opacity: 0.96;
+  box-shadow: 0 4px 12px rgba(102, 58, 28, 0.18);
+}
+.mode-card.mode-claytower {
+  position: relative; color: #4c2d1b;
+  border: 4px solid #d9884a; border-radius: 22px;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(255, 245, 224, 0.85), transparent 42%),
+    radial-gradient(circle at 86% 24%, rgba(242, 206, 27, 0.3), transparent 34%),
+    linear-gradient(180deg, #fdf1de 0%, #f4d8b5 62%, #dfa670 63%, #c9864e 100%);
+  box-shadow: inset 0 0 0 3px rgba(255, 250, 242, 0.65), 0 10px 20px rgba(112, 62, 28, 0.28);
+}
+.mode-claytower .mode-title {
+  color: #a93b24; text-shadow: 0 2px 0 rgba(255, 248, 236, 0.85);
+}
+.mode-claytower .mode-letters { color: #543320; }
+.claytower-preview {
+  display: block; height: 84px; background: rgba(255, 248, 238, 0.45);
+  border-radius: 12px; overflow: hidden; box-shadow: inset 0 2px 6px rgba(120, 72, 36, 0.14);
+}
+.claytower-preview canvas { display: block; width: 100%; height: 100%; }
