@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7w";
+  const APP_VERSION = "7x";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -128,6 +128,7 @@
     if (name === "unlock") name = "play";
     currentScreen = name;
     if (name === "start" && beat.isOn()) { beatModeActive = false; beat.stop(true); }
+    if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(name) >= 0);
     Object.keys(screens).forEach((k) => {
       screens[k].classList.toggle("active", k === name);
     });
@@ -1748,7 +1749,18 @@
   };
   try { beat.setEnabled(localStorage.getItem(BEAT_KEY) !== "off"); } catch (e) { /* ignore */ }
 
+  /* v7x (jj: take out the omnipresent beat, later narrowed to song modes only): modes that include
+     songs play with no audible background beat; the silent tempo clock still runs for timing.
+     Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
+     "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
+     29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker"];
+  function applyBeatSilence() {
+    if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
+  }
+
   function startBeat(opts) {
+    applyBeatSilence();
     beatOpts = opts || BEAT_PLAY;
     beatModeActive = true;
     beat.start(beatOpts);
@@ -3992,8 +4004,8 @@
     $("mb-sheet").hidden = true;
     spBuildList();
     if (!spGame) spGame = window.MusicBox.create($("mb-canvas"));
-    startBeat(BEAT_PLAY);
     showScreen("songs");
+    startBeat(BEAT_PLAY);
     spGame.start();
     spLoad(0);
   }

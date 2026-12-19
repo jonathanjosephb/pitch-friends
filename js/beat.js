@@ -1,4 +1,5 @@
-/* Pitch Friends shared drum beat: a quiet, synthesized WebAudio groove used by every mode.
+/* v7x: song modes call setSilent(true), so the groove is heard only in modes without songs.
+   Pitch Friends shared drum beat: a quiet, synthesized WebAudio groove used by every mode.
    Kick, snare, clap and hats at 96 BPM in a two-bar loop, scheduled a little ahead on the
    audio clock. It has its own gain node, so it never sits in the note playback path (no
    added latency) and uses no recordings or voices. start() fades it in, duck(ms) lowers it
@@ -77,6 +78,7 @@
   function create(env) {
     var gainNode = null, timer = 0, next = 0, step = 0, on = false;
     var enabled = true, level = 0.24, duckLevel = 0.1;
+    var silent = false; /* v7x: true in song modes: the clock runs but no drum sound is scheduled */
 
     function tick() {
       var c = env.ctx();
@@ -84,7 +86,7 @@
       if (c.state !== "running") { next = c.currentTime + 0.08; return; }
       if (next < c.currentTime - 0.05) next = c.currentTime + 0.02;
       while (next < c.currentTime + 0.16) {
-        schedule(c, gainNode, next, step & 31);
+        if (!silent) schedule(c, gainNode, next, step & 31);
         next += STEP_S;
         step += 1;
       }
@@ -107,7 +109,7 @@
         var now = c.currentTime;
         gainNode.gain.cancelScheduledValues(now);
         gainNode.gain.setValueAtTime(0.0001, now);
-        gainNode.gain.linearRampToValueAtTime(level, now + 0.5);
+        if (!silent) gainNode.gain.linearRampToValueAtTime(level, now + 0.5); /* v7x: stays muted in song modes */
         next = now + 0.08;
         step = 0;
         timer = setInterval(tick, 25);
@@ -131,7 +133,7 @@
     /* Lower the beat while a note rings, then bring it back. */
     function duck(ms) {
       var c = env.ctx();
-      if (!on || !gainNode || !c) return;
+      if (!on || !gainNode || !c || silent) return; /* v7x: never raise the gain in a silent song mode */
       try {
         var t = c.currentTime, g = gainNode.gain;
         g.cancelScheduledValues(t);
@@ -139,6 +141,25 @@
         g.linearRampToValueAtTime(duckLevel, t + 0.03);
         g.setValueAtTime(duckLevel, t + ms / 1000);
         g.linearRampToValueAtTime(level, t + ms / 1000 + 0.6);
+      } catch (e) { /* ignore */ }
+    }
+    /* v7x: song modes mute the audible groove but keep the silent 96 BPM clock and state running. */
+    function setSilent(v) {
+      v = !!v;
+      if (v === silent) return;
+      silent = v;
+      if (!gainNode) return;
+      try {
+        var c = env.ctx(), t = c.currentTime, g = gainNode.gain;
+        g.cancelScheduledValues(t);
+        if (silent) {
+          /* cut hits already scheduled up to 0.16 s ahead */
+          g.setValueAtTime(Math.max(0.0001, g.value), t);
+          g.linearRampToValueAtTime(0.0001, t + 0.02);
+        } else if (on) {
+          g.setValueAtTime(0.0001, t);
+          g.linearRampToValueAtTime(level, t + 0.3);
+        }
       } catch (e) { /* ignore */ }
     }
     function setEnabled(v) {
@@ -161,11 +182,12 @@
       });
     }
     return {
-      start: start, stop: stop, duck: duck, setEnabled: setEnabled, render: render,
+      start: start, stop: stop, duck: duck, setEnabled: setEnabled, render: render, setSilent: setSilent,
+      isSilent: function () { return silent; },
       isOn: function () { return on; },
       isEnabled: function () { return enabled; },
       state: function () {
-        return { on: on, enabled: enabled, step: step, level: level, duck: duckLevel, bpm: BPM,
+        return { on: on, enabled: enabled, silent: silent, step: step, level: level, duck: duckLevel, bpm: BPM,
           gain: gainNode ? +gainNode.gain.value.toFixed(3) : null };
       }
     };
