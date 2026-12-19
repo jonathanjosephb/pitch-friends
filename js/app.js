@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7u";
+  const APP_VERSION = "7v";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -114,7 +114,8 @@
     coaster: $("screen-coaster"),
     coral: $("screen-coral"),
     choochoo: $("screen-choochoo"),
-    kitefest: $("screen-kitefest")
+    kitefest: $("screen-kitefest"),
+    nutcracker: $("screen-nutcracker")
   };
 
   function later(ms, fn) {
@@ -7303,6 +7304,211 @@
     });
   })();
 
+  /* ---------- Nutcracker Ballet Stage (32nd mode) ----------
+     Magical holiday ballet stage (js/nutcrackerballet.js). Melody snowflakes (1..7)
+     and the jewelled Harmony Music Box sound together using ONLY jj's real C4..B4 recordings,
+     routed through a shared DynamicsCompressorNode with separate melody and chord voice buckets so
+     chords never cut the melody and melody never cuts a sustaining chord. */
+  let nbRunning = false;
+  let nbGame = null;
+  let nbBus = null;
+  let nbMelV = [];
+  let nbChdV = [];
+  let nbLog = [];
+
+  function nbOut() {
+    if (nbBus && nbBus.context === audioCtx) return nbBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      nbBus = comp;
+    } catch (e) { nbBus = masterGain; }
+    return nbBus;
+  }
+  function nbFadeList(list, t) {
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + 0.06);
+        v.src.stop(t + 0.08);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function nbStopAll() {
+    if (!audioCtx) { nbMelV = []; nbChdV = []; return; }
+    const t = audioCtx.currentTime;
+    nbFadeList(nbMelV, t); nbMelV = [];
+    nbFadeList(nbChdV, t); nbChdV = [];
+  }
+  function nbStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(nbOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "mel") nbMelV = nbMelV.filter((x) => x !== v);
+        else nbChdV = nbChdV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "mel") nbMelV.push(v);
+      else nbChdV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function nbOnMelody(deg, beatIdx, kind) {
+    if (!nbRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    nbFadeList(nbMelV, when); nbMelV = [];
+    const id = FF_NOTES[deg];
+    const b = nbStartVoice(id, when, 0.94, "mel");
+    if (b) beat.duck(Math.min(720, b.duration * 420));
+    nbLog.push({ type: kind || "tap", id, beat: beatIdx, at: +when.toFixed(4) });
+    if (nbLog.length > 300) nbLog.splice(0, 150);
+  }
+  function nbOnHarmony(degs, chKey, beatIdx) {
+    if (!nbRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    nbFadeList(nbChdV, when); nbChdV = [];
+    const perVol = degs.length > 3 ? 0.36 : 0.42;
+    const ids = degs.map((d) => FF_NOTES[d]);
+    let dur = 0;
+    ids.forEach((id) => {
+      const b = nbStartVoice(id, when, perVol, "chd");
+      if (b) dur = Math.max(dur, b.duration);
+    });
+    if (dur) beat.duck(Math.min(900, dur * 500));
+    nbLog.push({ type: "harmony", chord: chKey, notes: ids, beat: beatIdx, at: +when.toFixed(4) });
+    if (nbLog.length > 300) nbLog.splice(0, 150);
+  }
+  function nbOnFinale(songId) {
+    nbLog.push({ type: "finale", songId });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      src.start(audioCtx.currentTime + 0.05);
+    } catch (e) { /* ignore */ }
+  }
+  async function startNutcrackerBallet() {
+    if (!window.NutcrackerBallet) { console.error("Nutcracker Ballet Stage missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    nbLog = [];
+    nbStopAll();
+    ffStopAll();
+    nbRunning = true;
+    showScreen("nutcracker");
+    if (!nbGame) nbGame = window.NutcrackerBallet.create($("nb-canvas"), {
+      onMelody: nbOnMelody,
+      onHarmony: nbOnHarmony,
+      onFinale: nbOnFinale,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    nbGame.start();
+    nbGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitNutcrackerBallet() {
+    if (!nbRunning) return;
+    guardMenuClicks();
+    nbRunning = false;
+    ffT0 = null;
+    nbStopAll();
+    ffStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (nbGame) nbGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireNutcrackerBallet() {
+    $("mode-nutcracker").addEventListener("click", () => startNutcrackerBallet());
+    const cv = $("nb-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!nbRunning || !nbGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      nbGame.down(e.clientX - r.left, e.clientY - r.top);
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!nbRunning || !nbGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (nbRunning) nbGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("nutcracker-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitNutcrackerBallet(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "nutcracker" || !nbGame || e.repeat) return;
+      if (e.key === "Escape") exitNutcrackerBallet();
+      else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); nbGame.advance(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); nbGame.bloom(); }
+
+      else if (e.key === "n" || e.key === "N") { e.preventDefault(); nbGame.nextSong(); }
+      else if (e.key === "p" || e.key === "P") { e.preventDefault(); nbGame.togglePlay(); }
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -8422,6 +8628,12 @@
     requestAnimationFrame(kfPv);
     window.addEventListener("resize", () => { clearTimeout(kfPv.t); kfPv.t = setTimeout(kfPv, 200); });
   }
+  if (window.NutcrackerBallet) {
+    const nv = $("preview-nutcracker");
+    const nbPv = () => { try { window.NutcrackerBallet.preview(nv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(nbPv);
+    window.addEventListener("resize", () => { clearTimeout(nbPv.t); nbPv.t = setTimeout(nbPv, 200); });
+  }
   if (window.CoralChorus) {
     const cv = $("preview-coral");
     const coralPv = () => { try { window.CoralChorus.preview(cv); } catch (e) { /* preview only */ } };
@@ -8596,6 +8808,9 @@
     dominoGift: () => (dzGame ? dzGame.giftPoint() : null),
     startKiteFestival: () => startKiteFestival(),
     exitKiteFestival: () => exitKiteFestival(),
+    nutcrackerState: () => ({ running: nbRunning, log: nbLog.slice(-60), game: nbGame ? nbGame.state() : null }),
+    startNutcracker: () => startNutcrackerBallet(),
+    exitNutcracker: () => exitNutcrackerBallet(),
     kiteFestivalState: () => ({ running: kfRunning, log: kfLog.slice(-60), game: kfGame ? kfGame.state() : null }),
     startChooChoo: () => startChooChoo(),
     exitChooChoo: () => exitChooChoo(),

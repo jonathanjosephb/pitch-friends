@@ -1,0 +1,30 @@
+/* ===== Nutcracker Ballet Stage (32nd mode): magical holiday ballet stage (js/nutcrackerballet.js). ===== */
+.screen.nutcracker {
+  position: fixed; inset: 0; padding: 0; overflow: hidden;
+  background: linear-gradient(180deg, #1a1448 0%, #3a2f88 55%, #7a1230 100%);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.screen.nutcracker.active { display: block; }
+.nb-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.nutcracker-exit {
+  color: #fff6dc;
+  background: rgba(60, 10, 30, 0.6);
+  border: 1.5px solid rgba(246, 212, 119, 0.9);
+  opacity: 0.96;
+}
+.mode-card.mode-nutcracker {
+  background: linear-gradient(160deg, #3a2f88 0%, #8e1a38 55%, #d9a83c 100%);
+  border: 2px solid rgba(246, 212, 119, 0.9);
+  box-shadow: 0 10px 24px rgba(40, 10, 50, 0.3);
+}
+.mode-nutcracker .mode-title {
+  color: #fff3c4;
+  text-shadow: 0 2px 0 rgba(60, 10, 30, 0.6);
+}
+.mode-nutcracker .mode-letters { color: #fff4e0; }
+.nutcracker-preview {
+  display: block; height: 84px;
+  background: rgba(20, 10, 50, 0.25);
+  border-radius: 10px; overflow: hidden;
+}
+.nutcracker-preview canvas { display: block; width: 100%; height: 100%; }
