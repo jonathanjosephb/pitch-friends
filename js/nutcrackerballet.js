@@ -807,8 +807,10 @@
       paradeEndAt = 0;
     }
 
+    function haltSound() { if (opts.onStop) opts.onStop(); }
     function stopAuto() {
       if (mode !== "auto") return;
+      haltSound();
       var s = curSong();
       mode = "play";
       // continue by tapping from where the play-through stopped
@@ -830,6 +832,7 @@
       // 1. Festival pennant (top-right) -> next song
       if (x >= signBox.x - 8 && x <= signBox.x + signBox.w + 8 &&
           y >= signBox.y - 8 && y <= signBox.y + signBox.h + 8) {
+        if (mode === "auto") haltSound();
         resetSong(songIdx + 1);   // switching songs also stops any play-through
         bloomChord(activeChord, null);
         return;
@@ -1442,7 +1445,7 @@
     return {
       start: start, stop: stop, reset: reset, resize: resize, down: down,
       advance: advanceMelody,
-      nextSong: function () { resetSong(songIdx + 1); },
+      nextSong: function () { if (mode === "auto") haltSound(); resetSong(songIdx + 1); },
       bloom: function () { bloomChord(activeChord, null); },
       togglePlay: toggleAuto,
       state: state

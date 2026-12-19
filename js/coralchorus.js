@@ -454,7 +454,8 @@
     var luluX = 120, luluY = 200, luluTargetX = 120, luluTargetY = 200;
 
     // Finale ("Chorus Swim" auto-replay on the 96 BPM beat)
-    var mode = "play";       // "play" | "chorus"
+    var mode = "play";       // "play" | "chorus" | "auto" (Play button)
+    var autoPlays = 0;
     var chorusIdx = 0;
     var chorusNextBeat = 0;
     var chorusDoneAt = 0;
@@ -563,16 +564,16 @@
       if (cb && cb.onHarmony) cb.onHarmony(ch.degs, chKey, beatIdx);
     }
 
-    function startChorusSwim() {
-      mode = "chorus";
+    function startChorusSwim(auto) {
+      mode = auto ? "auto" : "chorus";
       chorusIdx = 0;
       songsFinished += 1;
       spawnFishSchool();
-      if (cb && cb.onFinale) cb.onFinale(curSong().id);
+      if (!auto && cb && cb.onFinale) cb.onFinale(curSong().id);
       var clk = cb && cb.clock ? cb.clock() : null;
       if (clk) {
         var curEighth = Math.ceil((clk.now - clk.t0) / clk.step);
-        chorusNextBeat = curEighth + 3; // small breath after cheer
+        chorusNextBeat = curEighth + (auto ? 1 : 3); // small breath after cheer
       } else {
         chorusNextBeat = 0;
       }
@@ -590,10 +591,11 @@
       } else {
         chordBloom = Math.max(chordBloom, 0.55);
       }
-      if (cb && cb.onMelody) cb.onMelody(st.d, beatIdx, isAuto ? "chorus" : "tap");
+      if (cb && cb.onMelody) cb.onMelody(st.d, beatIdx, isAuto ? (mode === "auto" ? "autoplay" : "chorus") : "tap");
     }
 
     function advanceMelody() {
+      if (mode === "auto") return;   // a play-through runs on its own
       if (mode === "chorus") {
         // Toddler tapped during finale replay -> jump right into the next song immediately!
         resetSong(songIdx + 1);
@@ -618,18 +620,46 @@
       return r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     }
 
+    function haltSound() { if (cb && cb.onStop) cb.onStop(); }
+    function stopAuto() {
+      if (mode !== "auto") return;
+      var song = curSong();
+      haltSound();
+      var done = chorusIdx;          // notes already sung by the play-through
+      mode = "play";
+      // continue by tapping from where the play-through stopped
+      stepIdx = Math.min(done, song.steps.length);
+      if (stepIdx >= song.steps.length) stepIdx = 0;
+      var st = song.steps[stepIdx];
+      var p = bubblePos(0, st.d);
+      luluTargetX = Math.max(54, p.x - (W < 520 ? 64 : 84));
+      luluTargetY = p.y;
+      activeChord = stepIdx === 0 ? song.steps[0].ch : song.steps[stepIdx - 1].ch;
+      chorusIdx = 0;
+      chorusDoneAt = 0;
+    }
+    function toggleAuto() {
+      if (mode === "auto") { stopAuto(); return; }
+      var idx = songIdx;
+      resetSong(idx);                // always play the chosen song from its beginning
+      autoPlays += 1;
+      startChorusSwim(true);
+    }
+
     function down(x, y) {
+      // Play / Stop button: plays the current song all the way through on the shared beat
+      if (hitRect(ui.playBtn, x, y)) {
+        toggleAuto();
+        return;
+      }
       if (hitRect(ui.nextBtn, x, y)) {
-        resetSong(songIdx + 1);
+        if (mode === "auto") haltSound();
+        resetSong(songIdx + 1);   // switching songs also stops any play-through
         bloomChord(curSong().steps[0].ch, null);
         return;
       }
-      if (hitRect(ui.chorusBtn, x, y)) {
-        if (mode === "chorus") {
-          resetSong(songIdx);
-        } else {
-          startChorusSwim();
-        }
+      if (mode === "chorus" && hitRect(ui.chorusBtn, x, y)) {
+        resetSong(songIdx);   // during the finale swim, the old Chorus button spot stops it
         return;
       }
       // Tapping directly on the Harmony Reef clams at the bottom blooms the chord on demand!
@@ -661,7 +691,8 @@
     }
 
     function updateChorus(dt) {
-      if (mode !== "chorus") return;
+      if (mode !== "chorus" && mode !== "auto") return;
+      var auto = mode === "auto";
       var song = curSong();
       var clk = cb && cb.clock ? cb.clock() : null;
       if (!clk) return;
@@ -681,7 +712,8 @@
           }
         }
       } else if (chorusDoneAt && clk.now >= chorusDoneAt) {
-        resetSong(songIdx + 1);
+        if (auto) resetSong(songIdx);   // play-through finished: stay on this song
+        else resetSong(songIdx + 1);
       }
     }
 
@@ -831,7 +863,7 @@
       var smallR = bigR * 0.72;
       for (var j = 0; j < visible.length; j++) {
         var v = visible[j];
-        var isActive = (v.rel === 0 && mode === "play") || (v.rel === 0 && mode === "chorus");
+        var isActive = (v.rel === 0 && mode === "play") || (v.rel === 0 && (mode === "chorus" || mode === "auto"));
         var isDone = v.rel < 0;
         drawPearlBubble(ctx, v.x, v.y, isActive ? bigR : smallR, v.st.d, isActive, isDone, t);
       }
@@ -911,12 +943,13 @@
       var pillH = m.compact ? 36 : 42;
       var y = pad;
 
-      // Right-side compact controls: Chorus button + Next Song button
+      // Right-side controls: big round Play / Stop button + Next Song button
       var nextW = m.compact ? 82 : 96;
-      var chorusW = m.compact ? 42 : 48;
+      var playD = m.compact ? 52 : 58;
       var gap = 8;
       var nextX = W - pad - nextW;
-      var chorusX = nextX - gap - chorusW;
+      var playX = nextX - gap - playD;
+      var chorusX = playX; // title pill ends before the Play button
 
       // Song title pill (fits cleanly between leftSafe and chorusX)
       var titleX = leftSafe;
@@ -944,20 +977,34 @@
       ctx.fillStyle = "#ffe86b";
       rr(ctx, progX, progY, Math.max(6, progW * frac), 4, 2); ctx.fill();
 
-      // Chorus replay button
-      ui.chorusBtn = { x: chorusX, y: y, w: chorusW, h: pillH };
-      ctx.fillStyle = mode === "chorus" ? "rgba(255, 224, 102, 0.9)" : "rgba(7, 46, 84, 0.56)";
-      rr(ctx, chorusX, y, chorusW, pillH, pillH * 0.5); ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-      ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.fillStyle = mode === "chorus" ? "#083b66" : "#ffffff";
-      ctx.beginPath();
-      var cx = chorusX + chorusW * 0.52, cy = y + pillH * 0.5;
-      ctx.moveTo(cx - 5, cy - 7);
-      ctx.lineTo(cx + 7, cy);
-      ctx.lineTo(cx - 5, cy + 7);
-      ctx.closePath();
-      ctx.fill();
+      // Big round Play / Stop button right beside the song title / next-song picker
+      var pcy = y + pillH * 0.5, pcx = playX + playD / 2;
+      ui.playBtn = { x: playX, y: pcy - playD / 2, w: playD, h: playD };
+      ui.chorusBtn = ui.playBtn;
+      var isAuto = mode === "auto";
+      ctx.save();
+      var pgl = ctx.createRadialGradient(pcx, pcy, playD * 0.3, pcx, pcy, playD * 0.85);
+      pgl.addColorStop(0, isAuto ? "rgba(255, 120, 150, 0.55)" : "rgba(150, 240, 255, 0.55)");
+      pgl.addColorStop(1, "rgba(150, 240, 255, 0)");
+      ctx.fillStyle = pgl; ctx.beginPath(); ctx.arc(pcx, pcy, playD * 0.85, 0, Math.PI * 2); ctx.fill();
+      var pg = ctx.createRadialGradient(pcx - playD * 0.15, pcy - playD * 0.2, playD * 0.05, pcx, pcy, playD * 0.5);
+      if (isAuto) { pg.addColorStop(0, "#ff8aa6"); pg.addColorStop(1, "#c8263a"); }
+      else { pg.addColorStop(0, "#fff3b8"); pg.addColorStop(1, "#f2b33a"); }
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(pcx, pcy, playD * 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5; ctx.stroke();
+      if (isAuto) {
+        ctx.fillStyle = "#fff8ec";
+        rr(ctx, pcx - playD * 0.17, pcy - playD * 0.17, playD * 0.34, playD * 0.34, playD * 0.06); ctx.fill();
+      } else {
+        ctx.fillStyle = "#083b66";
+        ctx.beginPath();
+        ctx.moveTo(pcx - playD * 0.13, pcy - playD * 0.21);
+        ctx.lineTo(pcx + playD * 0.22, pcy);
+        ctx.lineTo(pcx - playD * 0.13, pcy + playD * 0.21);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
 
       // Next song button
       ui.nextBtn = { x: nextX, y: y, w: nextW, h: pillH };
@@ -1043,6 +1090,10 @@
         totalSteps: song.steps.length,
         activeChord: activeChord,
         mode: mode,
+        autoPlaying: mode === "auto",
+        autoPlays: autoPlays,
+        playButton: ui.playBtn ? { x: Math.round(ui.playBtn.x), y: Math.round(ui.playBtn.y), w: Math.round(ui.playBtn.w), h: Math.round(ui.playBtn.h) } : null,
+        nextButton: ui.nextBtn ? { x: Math.round(ui.nextBtn.x), y: Math.round(ui.nextBtn.y), w: Math.round(ui.nextBtn.w), h: Math.round(ui.nextBtn.h) } : null,
         taps: taps,
         chordsPlayed: chordsPlayed,
         songsFinished: songsFinished
@@ -1052,7 +1103,8 @@
     return {
       start: start, stop: stop, reset: reset, resize: resize, down: down,
       advance: advanceMelody,
-      nextSong: function () { resetSong(songIdx + 1); },
+      nextSong: function () { if (mode === "auto") haltSound(); resetSong(songIdx + 1); },
+      togglePlay: toggleAuto,
       bloom: function () { bloomChord(activeChord, null); },
       state: state
     };

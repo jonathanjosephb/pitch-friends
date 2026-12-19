@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7v";
+  const APP_VERSION = "7w";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -3954,8 +3954,14 @@
     spSongs.forEach((s, i) => {
       const b = document.createElement("button");
       b.type = "button"; b.className = "mb-song"; b.setAttribute("data-i", String(i));
-      b.innerHTML = window.MusicBox.previewSvg(s, 9, 180, 44) + '<span class="mb-song-t">' + s.title + "</span>";
-      b.addEventListener("click", (e) => { e.stopPropagation(); spOpenSheet(false); spLoad(i, { quick: false }); });
+      b.innerHTML = window.MusicBox.previewSvg(s, 9, 180, 44) + '<span class="mb-song-t">' + s.title + "</span>" +
+        '<span class="mb-song-play" role="button" aria-label="Play ' + s.title + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5v15l12-7.5z" fill="currentColor"/></svg></span>';
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const playIt = !!(e.target.closest && e.target.closest(".mb-song-play"));
+        spOpenSheet(false); spLoad(i, { quick: false, silent: playIt });
+        if (playIt) spListen();   // Play on each song: it plays all the way through
+      });
       el.appendChild(b);
     });
   }
@@ -6012,7 +6018,7 @@
     swLog = []; swSaid = []; swHints = 0;
     swRunning = true;
     showScreen("stars");
-    if (!swGame) swGame = window.StarWeavers.create($("sw-canvas"), { onNote: swOnNote, onSing: swOnSing, onSkip: swOnSkip, onHint: swOnHint, onPicture: swOnPicture });
+    if (!swGame) swGame = window.StarWeavers.create($("sw-canvas"), { onNote: swOnNote, onSing: swOnSing, onSkip: swOnSkip, onHint: swOnHint, onPicture: swOnPicture, onStopPlay: () => { swClearTimers(); swStopVoice(); swStopAll(); } });
     swGame.start();
     swGame.reset(0);
     startBeat(BEAT_PLAY);
@@ -7031,6 +7037,7 @@
       onMelody: trOnMelody,
       onHarmony: trOnHarmony,
       onFinale: trOnFinale,
+      onStop: trStopAll,
       clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
     });
     trGame.start();
@@ -7234,6 +7241,7 @@
       onMelody: kfOnMelody,
       onHarmony: kfOnHarmony,
       onFinale: kfOnFinale,
+      onStop: kfStopAll,
       clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
     });
     kfGame.start();
@@ -7438,6 +7446,7 @@
       onMelody: nbOnMelody,
       onHarmony: nbOnHarmony,
       onFinale: nbOnFinale,
+      onStop: nbStopAll,
       clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
     });
     nbGame.start();
@@ -7643,6 +7652,7 @@
       onMelody: ccOnMelody,
       onHarmony: ccOnHarmony,
       onFinale: ccOnFinale,
+      onStop: ccStopAll,
       clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
     });
     ccGame.start();
@@ -8396,6 +8406,24 @@
     jbTick();
     jbLater(900, () => { if (jbRunning && jbSong === k && jbCount === 0) jbSay("draw-the-music"); });
   }
+  function jbOnPause() {
+    // Stop: silence the music box and hold it where it is
+    jbStopAll();
+    clearInterval(jbTimer); jbTimer = 0;
+    jbLog.push({ type: "pause" });
+  }
+  function jbOnReplay(k) {
+    // Play: the chosen song starts again from its beginning
+    if (!jbRunning || !audioCtx) return;
+    jbStopAll();
+    jbSong = k; jbCursor = 0;
+    jbLog.push({ type: "replay", song: window.JBOX_SONGS[k].id });
+    resumeCtx();
+    jbT0 = audioCtx.currentTime + 0.08;
+    clearInterval(jbTimer);
+    jbTimer = setInterval(jbTick, 25);
+    jbTick();
+  }
   function jbOnShelf() {
     jbStopAll();
     jbClearTimers();
@@ -8441,7 +8469,7 @@
     jbRunning = true;
     showScreen("jbox");
     if (!jbGame) jbGame = window.JazzBox.create($("jb-canvas"), {
-      onPick: jbOnPick, onShelf: jbOnShelf, onTune: jbOnTune, onClear: jbOnClear, onNote: jbOnNote,
+      onPick: jbOnPick, onShelf: jbOnShelf, onPause: jbOnPause, onReplay: jbOnReplay, onTune: jbOnTune, onClear: jbOnClear, onNote: jbOnNote,
       echo: () => jbEcho,
       clock: () => (audioCtx && jbT0 != null ? { t0: jbT0, beat: JB_STEP, now: audioCtx.currentTime } : null)
     });

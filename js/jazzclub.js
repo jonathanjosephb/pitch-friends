@@ -387,7 +387,8 @@
       song: 0, page: 0, act: "tune", pos: 0, melOn: [], chOn: [], done: songs.map(function () { return {}; }),
       trans: null, sched: [], hints: { tune: 0, chords: 0, both: 0, band: 0 }, lastAct: 0, begun: 0,
       toot: { play: 0, valve: 0, note: 0 }, plink: { play: 0, lit: [], litAt: 0, name: "" },
-      bubbles: [], parts: [], conf: [], band: null, steps: 0, bandsPlayed: 0, rects: {}
+      bubbles: [], parts: [], conf: [], band: null, steps: 0, bandsPlayed: 0, rects: {},
+      auto: false, autoPlays: 0
     };
     function song() { return songs[st.song]; }
 
@@ -459,6 +460,7 @@
     function resetPass() { st.melOn = song().notes.map(function () { return 0; }); st.chOn = song().chords.map(function () { return 0; }); }
     function say(key) { if (cb.say) cb.say(key); }
     function goAct(act, voice) {
+      st.auto = false;
       clearSched();
       if (cb.stop) cb.stop();
       st.band = null; st.bubbles = [];
@@ -467,6 +469,7 @@
       if (voice) say(ACT_VOICE[act]);
     }
     function selectSong(i, voice) {
+      st.auto = false;
       st.song = (i + songs.length) % songs.length;
       st.page = Math.floor(st.song / PAGE);
       goAct("tune", voice);
@@ -484,6 +487,24 @@
         else goAct(nx, true);
       });
     }
+    /* Play / Stop button (jj: play each song through): the band plays the current song from its start,
+       and Stop halts it, keeping the same song ready to tap. */
+    function stopAuto() {
+      clearSched();
+      if (cb.stop) cb.stop();
+      st.auto = false;
+      st.band = null; st.bubbles = [];
+      st.act = "tune"; st.pos = 0; st.lastAct = performance.now();
+      resetPass();
+    }
+    function toggleAuto() {
+      if (st.auto && st.act === "band" && st.band && !st.band.done) { stopAuto(); return "stop"; }
+      st.auto = true; st.autoPlays += 1;
+      bandStart();
+      return "play";
+    }
+    function autoPlaying() { return !!(st.auto && st.act === "band" && st.band && !st.band.done); }
+
     function bandStart() {
       clearSched();
       if (cb.stop) cb.stop();
@@ -494,6 +515,14 @@
     }
     function bandDone() {
       st.band.done = true; st.done[st.song].band = true; st.bandsPlayed += 1;
+      if (st.auto) {   // Play-through finished: cheer, then stay on this song ready to tap or play again
+        st.auto = false;
+        confetti(1);
+        if (cb.cheer) cb.cheer(null);
+        st.trans = { next: "stay" };
+        later(2200, function () { if (st.trans) goAct("tune", false); });
+        return;
+      }
       var last = st.song === songs.length - 1;
       confetti(1);
       if (cb.cheer) cb.cheer(last ? "The End!" : null);
@@ -551,6 +580,7 @@
         var nx = st.trans.next; clearSched();
         if (nx === "song") { selectSong(st.song + 1, false); doStep(); return; }
         if (nx === "band") { bandStart(); return; }
+        if (nx === "stay") { goAct("tune", false); return; }
         goAct(nx, false); doStep(); return;
       }
       doStep();
@@ -563,6 +593,8 @@
         selectSong(((st.page + 1) % Math.ceil(songs.length / PAGE)) * PAGE, true); st.lastAct = performance.now(); return "postmore";
       }
       for (k = 0; k < songs.length; k++) { var p = r["post" + k]; if (p && x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) { selectSong(k, k !== st.song); st.lastAct = performance.now(); return "post" + k; } }
+      var pb = r.play;
+      if (pb && Math.hypot(x - pb.x, y - pb.y) <= pb.r + 6) { st.lastAct = performance.now(); return "play:" + toggleAuto(); }
       for (k = 0; k < ACTS.length; k++) {
         var b = r["btn" + ACTS[k]];
         if (b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
@@ -712,10 +744,30 @@
       });
       c.restore();
       /* title sign: neon */
-      var sw = Math.min(L.w * 0.78, 520), sh = Math.min(L.stage.h * 0.2, 34), sx = L.w / 2, sy = L.stage.y + sh / 2 + 2;
+      var pr = L.portrait ? 27 : 24, pcx = L.w - 8 - pr;
+      var sw = Math.min(L.w * 0.78, 520, (pcx - pr - 8 - L.w / 2) * 2), sh = Math.min(L.stage.h * 0.2, 34), sx = L.w / 2, sy = L.stage.y + sh / 2 + 2;
       rr(c, sx - sw / 2, sy - sh / 2, sw, sh, sh / 2); c.fillStyle = "rgba(10,4,30,0.72)"; c.fill(); c.lineWidth = 2; c.strokeStyle = "rgba(255,120,190,0.6)"; c.stroke();
       c.save(); c.shadowColor = "#ff5fb0"; c.shadowBlur = 12;
       fitText(c, s.title, sx, sy + 1, sw - 28, sh * 0.62, "#ffd3ec", null, 9);
+      c.restore();
+      /* big round Play / Stop button at the right end of the title sign (jj: play each song through) */
+      var pcy = sy;
+      st.rects.play = { x: pcx, y: pcy, r: pr };
+      var playing = autoPlaying();
+      c.save();
+      var pgl = c.createRadialGradient(pcx, pcy, pr * 0.6, pcx, pcy, pr * 1.6);
+      pgl.addColorStop(0, playing ? "rgba(255,120,150,0.5)" : "rgba(255,226,122,0.5)"); pgl.addColorStop(1, "rgba(255,226,122,0)");
+      c.fillStyle = pgl; circ(c, pcx, pcy, pr * 1.6); c.fill();
+      var pg = c.createRadialGradient(pcx - pr * 0.3, pcy - pr * 0.4, pr * 0.1, pcx, pcy, pr);
+      if (playing) { pg.addColorStop(0, "#ff8aa6"); pg.addColorStop(1, "#c8263a"); } else { pg.addColorStop(0, "#fff0b0"); pg.addColorStop(1, "#e8a21a"); }
+      c.fillStyle = pg; circ(c, pcx, pcy, pr); c.fill();
+      c.lineWidth = 3; c.strokeStyle = "#fff6dc"; c.stroke();
+      if (playing) {
+        var sq = pr * 0.62; rr(c, pcx - sq / 2, pcy - sq / 2, sq, sq, 4); c.fillStyle = "#fff8ec"; c.fill();
+      } else {
+        c.beginPath(); c.moveTo(pcx - pr * 0.28, pcy - pr * 0.44); c.lineTo(pcx + pr * 0.46, pcy); c.lineTo(pcx - pr * 0.28, pcy + pr * 0.44); c.closePath();
+        c.fillStyle = "#3a1c00"; c.fill();
+      }
       c.restore();
       /* friends */
       drawToot(c, L.tootX, L.base - R * 1.02, R, { play: tp.play, t: t, valve: tp.valve });
@@ -832,6 +884,7 @@
         return { song: st.song, id: s.id, act: st.act, pos: st.pos, steps: st.steps, trans: st.trans ? st.trans.next : null, bands: st.bandsPlayed,
           done: st.done.map(function (d) { return Object.keys(d).filter(function (k) { return d[k]; }); }),
           total: { tune: s.notes.length, chords: s.chords.length, both: s.cols.length },
+          autoPlaying: autoPlaying(), autoPlays: st.autoPlays,
           band: st.band ? { done: st.band.done, n: st.band.n, c: st.band.c, el: +((performance.now() - st.band.t0) / 1000).toFixed(2) } : null,
           w: L ? L.w : 0, h: L ? L.h : 0, portrait: L ? L.portrait : false, rects: st.rects };
       }

@@ -89,7 +89,7 @@
     var br = Math.min(27, g.barH * 0.4), cy = H - g.barH / 2 - 2;
     g.br = br;
     g.btn = {
-      shelf: { x: 16 + br, y: cy }, clear: { x: W - 16 - br, y: cy }, tune: { x: W - 16 - br * 3 - 12, y: cy }
+      shelf: { x: 16 + br, y: cy }, play: { x: 16 + br * 3 + 12, y: cy }, clear: { x: W - 16 - br, y: cy }, tune: { x: W - 16 - br * 3 - 12, y: cy }
     };
     /* shelf grid */
     var cols = land ? 4 : 2, rows = Math.ceil(8 / cols), padX = 14, topY = 70, botY = 14;
@@ -189,6 +189,7 @@
     var st = {
       running: false, raf: 0, g: null, last: 0, mode: "shelf", song: 0, tune: true, stars: [], t0: 0,
       strokes: {}, ink: [], blooms: [], teeth: [], act: [], sparks: [], notes: 0, strokesN: 0, lastTouch: 0, spin: [], press: [], picks: 0,
+      paused: false, frozenBeat: 0, autoPlays: 0,
       prevBeat: null, pluckN: 0, flash: 0, said: false, hintAt: 0, lastNoteAt: 0, lastCheerAt: 0, lastLane: null, tooth: []
     };
     var rand = rng(4242), i;
@@ -206,9 +207,27 @@
     function clock() { return hooks.clock ? hooks.clock() : null; }
     function songNow() { return S[st.song]; }
     function beatNow() {
+      if (st.paused) return st.frozenBeat;
       var ck = clock();
       if (!ck || ck.t0 == null) return null;
       return (ck.now - ck.t0) / ck.beat;
+    }
+    /* Play / Stop button (jj: play each song through): Stop pauses the music box where it is,
+       Play starts the chosen song again from its beginning on the shared beat. */
+    function togglePlay() {
+      if (st.mode !== "box") return null;
+      if (!st.paused) {
+        var nb = beatNow();
+        st.frozenBeat = nb == null ? 0 : nb;
+        st.paused = true;
+        if (hooks.onPause) hooks.onPause();
+        return "stop";
+      }
+      st.paused = false;
+      st.autoPlays++;
+      st.prevBeat = null;
+      if (hooks.onReplay) hooks.onReplay(st.song);
+      return "play";
     }
     function lanesAt(beatPos) {
       var s = songNow(), len = s.len, pos = beatPos == null ? 0 : ((beatPos % len) + len) % len;
@@ -234,12 +253,13 @@
       if (hooks.onNote) hooks.onNote(m, { x: x, y: y, id: id });
     }
     function pick(k) {
-      st.song = k; st.mode = "box"; st.ink = []; st.blooms = []; st.strokes = {}; st.notes = 0; st.strokesN = 0; st.picks++;
+      st.song = k; st.mode = "box"; st.paused = false; st.ink = []; st.blooms = []; st.strokes = {}; st.notes = 0; st.strokesN = 0; st.picks++;
       st.tune = !!S[k].tune; st.lastTouch = now(); st.said = false; st.prevBeat = null;
       if (hooks.onPick) hooks.onPick(k, st.tune);
     }
     function hitBtn(x, y) {
-      var g = st.g, names = ["shelf", "clear", "tune"], k;
+      var g = st.g, names = ["shelf", "clear", "tune", "play"], k;
+      if (!g.btn.play) return null;
       for (k = 0; k < names.length; k++) {
         var n = names[k], b = g.btn[n];
         if (n === "tune" && !songNow().tune) continue;
@@ -260,7 +280,8 @@
       }
       var b = hitBtn(x, y);
       if (b) {
-        if (b === "shelf") { st.mode = "shelf"; st.strokes = {}; if (hooks.onShelf) hooks.onShelf(); }
+        if (b === "play") { return { button: "play", play: togglePlay() }; }
+        if (b === "shelf") { st.mode = "shelf"; st.paused = false; st.strokes = {}; if (hooks.onShelf) hooks.onShelf(); }
         else if (b === "tune") { st.tune = !st.tune; if (hooks.onTune) hooks.onTune(st.tune); }
         else if (b === "clear") { st.ink = []; st.blooms = []; st.flash = 1; if (hooks.onClear) hooks.onClear(); }
         return { button: b };
@@ -301,6 +322,16 @@
         var d = g.discs[k], s = S[k];
         st.spin[k] += 0.004 + st.press[k] * 0.2; st.press[k] = Math.max(0, st.press[k] - 0.04);
         drawDisc(c, d.x, d.y, d.r, DISC[k], st.spin[k], s.chords[0].sym, st.press[k]);
+        /* a little gold Play badge on every disc: tap the song and it plays through */
+        (function () {
+          var br2 = Math.max(13, d.r * 0.3), bx = d.x + d.r * 0.72, by = d.y + d.r * 0.72;
+          var bg2 = c.createRadialGradient(bx - br2 * 0.3, by - br2 * 0.3, br2 * 0.1, bx, by, br2);
+          bg2.addColorStop(0, "#fff0b0"); bg2.addColorStop(1, "#e0a832");
+          c.fillStyle = bg2; circ(c, bx, by, br2); c.fill();
+          c.strokeStyle = "#fff6dc"; c.lineWidth = 2; circ(c, bx, by, br2 - 1); c.stroke();
+          c.beginPath(); c.moveTo(bx - br2 * 0.28, by - br2 * 0.44); c.lineTo(bx + br2 * 0.46, by); c.lineTo(bx - br2 * 0.28, by + br2 * 0.44); c.closePath();
+          c.fillStyle = "#4a2200"; c.fill();
+        })();
         /* a brass plaque with the title */
         var tw = Math.min(d.tw, 190), th = Math.min(30, d.r * 0.55);
         var pg = c.createLinearGradient(0, d.ty - th / 2, 0, d.ty + th / 2); pg.addColorStop(0, "#f7d98a"); pg.addColorStop(1, "#c9922e");
@@ -460,7 +491,23 @@
       c.fillStyle = "rgba(255,255,255,0.12)"; c.fillRect(0, H - g.barH + 3, W, 2);
       drawBtn(c, g.btn.shelf, g.br, false, false); iconShelf(c, g.btn.shelf.x, g.btn.shelf.y, g.br);
       drawBtn(c, g.btn.clear, g.br, false, false); iconClear(c, g.btn.clear.x, g.btn.clear.y, g.br);
-      var leftEdge = g.btn.shelf.x + g.br + 10, rightEdge = (s.tune ? g.btn.tune.x - g.br : g.btn.clear.x - g.br) - 10;
+      /* Play / Stop button beside the shelf (song picker) button */
+      var playingNow = !st.paused;
+      drawBtn(c, g.btn.play, g.br * 1.12, false, playingNow && false);
+      (function () {
+        var b = g.btn.play, r = g.br * 1.12;
+        var gg = c.createRadialGradient(b.x - r * 0.3, b.y - r * 0.3, r * 0.1, b.x, b.y, r);
+        if (playingNow) { gg.addColorStop(0, "#ff8aa6"); gg.addColorStop(1, "#c8263a"); } else { gg.addColorStop(0, "#fff0b0"); gg.addColorStop(1, "#e0a832"); }
+        c.fillStyle = gg; circ(c, b.x, b.y, r); c.fill();
+        c.strokeStyle = "#fff6dc"; c.lineWidth = 2.4; circ(c, b.x, b.y, r - 1); c.stroke();
+        if (playingNow) {
+          var sq = r * 0.66; rr(c, b.x - sq / 2, b.y - sq / 2, sq, sq, 3); c.fillStyle = "#fff8ec"; c.fill();
+        } else {
+          c.beginPath(); c.moveTo(b.x - r * 0.28, b.y - r * 0.44); c.lineTo(b.x + r * 0.46, b.y); c.lineTo(b.x - r * 0.28, b.y + r * 0.44); c.closePath();
+          c.fillStyle = "#4a2200"; c.fill();
+        }
+      })();
+      var leftEdge = g.btn.play.x + g.br * 1.12 + 10, rightEdge = (s.tune ? g.btn.tune.x - g.br : g.btn.clear.x - g.br) - 10;
       if (s.tune) { drawBtn(c, g.btn.tune, g.br, st.tune, false); iconTune(c, g.btn.tune.x, g.btn.tune.y, g.br, st.tune); }
       fitText(c, s.title, (leftEdge + rightEdge) / 2, H - g.barH / 2 - 8, rightEdge - leftEdge, 20, "#ffe9a8", 10);
       fitText(c, cur.sym, (leftEdge + rightEdge) / 2, H - g.barH / 2 + 15, rightEdge - leftEdge, 20, "#fff", 10);
@@ -491,13 +538,17 @@
         var nb = beatNow(), L = lanesAt(nb == null ? 0 : nb).lanes;
         return L.map(function (m) { return { m: m, y: st.g.rowY(m - 60) }; });
       },
+      togglePlay: togglePlay,
       rollPoint: function () { return st.g ? { x: st.g.W * 0.72, y: (st.g.top + st.g.bottom) / 2 } : null; },
       state: function () {
         var nb = beatNow(), li = songNow() && st.mode === "box" ? lanesAt(nb == null ? 0 : nb) : null;
         return {
           mode: st.mode, song: st.song, title: songNow() ? songNow().title : null, tune: st.tune, notes: st.notes, strokes: st.strokesN, picks: st.picks,
           ink: st.ink.length, blooms: st.blooms.length, plucks: st.pluckN, beat: nb == null ? null : +nb.toFixed(2),
-          chord: li ? li.chord.sym : null, lanes: li ? li.lanes.slice() : null, running: st.running
+          chord: li ? li.chord.sym : null, lanes: li ? li.lanes.slice() : null, running: st.running, paused: st.paused, autoPlays: st.autoPlays,
+          playButton: st.g ? { x: Math.round(st.g.btn.play.x - st.g.br * 1.12), y: Math.round(st.g.btn.play.y - st.g.br * 1.12), w: Math.round(st.g.br * 2.24), h: Math.round(st.g.br * 2.24) } : null,
+          discs: st.g ? st.g.discs.map(function (d) { return { x: Math.round(d.x), y: Math.round(d.y) }; }) : [],
+          shelfButton: st.g ? { x: Math.round(st.g.btn.shelf.x), y: Math.round(st.g.btn.shelf.y) } : null
         };
       }
     };

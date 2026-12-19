@@ -75,6 +75,7 @@
     var ctx = canvas.getContext("2d");
     var st = {
       running: false, raf: 0, last: 0, L: null, bg: null, idx: 0, next: 1, dots: [], segs: [], parts: [], trail: [], taps: 0, lastAct: 0,
+      playBtn: null, auto: false, autoPlays: 0,
       phase: "draw", closeT: 0, alive: null, sing: null, done: 0, hintT: 0, pulses: [], dust: [], bgStars: [], shoot: null, nextBtn: null,
       body: null, ptaps: 0, tunes: 0, pictures: 0, flash: 0
     };
@@ -183,15 +184,37 @@
     }
 
     function nextPicture() {
+      st.auto = false;
       if (hooks.onSkip) hooks.onSkip();
       newPicture(st.idx + 1);
+    }
+
+    /* Play / Stop button (jj: play each song through): the stars light up one by one while the current
+       picture's tune plays all the way through on the 96 BPM beat. Stop silences it and keeps the picture. */
+    function autoPlaying() { return !!(st.auto && st.sing && now() < st.sing.end); }
+    function playBtnHit(x, y) { var b = st.playBtn; return b && Math.hypot(x - b.x, y - b.y) <= b.r + 6; }
+    function stopAuto() {
+      if (!st.auto) return;
+      st.auto = false;
+      if (hooks.onStopPlay) hooks.onStopPlay();
+      st.sing = null; st.pulses = [];
+    }
+    function toggleAuto() {
+      if (autoPlaying()) { stopAuto(); return "stop"; }
+      if (st.auto) st.auto = false;
+      if (hooks.onStopPlay) hooks.onStopPlay();
+      st.auto = true; st.autoPlays += 1;
+      startSing(false);
+      return "play";
     }
 
     /* pointer: tap */
     function down(x, y) {
       var t = now();
+      if (playBtnHit(x, y)) { st.lastAct = t; return { action: "play:" + toggleAuto() }; }
       st.lastAct = t; st.taps += 1; st.ptaps += 1; st.hintT = 0;
       st.trail.push({ x: x, y: y, t: t });
+      if (st.auto) { stopAuto(); }   // touching the sky stops a play-through
       if (st.phase === "alive") {
         var nb = st.nextBtn;
         if (st.sing && t > st.sing.end - 0.3 && Math.hypot(x - nb.x, y - nb.y) < nb.r * 1.5) { nextPicture(); return { action: "next" }; }
@@ -499,6 +522,29 @@
         c.restore();
       }
     }
+    function drawPlayBtn(c, t) {
+      var L = st.L, r = L.w > L.h ? 24 : 27;
+      var b = { x: L.w - 10 - r, y: Math.max(L.topPad * 0.5, 12 + r), r: r };
+      st.playBtn = b;
+      var on = autoPlaying(), cx = b.x, cy = b.y;
+      c.save();
+      var gl = c.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.7);
+      gl.addColorStop(0, on ? "rgba(255,120,150,0.5)" : "rgba(255,226,122,0.5)"); gl.addColorStop(1, "rgba(255,226,122,0)");
+      c.fillStyle = gl; circ(c, cx, cy, r * 1.7); c.fill();
+      var g = c.createRadialGradient(cx - r * 0.3, cy - r * 0.4, r * 0.1, cx, cy, r);
+      if (on) { g.addColorStop(0, "#ff8aa6"); g.addColorStop(1, "#c8263a"); } else { g.addColorStop(0, "#fff0b0"); g.addColorStop(1, "#e8a21a"); }
+      c.fillStyle = g; circ(c, cx, cy, r); c.fill();
+      c.lineWidth = 3; c.strokeStyle = "#fff6dc"; c.stroke();
+      if (on) {
+        var sq = r * 0.62; c.beginPath();
+        if (c.roundRect) c.roundRect(cx - sq / 2, cy - sq / 2, sq, sq, 4); else c.rect(cx - sq / 2, cy - sq / 2, sq, sq);
+        c.fillStyle = "#fff8ec"; c.fill();
+      } else {
+        c.beginPath(); c.moveTo(cx - r * 0.28, cy - r * 0.44); c.lineTo(cx + r * 0.46, cy); c.lineTo(cx - r * 0.28, cy + r * 0.44); c.closePath();
+        c.fillStyle = "#3a1c6e"; c.fill();
+      }
+      c.restore();
+    }
     function drawTrail(c, t) {
       var tr = st.trail; while (tr.length && t - tr[0].t > 0.55) tr.shift();
       if (tr.length < 2) return;
@@ -523,6 +569,7 @@
       if (st.shoot) { var u = (t - st.shoot.t) / 1.1; c.strokeStyle = "rgba(255,255,255," + (1 - u) + ")"; c.lineWidth = 2.5; c.lineCap = "round"; c.beginPath(); c.moveTo(st.shoot.x - u * 220, st.shoot.y + u * 110); c.lineTo(st.shoot.x - u * 220 - 50, st.shoot.y + u * 110 + 25); c.stroke(); }
       c.restore();
       drawHud(c, t);
+      drawPlayBtn(c, t);
       if (st.phase === "draw") drawGuide(c, t);
       drawRibbons(c, t);
       if (st.phase === "wake") { var q = clamp((t - st.wakeT) / 0.9, 0, 1); c.save(); c.globalCompositeOperation = "lighter"; var fg = c.createRadialGradient(st.body.cx, st.body.cy, 0, st.body.cx, st.body.cy, st.body.size * (0.2 + q)); fg.addColorStop(0, "rgba(255,250,200," + 0.9 * (1 - q) + ")"); fg.addColorStop(1, "rgba(255,250,200,0)"); c.fillStyle = fg; c.fillRect(0, 0, L.w, L.h); c.restore(); }
@@ -567,7 +614,8 @@
       reset: function (idx) { st.done = 0; st.taps = 0; st.pictures = 0; st.tunes = 0; if (!st.L) st.L = layout(); st.dots = []; newPicture(idx || 0); },
       resize: function () { if (st.running) { var lit = st.dots.map(function (d) { return d.lit; }); rebuild(); st.dots.forEach(function (d, i) { d.lit = lit[i]; d.born = 0; }); } },
       down: down, move: move,
-      goto: function (i) { if (hooks.onSkip) hooks.onSkip(); newPicture(i); },
+      goto: function (i) { st.auto = false; if (hooks.onSkip) hooks.onSkip(); newPicture(i); },
+      togglePlay: toggleAuto,
       next: nextPicture,
       dotPoint: function (k) { var d = st.dots[k]; return d ? { x: Math.round(d.x), y: Math.round(d.y) } : null; },
       bodyPoint: function () { return { x: Math.round(st.body.cx), y: Math.round(st.body.cy) }; },
@@ -575,6 +623,8 @@
       draw: function (dt) { update(dt || 0.016, now()); draw(now(), dt || 0.016); },
       state: function () {
         return { idx: st.idx, name: PICS[st.idx].name, next: st.next, dots: st.dots.length, phase: st.phase, taps: st.taps, ptaps: st.ptaps, done: st.done, pictures: st.pictures,
+          autoPlaying: autoPlaying(), autoPlays: st.autoPlays, tune: PICS[st.idx].tune,
+          playButton: st.playBtn ? { x: Math.round(st.playBtn.x - st.playBtn.r), y: Math.round(st.playBtn.y - st.playBtn.r), w: Math.round(st.playBtn.r * 2), h: Math.round(st.playBtn.r * 2) } : null,
           sing: st.sing ? { n: st.sing.n, end: +(st.sing.end - now()).toFixed(2) } : null, w: st.L ? st.L.w : 0, h: st.L ? st.L.h : 0, R: st.L ? st.L.R : 0 };
       }
     };

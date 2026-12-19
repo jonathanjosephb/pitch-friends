@@ -615,6 +615,8 @@
 
     // Cached hitboxes
     var signBox = { x: 0, y: 0, w: 0, h: 0 };
+    var playBox = { x: 0, y: 0, w: 0, h: 0 };
+    var autoPlays = 0;
     var carriageBoxes = [];
 
     function curSong() { return SONGS[songIdx % SONGS.length]; }
@@ -733,7 +735,8 @@
 
     function advanceMelody() {
       var s = curSong();
-      if (mode === "parade") {
+      if (mode === "auto") return;
+      if ((mode === "parade" || mode === "auto")) {
         // Tapping during the parade puffs a joyful chord burst!
         bloomChord(activeChord, null);
         trainBoost = Math.max(trainBoost, 1.0);
@@ -783,11 +786,57 @@
       }
     }
 
+    function inBox(b, x, y, pad) {
+      return b && b.w && x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad;
+    }
+
+    /* Play / Stop button: plays the current song all the way through on the shared beat. */
+    function toggleAuto() {
+      if (mode === "auto") { stopAuto(); return; }
+      startAuto();
+    }
+    function startAuto() {
+      var idx = songIdx;
+      resetSong(idx);            // always play the chosen song from its beginning
+      mode = "auto";
+      autoPlays++;
+      paradeStep = 0;
+      var ck = opts.clock ? opts.clock() : null;
+      if (ck) {
+        var curBeat = Math.ceil((ck.now - ck.t0) / ck.step);
+        paradeNextBeat = Math.max(curBeat + 1, 1);
+      } else {
+        paradeNextBeat = 0;
+      }
+      paradeEndAt = 0;
+    }
+    function haltSound() { if (opts.onStop) opts.onStop(); }
+    function stopAuto() {
+      if (mode !== "auto") return;
+      var s = curSong();
+      mode = "play";
+      haltSound();
+      // continue by tapping from where the play-through stopped
+      stepIdx = Math.min(paradeStep, s.steps.length);
+      if (stepIdx >= s.steps.length) stepIdx = 0;
+      scrollTarget = stepIdx;
+      if (stepIdx === 0) { scrollPos = 0; activeChord = s.steps[0].ch; }
+      else activeChord = s.steps[stepIdx - 1].ch;
+      paradeStep = 0;
+      paradeEndAt = 0;
+    }
+
     function down(x, y) {
+      // 0. Play / Stop button (left of the song sign)
+      if (inBox(playBox, x, y, 6)) {
+        toggleAuto();
+        return;
+      }
       // 1. Song Signpost (top-right wooden sign)
       if (x >= signBox.x - 8 && x <= signBox.x + signBox.w + 8 &&
           y >= signBox.y - 8 && y <= signBox.y + signBox.h + 8) {
-        resetSong(songIdx + 1);
+        if (mode === "auto") haltSound();
+        resetSong(songIdx + 1);   // switching songs also stops any play-through
         bloomChord(activeChord, null);
         return;
       }
@@ -805,6 +854,7 @@
     }
 
     /* Geometry helpers responsive to both portrait (390x844) and landscape (844x390). */
+    function portrait() { return H >= W; }
     function trackCurveY(x) {
       var base = H * (H > W ? 0.50 : 0.54);
       var amp = Math.min(26, H * 0.032);
@@ -825,7 +875,8 @@
     }
 
     function updateParade() {
-      if (mode !== "parade") return;
+      if (mode !== "parade" && mode !== "auto") return;
+      var auto = mode === "auto";
       var s = curSong();
       var ck = opts.clock ? opts.clock() : null;
       if (!ck) return;
@@ -840,7 +891,7 @@
           engineGlow = 1.0;
           trainBoost = 1.5;
           scrollTarget = paradeStep;
-          if (opts.onMelody) opts.onMelody(st.d, paradeNextBeat, "parade");
+          if (opts.onMelody) opts.onMelody(st.d, paradeNextBeat, auto ? "autoplay" : "parade");
           if (st.h || chordChanged || paradeStep === 0) {
             bloomChord(st.ch, paradeNextBeat);
           }
@@ -851,7 +902,12 @@
           }
         }
       } else if (paradeEndAt && ck.now >= paradeEndAt) {
-        resetSong(songIdx + 1);
+        if (auto) {
+          // Play-through finished: stay on this song, ready to tap or play again
+          resetSong(songIdx);
+        } else {
+          resetSong(songIdx + 1);
+        }
       }
     }
 
@@ -982,12 +1038,12 @@
       ctx.restore();
 
       // Melody Bell-Arches for visible steps
-      var activeIdx = mode === "parade" ? Math.max(0, paradeStep - 1) : stepIdx;
+      var activeIdx = (mode === "parade" || mode === "auto") ? Math.max(0, paradeStep - 1) : stepIdx;
       for (var i = 0; i < s.steps.length; i++) {
         var ax = archScreenX(i);
         if (ax < -90 || ax > W + 90) continue;
         var st = s.steps[i];
-        var isNext = (mode === "play" && i === stepIdx) || (mode === "parade" && i === paradeStep - 1);
+        var isNext = (mode === "play" && i === stepIdx) || ((mode === "parade" || mode === "auto") && i === paradeStep - 1);
         var isDone = (mode === "play" && i < stepIdx);
         drawBellArch(
           ctx, ax, trackCurveY(ax), st.d, archHeightFor(st.d),
@@ -1115,6 +1171,72 @@
       ctx.fillText(label, sx + sw * 0.5, sy + sh * 0.5 + 1, sw - 18);
       ctx.restore();
 
+
+      // Big round Play / Stop button right beside the song sign (jj: play each song through)
+
+      var pd = portrait() ? 54 : 48;
+
+      var px = sx - pd - (portrait() ? 8 : 10);
+
+      var pyb = sy + (sh - pd) * 0.5;
+
+      playBox = { x: px, y: pyb, w: pd, h: pd };
+
+      var isAuto = mode === "auto";
+
+      ctx.save();
+
+      var pcx = px + pd / 2, pcy = pyb + pd / 2;
+
+      var pgl = ctx.createRadialGradient(pcx, pcy, pd * 0.3, pcx, pcy, pd * 0.85);
+
+      pgl.addColorStop(0, isAuto ? "rgba(255, 120, 150, 0.55)" : "rgba(255, 214, 120, 0.6)");
+
+      pgl.addColorStop(1, "rgba(255, 226, 140, 0)");
+
+      ctx.fillStyle = pgl; ctx.beginPath(); ctx.arc(pcx, pcy, pd * 0.85, 0, TAU); ctx.fill();
+
+      var pg = ctx.createRadialGradient(pcx - pd * 0.15, pcy - pd * 0.2, pd * 0.05, pcx, pcy, pd * 0.5);
+
+      if (isAuto) { pg.addColorStop(0, "#ff8aa6"); pg.addColorStop(1, "#c8263a"); }
+
+      else { pg.addColorStop(0, "#ffe7a0"); pg.addColorStop(1, "#d9902f"); }
+
+      ctx.fillStyle = pg;
+
+      ctx.beginPath(); ctx.arc(pcx, pcy, pd * 0.5, 0, TAU); ctx.fill();
+
+      ctx.strokeStyle = "#fff6dc"; ctx.lineWidth = 2.5; ctx.stroke();
+
+      ctx.strokeStyle = "#8a4b24"; ctx.lineWidth = 1.2;
+
+      ctx.beginPath(); ctx.arc(pcx, pcy, pd * 0.5 + 1.5, 0, TAU); ctx.stroke();
+
+      if (isAuto) {
+
+        ctx.fillStyle = "#fff8ec";
+
+        rrect(ctx, pcx - pd * 0.17, pcy - pd * 0.17, pd * 0.34, pd * 0.34, pd * 0.06); ctx.fill();
+
+      } else {
+
+        ctx.fillStyle = "#5c2e12";
+
+        ctx.beginPath();
+
+        ctx.moveTo(pcx - pd * 0.13, pcy - pd * 0.21);
+
+        ctx.lineTo(pcx + pd * 0.22, pcy);
+
+        ctx.lineTo(pcx - pd * 0.13, pcy + pd * 0.21);
+
+        ctx.closePath(); ctx.fill();
+
+      }
+
+      ctx.restore();
+
+
       // Warm Wooden Chord Badge in the clean sky HUD (zero overlap with train or arches!)
       var ch = CHORDS[activeChord] || CHORDS.C;
       var bw = Math.min(186, Math.max(138, W * 0.36));
@@ -1148,7 +1270,7 @@
       var maxW = Math.min(W - 40, 380);
       var startX = (W - maxW) * 0.5;
       var gap = total > 1 ? maxW / (total - 1) : 0;
-      var cur = mode === "parade" ? paradeStep : stepIdx;
+      var cur = (mode === "parade" || mode === "auto") ? paradeStep : stepIdx;
       for (var i = 0; i < total; i++) {
         var dx = startX + i * gap;
         var done = i < cur;
@@ -1241,7 +1363,7 @@
       // Smooth scrolling & spring decay
       scrollPos += (scrollTarget - scrollPos) * Math.min(1, dt * 7.5);
       trainBoost = Math.max(0, trainBoost - dt * 2.4);
-      wheelAngle += dt * (1.2 + trainBoost * 5.2 + (mode === "parade" ? 2.4 : 0));
+      wheelAngle += dt * (1.2 + trainBoost * 5.2 + ((mode === "parade" || mode === "auto") ? 2.4 : 0));
       engineGlow = Math.max(0, engineGlow - dt * 2.0);
       chordGlow = Math.max(0, chordGlow - dt * 1.4);
       for (var i = 0; i < 4; i++) carriageGlows[i] = Math.max(0, carriageGlows[i] - dt * 1.5);
@@ -1283,6 +1405,10 @@
         totalSteps: s.steps.length,
         activeChord: activeChord,
         mode: mode,
+        autoPlaying: mode === "auto",
+        autoPlays: autoPlays,
+        playButton: { x: Math.round(playBox.x), y: Math.round(playBox.y), w: Math.round(playBox.w), h: Math.round(playBox.h) },
+        signBox: { x: Math.round(signBox.x), y: Math.round(signBox.y), w: Math.round(signBox.w), h: Math.round(signBox.h) },
         taps: taps,
         chordsPlayed: chordsPlayed,
         songsFinished: songsFinished
@@ -1292,7 +1418,8 @@
     return {
       start: start, stop: stop, reset: reset, resize: resize, down: down,
       advance: advanceMelody,
-      nextSong: function () { resetSong(songIdx + 1); },
+      nextSong: function () { if (mode === "auto") haltSound(); resetSong(songIdx + 1); },
+      togglePlay: toggleAuto,
       bloom: function () { bloomChord(activeChord, null); },
       state: state
     };
