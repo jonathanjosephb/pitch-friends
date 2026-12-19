@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8a";
+  const APP_VERSION = "8b";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -7565,26 +7565,40 @@
       return buf;
     } catch (e) { return null; }
   }
-  function nbOnMelody(deg, beatIdx, kind) {
+  // v8b: Nutcracker plays jj's C4..B4 recordings including the sharps/flats (sample ids), at their recorded pitch.
+  const NB_IDS = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+  async function nbEnsureNotes() {
+    await Promise.all(NB_IDS.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
+  }
+  function nbOnMelody(id, beatIdx, kind) {
     if (!nbRunning || !audioCtx || ffT0 == null) return;
+    if (NB_IDS.indexOf(id) < 0) return;
     const now = audioCtx.currentTime;
     let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
     if (when < now + 0.005) when = now + 0.005;
     nbFadeList(nbMelV, when); nbMelV = [];
-    const id = FF_NOTES[deg];
     const b = nbStartVoice(id, when, 0.94, "mel");
     if (b) beat.duck(Math.min(720, b.duration * 420));
     nbLog.push({ type: kind || "tap", id, beat: beatIdx, at: +when.toFixed(4) });
     if (nbLog.length > 300) nbLog.splice(0, 150);
   }
-  function nbOnHarmony(degs, chKey, beatIdx) {
+  function nbOnRest(beatIdx) {
+    if (!nbRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    nbFadeList(nbMelV, when); nbMelV = [];
+  }
+  function nbOnHarmony(ids, chKey, beatIdx) {
     if (!nbRunning || !audioCtx || ffT0 == null) return;
     const now = audioCtx.currentTime;
     let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
     if (when < now + 0.005) when = now + 0.005;
     nbFadeList(nbChdV, when); nbChdV = [];
-    const perVol = degs.length > 3 ? 0.36 : 0.42;
-    const ids = degs.map((d) => FF_NOTES[d]);
+    const perVol = ids.length > 3 ? 0.36 : 0.42;
     let dur = 0;
     ids.forEach((id) => {
       const b = nbStartVoice(id, when, perVol, "chd");
@@ -7616,6 +7630,7 @@
     try {
       await unlockAudio();
       await loadAllAudio();
+      await nbEnsureNotes();
       await lpEnsure();
       await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
     } catch (err) {
@@ -7637,6 +7652,7 @@
     if (!nbGame) nbGame = window.NutcrackerBallet.create($("nb-canvas"), {
       onMelody: nbOnMelody,
       onHarmony: nbOnHarmony,
+      onRest: nbOnRest,
       onFinale: nbOnFinale,
       onStop: nbStopAll,
       clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)

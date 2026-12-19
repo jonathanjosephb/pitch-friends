@@ -26,146 +26,120 @@
   var FONT = '"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,-apple-system,sans-serif';
   var TAU = Math.PI * 2;
 
-  /* Diatonic chord dictionary — every voice is a scale degree 0..6 (C4..B4).
-     Labeled with scale-degree numbers (1-3-5, etc.) per jj's preference. */
+  /* Chord dictionary (v8b): each chord is 3 of jj's C4..B4 recordings (naturals and sharps), voiced
+     low to high inside that one octave, in the key of the piece. degs are only for drawing. */
   var CHORDS = {
-    C:  { name: "C",  label: "C  (1-3-5)",   degs: [0, 2, 4],    tint: "#f7c96b" },
-    Dm: { name: "Dm", label: "Dm (2-4-6)",   degs: [1, 3, 5],    tint: "#ffa95e" },
-    Em: { name: "Em", label: "Em (3-5-7)",   degs: [2, 4, 6],    tint: "#f7e06b" },
-    F:  { name: "F",  label: "F  (4-6-1)",   degs: [3, 5, 0],    tint: "#8cd96c" },
-    G:  { name: "G",  label: "G  (5-7-2)",   degs: [4, 6, 1],    tint: "#58d4cf" },
-    G7: { name: "G7", label: "G7 (5-7-2-4)", degs: [4, 6, 1, 3], tint: "#f285c4" },
-    Am: { name: "Am", label: "Am (6-1-3)",   degs: [5, 0, 2],    tint: "#8e9dff" }
+    "B": { name: "B", label: "B", ids: ["Ds4", "Fs4", "B4"], degs: [2, 3, 6], tint: "#f7c96b" },
+    "C#": { name: "C\u266f", label: "C\u266f", ids: ["Cs4", "F4", "Gs4"], degs: [1, 3, 4], tint: "#f7c96b" },
+    "Cm": { name: "Cm", label: "Cm", ids: ["C4", "Ds4", "G4"], degs: [0, 2, 4], tint: "#f7c96b" },
+    "D": { name: "D", label: "D", ids: ["D4", "Fs4", "A4"], degs: [1, 3, 5], tint: "#f7c96b" },
+    "D#": { name: "D\u266f", label: "D\u266f", ids: ["Ds4", "Fs4", "As4"], degs: [2, 3, 5], tint: "#f7c96b" },
+    "Em": { name: "Em", label: "Em", ids: ["E4", "G4", "B4"], degs: [2, 4, 6], tint: "#f7c96b" },
+    "F": { name: "F", label: "F", ids: ["C4", "F4", "A4"], degs: [0, 3, 5], tint: "#f7c96b" },
+    "Fm": { name: "Fm", label: "Fm", ids: ["C4", "F4", "Gs4"], degs: [0, 3, 4], tint: "#f7c96b" },
+    "G": { name: "G", label: "G", ids: ["D4", "G4", "B4"], degs: [1, 4, 6], tint: "#f7c96b" },
+    "G#m": { name: "G\u266fm", label: "G\u266fm", ids: ["Ds4", "Gs4", "B4"], degs: [2, 4, 6], tint: "#f7c96b" },
+    "Gm": { name: "Gm", label: "Gm", ids: ["D4", "G4", "As4"], degs: [1, 4, 5], tint: "#f7c96b" },
   };
 
-  /* Six 100% public-domain pieces from Tchaikovsky's ballet The Nutcracker (1892), none used in
-     any earlier Pitch Friends mode, per jj's rule "always use new songs don't repeat songs across
-     modes" (checked across js/ and modes-log.md). Melodies were transcribed from public MIDI
-     arrangements and moved into jj's natural C4..B4 octave (pitch classes kept, so every note is a
-     scale degree 0..6); Dance of the Sugar Plum Fairy's chromatic notes are rendered on the nearest
-     natural notes. Paired with diatonic harmony changes.
-     Each step: { d: degree 0..6, ch: chord key, b: duration in 8ths (2=quarter), h?: 1 to bloom chord }. */
+  /* Six public-domain pieces from Tchaikovsky's The Nutcracker (1892), none used in any earlier mode.
+     v8b (jj: the nutcracker one sounds terrible, use more recognizable melodies): v7v folded every melody
+     note by note into one octave and played only the 7 natural notes, so steps became 7th leaps and the
+     chromatic notes of Sugar Plum Fairy, the March and Trepak became naturals; durations in 8ths were
+     counted as quarter beats and anything shorter than an 8th was stretched, so rhythms were wrong.
+     Now each piece uses its most famous phrase, transposed as a whole (never note by note) so it keeps
+     Tchaikovsky's exact intervals inside jj's recorded C4..B4 (sharps included), with matching chords.
+     Each step: { m: midi 60..71, id: recording, d: drawing height 0..6, ch: chord key, b: quarter-note beats }
+     or a rest { rest: 1, b }. */
   var SONGS = [
-    {
-      id: "march",
-      title: "March of the Toy Soldiers",
-      steps: [
-        { d: 0, ch: "C",   b: 1, h: 1 }, { d: 6, ch: "C",   b: 1 }, { d: 0, ch: "C",   b: 1 }, { d: 6, ch: "C",   b: 1 },
-        { d: 0, ch: "C",   b: 2 }, { d: 6, ch: "C",   b: 2 }, { d: 1, ch: "G7",  b: 2, h: 1 }, { d: 2, ch: "G7",  b: 0.5 },
-        { d: 4, ch: "G7",  b: 0.5 }, { d: 0, ch: "C",   b: 0.5, h: 1 }, { d: 2, ch: "C",   b: 0.5 }, { d: 4, ch: "C",   b: 2 },
-        { d: 3, ch: "C",   b: 1 }, { d: 2, ch: "C",   b: 1 }, { d: 3, ch: "C",   b: 1, h: 1 }, { d: 2, ch: "C",   b: 1 },
-        { d: 1, ch: "G7",  b: 1, h: 1 }, { d: 0, ch: "G7",  b: 1 }, { d: 4, ch: "C",   b: 1, h: 1 }, { d: 2, ch: "C",   b: 1 },
-        { d: 0, ch: "C",   b: 3 }, { d: 6, ch: "G7",  b: 3, h: 1 }, { d: 5, ch: "Am",  b: 1, h: 1 }, { d: 5, ch: "Am",  b: 1 },
-        { d: 5, ch: "Am",  b: 1 }, { d: 5, ch: "Am",  b: 1 }, { d: 6, ch: "G7",  b: 2, h: 1 }, { d: 4, ch: "G7",  b: 2 },
-        { d: 5, ch: "Am",  b: 1, h: 1 }, { d: 5, ch: "Am",  b: 1 }, { d: 5, ch: "Am",  b: 1 }, { d: 5, ch: "Am",  b: 1 },
-        { d: 6, ch: "G7",  b: 2, h: 1 }, { d: 4, ch: "G7",  b: 2 }, { d: 0, ch: "C",   b: 1, h: 1 }, { d: 0, ch: "C",   b: 1 },
-        { d: 0, ch: "C",   b: 1 }, { d: 0, ch: "C",   b: 1 }, { d: 0, ch: "C",   b: 1, h: 1 }, { d: 6, ch: "G7",  b: 1, h: 1 },
-        { d: 1, ch: "G7",  b: 1 }, { d: 0, ch: "C",   b: 1, h: 1 }, { d: 0, ch: "C",   b: 1 }, { d: 6, ch: "G7",  b: 1, h: 1 },
-        { d: 5, ch: "G7",  b: 1 }, { d: 4, ch: "C",   b: 1, h: 1 }, { d: 3, ch: "G7",  b: 2, h: 1 }, { d: 0, ch: "C",   b: 1, h: 1 },
-        { d: 6, ch: "C",   b: 1 }, { d: 0, ch: "C",   b: 1 }, { d: 6, ch: "C",   b: 1 }, { d: 0, ch: "C",   b: 2 },
-        { d: 6, ch: "C",   b: 2, h: 1 }, { d: 1, ch: "G7",  b: 2, h: 1 }, { d: 2, ch: "G7",  b: 0.5 }, { d: 4, ch: "G7",  b: 0.5 },
-        { d: 0, ch: "C",   b: 0.5, h: 1 }, { d: 2, ch: "C",   b: 0.5 }, { d: 4, ch: "C",   b: 2 }, { d: 3, ch: "C",   b: 1, h: 1 },
-        { d: 2, ch: "C",   b: 1 }, { d: 3, ch: "C",   b: 1 }, { d: 2, ch: "C",   b: 1 }, { d: 1, ch: "G7",  b: 1, h: 1 },
-        { d: 0, ch: "G7",  b: 1 }, { d: 4, ch: "C",   b: 1, h: 1 }, { d: 2, ch: "C",   b: 1 }, { d: 0, ch: "C",   b: 3, h: 1 },
-        { d: 6, ch: "G7",  b: 3, h: 1 }, { d: 5, ch: "Am",  b: 1, h: 1 }, { d: 5, ch: "Am",  b: 1 }, { d: 5, ch: "Am",  b: 1, h: 1 },
-        { d: 5, ch: "Am",  b: 1 }, { d: 6, ch: "G7",  b: 2, h: 1 }, { d: 4, ch: "G7",  b: 2 }, { d: 0, ch: "C",   b: 2, h: 1 },
-        { d: 6, ch: "G7",  b: 2, h: 1 }, { d: 0, ch: "C",   b: 6, h: 1 }
-      ]
-    },
-    {
-      id: "waltzflowers",
-      title: "Waltz of the Flowers",
-      steps: [
-        { d: 0, ch: "C",   b: 1, h: 1 }, { d: 1, ch: "C",   b: 1 }, { d: 2, ch: "C",   b: 1 }, { d: 3, ch: "C",   b: 1 },
-        { d: 4, ch: "C",   b: 1 }, { d: 5, ch: "C",   b: 4 }, { d: 2, ch: "C",   b: 2 }, { d: 4, ch: "C",   b: 4 },
-        { d: 1, ch: "G7",  b: 2, h: 1 }, { d: 3, ch: "G7",  b: 4 }, { d: 5, ch: "F",   b: 2, h: 1 }, { d: 3, ch: "F",   b: 4 },
-        { d: 3, ch: "F",   b: 2 }, { d: 5, ch: "F",   b: 4 }, { d: 2, ch: "C",   b: 2, h: 1 }, { d: 4, ch: "C",   b: 4 },
-        { d: 2, ch: "C",   b: 2 }, { d: 4, ch: "C",   b: 4 }, { d: 0, ch: "C",   b: 6 }, { d: 5, ch: "F",   b: 4, h: 1 },
-        { d: 2, ch: "C",   b: 2, h: 1 }, { d: 4, ch: "C",   b: 4 }, { d: 1, ch: "G7",  b: 2, h: 1 }, { d: 3, ch: "G7",  b: 4 },
-        { d: 5, ch: "F",   b: 2, h: 1 }, { d: 3, ch: "F",   b: 4 }, { d: 3, ch: "F",   b: 2 }, { d: 5, ch: "F",   b: 4 },
-        { d: 2, ch: "C",   b: 2, h: 1 }, { d: 4, ch: "C",   b: 4 }, { d: 2, ch: "C",   b: 2 }, { d: 4, ch: "C",   b: 4 },
-        { d: 0, ch: "C",   b: 6 }, { d: 5, ch: "F",   b: 4, h: 1 }, { d: 1, ch: "G7",  b: 4, h: 1 }, { d: 0, ch: "C",   b: 2, h: 1 },
-        { d: 1, ch: "G7",  b: 4, h: 1 }, { d: 0, ch: "C",   b: 6, h: 1 }
-      ]
-    },
-    {
-      id: "trepak",
-      title: "Russian Dance (Trepak)",
-      steps: [
-        { d: 4, ch: "C",   b: 0.5, h: 1 }, { d: 5, ch: "C",   b: 0.5 }, { d: 6, ch: "C",   b: 0.5 }, { d: 0, ch: "C",   b: 1 },
-        { d: 0, ch: "C",   b: 1 }, { d: 6, ch: "G7",  b: 1, h: 1 }, { d: 0, ch: "C",   b: 1, h: 1 }, { d: 0, ch: "C",   b: 1 },
-        { d: 5, ch: "Am",  b: 1, h: 1 }, { d: 4, ch: "C",   b: 1, h: 1 }, { d: 3, ch: "C",   b: 1 }, { d: 5, ch: "C",   b: 1 },
-        { d: 4, ch: "C",   b: 1 }, { d: 4, ch: "C",   b: 1 }, { d: 6, ch: "G7",  b: 1, h: 1 }, { d: 4, ch: "G7",  b: 1 },
-        { d: 4, ch: "C",   b: 2, h: 1 }, { d: 2, ch: "C",   b: 1 }, { d: 1, ch: "G7",  b: 1, h: 1 }, { d: 0, ch: "G7",  b: 1 },
-        { d: 2, ch: "C",   b: 1, h: 1 }, { d: 4, ch: "C",   b: 1 }, { d: 1, ch: "G7",  b: 2, h: 1 }, { d: 1, ch: "G7",  b: 1 },
-        { d: 4, ch: "G7",  b: 1 }, { d: 0, ch: "C",   b: 2, h: 1 }, { d: 0, ch: "C",   b: 1 }, { d: 4, ch: "C",   b: 1 },
-        { d: 6, ch: "G7",  b: 2, h: 1 }, { d: 6, ch: "G7",  b: 1 }, { d: 4, ch: "G7",  b: 1 }, { d: 1, ch: "G7",  b: 2 },
-        { d: 1, ch: "G7",  b: 1 }, { d: 4, ch: "G7",  b: 1 }, { d: 2, ch: "C",   b: 2, h: 1 }, { d: 2, ch: "C",   b: 1 },
-        { d: 4, ch: "C",   b: 1 }, { d: 0, ch: "C",   b: 2 }, { d: 0, ch: "C",   b: 1 }, { d: 4, ch: "C",   b: 1 },
-        { d: 1, ch: "G7",  b: 1, h: 1 }, { d: 0, ch: "G7",  b: 1 }, { d: 1, ch: "G7",  b: 1 }, { d: 4, ch: "C",   b: 2, h: 1 }
-      ]
-    },
-    {
-      id: "sugarplum",
-      title: "Dance of the Sugar Plum Fairy",
-      steps: [
-        { d: 2, ch: "Am",  b: 0.5, h: 1 }, { d: 0, ch: "Am",  b: 0.5 }, { d: 2, ch: "Am",  b: 1 }, { d: 1, ch: "Am",  b: 1 },
-        { d: 6, ch: "Em",  b: 1, h: 1 }, { d: 0, ch: "Am",  b: 1, h: 1 }, { d: 6, ch: "Dm",  b: 0.5, h: 1 }, { d: 6, ch: "Dm",  b: 0.5 },
-        { d: 6, ch: "Dm",  b: 1 }, { d: 5, ch: "Am",  b: 0.5, h: 1 }, { d: 5, ch: "Am",  b: 0.5 }, { d: 5, ch: "Am",  b: 1, h: 1 },
-        { d: 4, ch: "Am",  b: 0.5 }, { d: 4, ch: "Am",  b: 0.5 }, { d: 4, ch: "Am",  b: 1 }, { d: 3, ch: "G7",  b: 0.5, h: 1 },
-        { d: 0, ch: "Am",  b: 0.5, h: 1 }, { d: 4, ch: "Am",  b: 0.5 }, { d: 0, ch: "Am",  b: 0.5 }, { d: 3, ch: "G7",  b: 3, h: 1 },
-        { d: 2, ch: "Am",  b: 0.5, h: 1 }, { d: 0, ch: "Am",  b: 0.5 }, { d: 2, ch: "Am",  b: 1 }, { d: 1, ch: "Am",  b: 1 },
-        { d: 5, ch: "Am",  b: 1 }, { d: 3, ch: "G7",  b: 1, h: 1 }, { d: 2, ch: "C",   b: 0.5, h: 1 }, { d: 2, ch: "C",   b: 0.5 },
-        { d: 2, ch: "C",   b: 1 }, { d: 1, ch: "G7",  b: 0.5, h: 1 }, { d: 1, ch: "G7",  b: 0.5 }, { d: 1, ch: "G7",  b: 1, h: 1 },
-        { d: 0, ch: "C",   b: 0.5, h: 1 }, { d: 0, ch: "C",   b: 0.5 }, { d: 0, ch: "C",   b: 1 }, { d: 6, ch: "G7",  b: 0.5, h: 1 },
-        { d: 1, ch: "G7",  b: 0.5 }, { d: 0, ch: "G7",  b: 0.5 }, { d: 1, ch: "G7",  b: 0.5 }, { d: 6, ch: "Em",  b: 3, h: 1 },
-        { d: 2, ch: "Am",  b: 0.5, h: 1 }, { d: 0, ch: "Am",  b: 0.5 }, { d: 2, ch: "Am",  b: 1 }, { d: 1, ch: "Am",  b: 1 },
-        { d: 6, ch: "Em",  b: 1, h: 1 }, { d: 0, ch: "Am",  b: 1, h: 1 }, { d: 6, ch: "Dm",  b: 0.5, h: 1 }, { d: 6, ch: "Dm",  b: 0.5 },
-        { d: 6, ch: "Dm",  b: 1 }, { d: 5, ch: "Am",  b: 0.5, h: 1 }, { d: 5, ch: "Am",  b: 0.5 }, { d: 5, ch: "Am",  b: 1, h: 1 },
-        { d: 4, ch: "Am",  b: 0.5 }, { d: 4, ch: "Am",  b: 0.5 }, { d: 4, ch: "Am",  b: 1 }, { d: 3, ch: "G7",  b: 0.5, h: 1 },
-        { d: 0, ch: "Am",  b: 0.5, h: 1 }, { d: 4, ch: "Am",  b: 0.5 }, { d: 0, ch: "Am",  b: 0.5 }, { d: 3, ch: "G7",  b: 3, h: 1 },
-        { d: 0, ch: "Am",  b: 0.5, h: 1 }, { d: 5, ch: "Am",  b: 0.5 }, { d: 0, ch: "Am",  b: 1 }, { d: 6, ch: "G7",  b: 2, h: 1 },
-        { d: 6, ch: "G7",  b: 0.5 }, { d: 3, ch: "G7",  b: 0.5 }, { d: 6, ch: "G7",  b: 1 }, { d: 5, ch: "G7",  b: 2 },
-        { d: 5, ch: "Am",  b: 0.5, h: 1 }, { d: 2, ch: "Am",  b: 0.5 }, { d: 5, ch: "Am",  b: 1 }, { d: 4, ch: "Am",  b: 2 },
-        { d: 4, ch: "G7",  b: 0.5, h: 1 }, { d: 0, ch: "G7",  b: 1 }, { d: 3, ch: "G7",  b: 1 }, { d: 6, ch: "Em",  b: 4, h: 1 }
-      ]
-    },
-    {
-      id: "reedflutes",
-      title: "Dance of the Reed Flutes",
-      steps: [
-        { d: 4, ch: "G7",  b: 1, h: 1 }, { d: 3, ch: "G7",  b: 1 }, { d: 4, ch: "G7",  b: 2 }, { d: 3, ch: "G7",  b: 1 },
-        { d: 4, ch: "C",   b: 2, h: 1 }, { d: 4, ch: "C",   b: 0.5 }, { d: 0, ch: "C",   b: 0.5 }, { d: 2, ch: "C",   b: 0.5, h: 1 },
-        { d: 4, ch: "C",   b: 0.5 }, { d: 0, ch: "C",   b: 4 }, { d: 0, ch: "C",   b: 1 }, { d: 6, ch: "G7",  b: 1, h: 1 },
-        { d: 0, ch: "G7",  b: 1 }, { d: 6, ch: "G7",  b: 1, h: 1 }, { d: 5, ch: "Am",  b: 1, h: 1 }, { d: 4, ch: "Am",  b: 1 },
-        { d: 2, ch: "Am",  b: 1 }, { d: 0, ch: "Am",  b: 1 }, { d: 4, ch: "G7",  b: 3, h: 1 }, { d: 4, ch: "G7",  b: 3, h: 1 },
-        { d: 3, ch: "F",   b: 1, h: 1 }, { d: 3, ch: "F",   b: 1 }, { d: 3, ch: "F",   b: 1 }, { d: 3, ch: "F",   b: 1 },
-        { d: 3, ch: "G7",  b: 2, h: 1 }, { d: 4, ch: "C",   b: 2, h: 1 }, { d: 3, ch: "F",   b: 1, h: 1 }, { d: 3, ch: "F",   b: 1 },
-        { d: 3, ch: "F",   b: 1 }, { d: 3, ch: "F",   b: 1 }, { d: 3, ch: "G7",  b: 2, h: 1 }, { d: 4, ch: "C",   b: 2, h: 1 },
-        { d: 4, ch: "G7",  b: 1, h: 1 }, { d: 3, ch: "G7",  b: 1 }, { d: 4, ch: "G7",  b: 2 }, { d: 3, ch: "G7",  b: 1 },
-        { d: 4, ch: "C",   b: 2, h: 1 }, { d: 4, ch: "C",   b: 0.5 }, { d: 0, ch: "C",   b: 0.5 }, { d: 2, ch: "C",   b: 0.5 },
-        { d: 4, ch: "C",   b: 0.5 }, { d: 0, ch: "C",   b: 4 }, { d: 0, ch: "C",   b: 1, h: 1 }, { d: 6, ch: "G7",  b: 1, h: 1 },
-        { d: 0, ch: "G7",  b: 1 }, { d: 6, ch: "G7",  b: 1 }, { d: 5, ch: "Am",  b: 1, h: 1 }, { d: 4, ch: "Am",  b: 1 },
-        { d: 2, ch: "Am",  b: 1 }, { d: 0, ch: "Am",  b: 1 }, { d: 4, ch: "G7",  b: 3, h: 1 }, { d: 4, ch: "C",   b: 3, h: 1 }
-      ]
-    },
-    {
-      id: "arabian",
-      title: "Arabian Dance",
-      steps: [
-        { d: 0, ch: "Am",  b: 4, h: 1 }, { d: 1, ch: "Dm",  b: 2, h: 1 }, { d: 2, ch: "Am",  b: 2, h: 1 }, { d: 2, ch: "Am",  b: 4, h: 1 },
-        { d: 2, ch: "Am",  b: 3 }, { d: 1, ch: "Dm",  b: 1, h: 1 }, { d: 2, ch: "Am",  b: 2, h: 1 }, { d: 1, ch: "Dm",  b: 2, h: 1 },
-        { d: 0, ch: "Am",  b: 4, h: 1 }, { d: 1, ch: "Dm",  b: 4, h: 1 }, { d: 2, ch: "Am",  b: 2, h: 1 }, { d: 0, ch: "Am",  b: 2 },
-        { d: 6, ch: "G7",  b: 1, h: 1 }, { d: 0, ch: "G7",  b: 1 }, { d: 5, ch: "Am",  b: 6, h: 1 }, { d: 0, ch: "Am",  b: 4, h: 1 },
-        { d: 1, ch: "Dm",  b: 2, h: 1 }, { d: 2, ch: "Am",  b: 2, h: 1 }, { d: 2, ch: "Am",  b: 4, h: 1 }, { d: 2, ch: "Am",  b: 3 },
-        { d: 1, ch: "Dm",  b: 1, h: 1 }, { d: 2, ch: "Am",  b: 2, h: 1 }, { d: 1, ch: "Dm",  b: 2, h: 1 }, { d: 0, ch: "Am",  b: 4, h: 1 },
-        { d: 1, ch: "Dm",  b: 4, h: 1 }, { d: 2, ch: "Am",  b: 2, h: 1 }, { d: 3, ch: "Dm",  b: 2, h: 1 }, { d: 3, ch: "Dm",  b: 1, h: 1 },
-        { d: 4, ch: "G7",  b: 1, h: 1 }, { d: 2, ch: "C",   b: 4, h: 1 }, { d: 1, ch: "Dm",  b: 1, h: 1 }, { d: 2, ch: "Am",  b: 1, h: 1 },
-        { d: 1, ch: "Dm",  b: 1, h: 1 }, { d: 0, ch: "Am",  b: 1, h: 1 }, { d: 6, ch: "G7",  b: 1, h: 1 }, { d: 0, ch: "Am",  b: 6, h: 1 },
-        { d: 6, ch: "G7",  b: 1, h: 1 }, { d: 0, ch: "Am",  b: 1, h: 1 }, { d: 6, ch: "G7",  b: 1, h: 1 }, { d: 0, ch: "Am",  b: 1, h: 1 },
-        { d: 5, ch: "Am",  b: 6 }
-      ]
-    }
+    { id: "sugarplum", title: "Dance of the Sugar Plum Fairy", key: "G# minor", steps: [
+      { rest: 1, b: 0.5 }, { m: 71, id: "B4", d: 6, ch: "G#m", b: 0.25 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.25 }, { m: 71, id: "B4", d: 6, ch: "G#m", b: 0.5 },
+      { m: 70, id: "As4", d: 5, ch: "G#m", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "G#m", b: 0.5 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.25 },
+      { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.25 }, { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.5 }, { m: 65, id: "F4", d: 3, ch: "G#m", b: 0.25 }, { m: 65, id: "F4", d: 3, ch: "G#m", b: 0.25 },
+      { m: 65, id: "F4", d: 3, ch: "G#m", b: 0.5 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.5 },
+      { m: 63, id: "Ds4", d: 2, ch: "G#m", b: 0.25 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.25 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.25 },
+      { m: 63, id: "Ds4", d: 2, ch: "G#m", b: 1 }, { rest: 1, b: 0.5 }, { m: 71, id: "B4", d: 6, ch: "G#m", b: 0.25 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.25 },
+      { m: 71, id: "B4", d: 6, ch: "G#m", b: 0.5 }, { m: 70, id: "As4", d: 5, ch: "G#m", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "G#m", b: 0.5 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.5 },
+      { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.25 }, { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.25 }, { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.5 }, { m: 65, id: "F4", d: 3, ch: "G#m", b: 0.25 },
+      { m: 65, id: "F4", d: 3, ch: "G#m", b: 0.25 }, { m: 65, id: "F4", d: 3, ch: "G#m", b: 0.5 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 },
+      { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "G#m", b: 0.25 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.25 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 },
+      { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.25 }, { m: 63, id: "Ds4", d: 2, ch: "G#m", b: 1 }, { rest: 1, b: 0.5 }, { m: 68, id: "Gs4", d: 4, ch: "C#", b: 0.25 },
+      { m: 65, id: "F4", d: 3, ch: "C#", b: 0.25 }, { m: 68, id: "Gs4", d: 4, ch: "C#", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "C#", b: 1 }, { m: 66, id: "Fs4", d: 3, ch: "C#", b: 0.25 },
+      { m: 63, id: "Ds4", d: 2, ch: "C#", b: 0.25 }, { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.5 }, { m: 65, id: "F4", d: 3, ch: "G#m", b: 1 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 },
+      { m: 61, id: "Cs4", d: 1, ch: "G#m", b: 0.25 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "G#m", b: 1.5 }, { rest: 1, b: 0.5 },
+      { m: 71, id: "B4", d: 6, ch: "G#m", b: 0.25 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.25 }, { m: 71, id: "B4", d: 6, ch: "G#m", b: 0.5 }, { m: 70, id: "As4", d: 5, ch: "G#m", b: 0.5 },
+      { m: 67, id: "G4", d: 4, ch: "G#m", b: 0.5 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.25 }, { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.25 },
+      { m: 66, id: "Fs4", d: 3, ch: "G#m", b: 0.5 }, { m: 65, id: "F4", d: 3, ch: "G#m", b: 0.25 }, { m: 65, id: "F4", d: 3, ch: "G#m", b: 0.25 }, { m: 65, id: "F4", d: 3, ch: "G#m", b: 0.5 },
+      { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "G#m", b: 0.25 },
+      { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.25 }, { m: 64, id: "E4", d: 2, ch: "G#m", b: 0.25 }, { m: 68, id: "Gs4", d: 4, ch: "G#m", b: 0.25 }, { m: 63, id: "Ds4", d: 2, ch: "G#m", b: 2 },
+    ] },
+    { id: "march", title: "March", key: "C# major", steps: [
+      { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.25 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.25 }, { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.25 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.25 },
+      { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "C#", b: 0.5 }, { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.125 },
+      { m: 65, id: "F4", d: 3, ch: "C#", b: 0.125 }, { m: 68, id: "Gs4", d: 4, ch: "C#", b: 1 },
+      { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.25 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.25 }, { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.25 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.25 },
+      { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "C#", b: 0.5 }, { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.125 },
+      { m: 65, id: "F4", d: 3, ch: "C#", b: 0.125 }, { m: 68, id: "Gs4", d: 4, ch: "C#", b: 1 },
+      { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.25 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.25 }, { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.25 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.25 },
+      { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "C#", b: 0.5 }, { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.125 },
+      { m: 65, id: "F4", d: 3, ch: "C#", b: 0.125 }, { m: 68, id: "Gs4", d: 4, ch: "C#", b: 1 },
+      { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.25 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.25 }, { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.25 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.25 },
+      { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "C#", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "C#", b: 0.5 }, { m: 61, id: "Cs4", d: 1, ch: "C#", b: 0.125 },
+      { m: 65, id: "F4", d: 3, ch: "C#", b: 0.125 }, { m: 68, id: "Gs4", d: 4, ch: "C#", b: 1 }, { m: 61, id: "Cs4", d: 1, ch: "C#", b: 2 },
+    ] },
+    { id: "trepak", title: "Russian Dance (Trepak)", key: "B major", steps: [
+      { m: 71, id: "B4", d: 6, ch: "B", b: 0.5 }, { m: 71, id: "B4", d: 6, ch: "B", b: 0.25 }, { m: 70, id: "As4", d: 5, ch: "B", b: 0.25 }, { m: 71, id: "B4", d: 6, ch: "B", b: 0.5 },
+      { m: 71, id: "B4", d: 6, ch: "B", b: 0.5 }, { m: 68, id: "Gs4", d: 4, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 }, { m: 64, id: "E4", d: 2, ch: "B", b: 0.5 },
+      { m: 68, id: "Gs4", d: 4, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.25 }, { m: 65, id: "F4", d: 3, ch: "B", b: 0.25 },
+      { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "B", b: 0.5 }, { m: 61, id: "Cs4", d: 1, ch: "B", b: 0.5 },
+      { m: 61, id: "Cs4", d: 1, ch: "B", b: 2 }, { m: 71, id: "B4", d: 6, ch: "B", b: 0.5 }, { m: 71, id: "B4", d: 6, ch: "B", b: 0.25 }, { m: 70, id: "As4", d: 5, ch: "B", b: 0.25 },
+      { m: 71, id: "B4", d: 6, ch: "B", b: 0.5 }, { m: 71, id: "B4", d: 6, ch: "B", b: 0.5 }, { m: 68, id: "Gs4", d: 4, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 },
+      { m: 64, id: "E4", d: 2, ch: "B", b: 0.5 }, { m: 68, id: "Gs4", d: 4, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.25 },
+      { m: 65, id: "F4", d: 3, ch: "B", b: 0.25 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "B", b: 0.5 },
+      { m: 61, id: "Cs4", d: 1, ch: "B", b: 0.5 }, { m: 61, id: "Cs4", d: 1, ch: "B", b: 2 }, { m: 71, id: "B4", d: 6, ch: "B", b: 0.5 }, { m: 71, id: "B4", d: 6, ch: "B", b: 0.25 },
+      { m: 70, id: "As4", d: 5, ch: "B", b: 0.25 }, { m: 71, id: "B4", d: 6, ch: "B", b: 0.5 }, { m: 71, id: "B4", d: 6, ch: "B", b: 0.5 }, { m: 68, id: "Gs4", d: 4, ch: "B", b: 0.5 },
+      { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 }, { m: 64, id: "E4", d: 2, ch: "B", b: 0.5 }, { m: 68, id: "Gs4", d: 4, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 },
+      { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.25 }, { m: 65, id: "F4", d: 3, ch: "B", b: 0.25 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "B", b: 0.5 },
+      { m: 63, id: "Ds4", d: 2, ch: "B", b: 0.5 }, { m: 61, id: "Cs4", d: 1, ch: "B", b: 0.5 }, { m: 71, id: "B4", d: 6, ch: "B", b: 2 },
+    ] },
+    { id: "waltzflowers", title: "Waltz of the Flowers", key: "F major", steps: [
+      { m: 60, id: "C4", d: 0, ch: "F", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "F", b: 0.5 }, { m: 64, id: "E4", d: 2, ch: "F", b: 0.5 }, { m: 65, id: "F4", d: 3, ch: "F", b: 0.5 },
+      { m: 66, id: "Fs4", d: 3, ch: "D", b: 0.5 }, { m: 69, id: "A4", d: 5, ch: "D", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "D", b: 0.5 }, { m: 69, id: "A4", d: 5, ch: "D", b: 0.5 },
+      { m: 67, id: "G4", d: 4, ch: "Gm", b: 2 }, { m: 63, id: "Ds4", d: 2, ch: "D#", b: 0.5 }, { m: 65, id: "F4", d: 3, ch: "D#", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "D#", b: 0.5 },
+      { m: 67, id: "G4", d: 4, ch: "D#", b: 0.5 }, { m: 69, id: "A4", d: 5, ch: "D#", b: 0.5 }, { m: 69, id: "A4", d: 5, ch: "F", b: 1.5 }, { m: 60, id: "C4", d: 0, ch: "F", b: 0.5 },
+      { m: 62, id: "D4", d: 1, ch: "F", b: 0.5 }, { m: 64, id: "E4", d: 2, ch: "F", b: 0.5 }, { m: 65, id: "F4", d: 3, ch: "F", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "D", b: 0.5 },
+      { m: 69, id: "A4", d: 5, ch: "D", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "D", b: 0.5 }, { m: 69, id: "A4", d: 5, ch: "D", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Gm", b: 2 },
+      { m: 63, id: "Ds4", d: 2, ch: "D#", b: 0.5 }, { m: 65, id: "F4", d: 3, ch: "D#", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "D#", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "D#", b: 0.5 },
+      { m: 69, id: "A4", d: 5, ch: "D#", b: 0.5 }, { m: 69, id: "A4", d: 5, ch: "F", b: 1.5 },
+    ] },
+    { id: "reedflutes", title: "Dance of the Reed Flutes", key: "D major", steps: [
+      { m: 64, id: "E4", d: 2, ch: "D", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "D", b: 0.5 }, { m: 64, id: "E4", d: 2, ch: "D", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "D", b: 0.5 },
+      { m: 64, id: "E4", d: 2, ch: "D", b: 1 }, { m: 62, id: "D4", d: 1, ch: "G", b: 1 }, { m: 65, id: "F4", d: 3, ch: "G", b: 1 }, { m: 64, id: "E4", d: 2, ch: "D", b: 0.25 },
+      { m: 67, id: "G4", d: 4, ch: "D", b: 2.0 }, { m: 67, id: "G4", d: 4, ch: "Em", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "Em", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "Em", b: 0.5 },
+      { m: 62, id: "D4", d: 1, ch: "Em", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Em", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "Em", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "Em", b: 0.5 },
+      { m: 62, id: "D4", d: 1, ch: "Em", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Em", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "Em", b: 0.5 }, { m: 66, id: "Fs4", d: 3, ch: "Em", b: 0.5 },
+      { m: 62, id: "D4", d: 1, ch: "Em", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Em", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "Em", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "Em", b: 1 },
+      { m: 62, id: "D4", d: 1, ch: "Em", b: 1 }, { m: 64, id: "E4", d: 2, ch: "D", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "D", b: 0.5 }, { m: 64, id: "E4", d: 2, ch: "D", b: 0.5 },
+      { m: 62, id: "D4", d: 1, ch: "D", b: 0.5 }, { m: 64, id: "E4", d: 2, ch: "D", b: 1 }, { m: 62, id: "D4", d: 1, ch: "G", b: 1 }, { m: 65, id: "F4", d: 3, ch: "G", b: 1 },
+      { m: 64, id: "E4", d: 2, ch: "D", b: 0.25 }, { m: 67, id: "G4", d: 4, ch: "D", b: 2.0 }, { m: 67, id: "G4", d: 4, ch: "Em", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "Em", b: 0.5 },
+      { m: 66, id: "Fs4", d: 3, ch: "Em", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "Em", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Em", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "Em", b: 0.5 },
+      { m: 66, id: "Fs4", d: 3, ch: "Em", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "Em", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Em", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "Em", b: 0.5 },
+      { m: 66, id: "Fs4", d: 3, ch: "Em", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "Em", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Em", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "Em", b: 0.5 },
+      { m: 62, id: "D4", d: 1, ch: "Em", b: 1 }, { m: 62, id: "D4", d: 1, ch: "Em", b: 1 },
+    ] },
+    { id: "arabian", title: "Arabian Dance", key: "C minor", steps: [
+      { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 2 }, { m: 65, id: "F4", d: 3, ch: "Fm", b: 1 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 1 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 2 },
+      { m: 67, id: "G4", d: 4, ch: "Cm", b: 1.5 }, { m: 65, id: "F4", d: 3, ch: "Fm", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 1 }, { m: 65, id: "F4", d: 3, ch: "Fm", b: 1 },
+      { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 2 }, { m: 65, id: "F4", d: 3, ch: "Fm", b: 2 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 1 }, { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 1 },
+      { m: 62, id: "D4", d: 1, ch: "G", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 0.5 }, { m: 60, id: "C4", d: 0, ch: "Cm", b: 6 }, { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 2 },
+      { m: 65, id: "F4", d: 3, ch: "Fm", b: 1 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 1 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 2 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 1.5 },
+      { m: 65, id: "F4", d: 3, ch: "Fm", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 1 }, { m: 65, id: "F4", d: 3, ch: "Fm", b: 1 }, { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 2 },
+      { m: 65, id: "F4", d: 3, ch: "Fm", b: 2 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 1 }, { m: 68, id: "Gs4", d: 4, ch: "G", b: 1 }, { m: 68, id: "Gs4", d: 4, ch: "G", b: 0.5 },
+      { m: 70, id: "As4", d: 5, ch: "Cm", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 2 }, { m: 65, id: "F4", d: 3, ch: "Fm", b: 0.5 }, { m: 67, id: "G4", d: 4, ch: "Cm", b: 0.5 },
+      { m: 65, id: "F4", d: 3, ch: "Fm", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 0.5 }, { m: 65, id: "F4", d: 3, ch: "Fm", b: 1 }, { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 3 },
+      { m: 62, id: "D4", d: 1, ch: "G", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 0.5 }, { m: 62, id: "D4", d: 1, ch: "G", b: 0.5 }, { m: 63, id: "Ds4", d: 2, ch: "Cm", b: 0.5 },
+      { m: 60, id: "C4", d: 0, ch: "Cm", b: 6 },
+    ] },
   ];
 
   function rrect(c, x, y, w, h, r) {
@@ -609,6 +583,7 @@
 
     // Sunset Kite Parade (finale) scheduling on the shared 96 BPM beat
     var paradeStep = 0;
+    var lastChordAt = null;
     var paradeNextBeat = 0;
     var paradeEndAt = 0;
 
@@ -636,11 +611,30 @@
       canvas.height = Math.round(H * dpr);
     }
 
+    function firstChord(s) {
+      for (var i = 0; i < s.steps.length; i++) if (!s.steps[i].rest) return s.steps[i].ch;
+      return "G#m";
+    }
+    function firstNoteIdx(s) {
+      for (var i = 0; i < s.steps.length; i++) if (!s.steps[i].rest) return i;
+      return 0;
+    }
+    function chordBefore(s, idx) {
+      for (var i = Math.min(idx, s.steps.length) - 1; i >= 0; i--) if (!s.steps[i].rest) return s.steps[i].ch;
+      return firstChord(s);
+    }
+    // drawing height / colour index for any step (rests borrow the previous note)
+    function stepDeg(s, i) {
+      for (var k = i; k >= 0; k--) if (!s.steps[k].rest) return s.steps[k].d;
+      for (var j = 0; j < s.steps.length; j++) if (!s.steps[j].rest) return s.steps[j].d;
+      return 0;
+    }
+
     function resetSong(idx) {
       songIdx = ((idx % SONGS.length) + SONGS.length) % SONGS.length;
       var s = curSong();
       stepIdx = 0;
-      activeChord = s.steps[0].ch;
+      activeChord = firstChord(s);
       mode = "play";
       scrollPos = 0;
       scrollTarget = 0;
@@ -649,6 +643,7 @@
       paradeStep = 0;
       paradeNextBeat = 0;
       paradeEndAt = 0;
+      lastChordAt = null;
       chordGlow = 0.7;
       bladeGlows = [0.7, 0.7, 0.7, 0.7];
     }
@@ -706,7 +701,7 @@
       }
       chordsPlayed++;
       spawnChordBubbles(activeChord, focusIdx);
-      if (opts.onHarmony) opts.onHarmony(ch.degs.slice(), activeChord, beatIdx == null ? null : beatIdx);
+      if (opts.onHarmony) opts.onHarmony(ch.ids.slice(), activeChord, beatIdx == null ? null : beatIdx);
     }
 
     function startParade() {
@@ -742,6 +737,8 @@
         return;
       }
       taps++;
+      while (stepIdx < s.steps.length && s.steps[stepIdx].rest) stepIdx++;   // rests are silent
+      if (stepIdx >= s.steps.length) { startParade(); return; }
       var st = s.steps[stepIdx];
       var chordChanged = (st.ch !== activeChord);
       activeChord = st.ch;
@@ -751,8 +748,8 @@
       windBoost = 1.6;
       scrollTarget = stepIdx + 1;
 
-      if (opts.onMelody) opts.onMelody(st.d, null, "tap");
-      if (st.h || chordChanged || stepIdx === 0) {
+      if (opts.onMelody) opts.onMelody(st.id, null, "tap");
+      if (chordChanged || stepIdx === firstNoteIdx(s)) {
         bloomChord(st.ch, null);
       }
       // Sparkles around the active arch
@@ -817,8 +814,8 @@
       stepIdx = Math.min(paradeStep, s.steps.length);
       if (stepIdx >= s.steps.length) stepIdx = 0;
       scrollTarget = stepIdx;
-      if (stepIdx === 0) { scrollPos = 0; activeChord = s.steps[0].ch; }
-      else activeChord = s.steps[stepIdx - 1].ch;
+      if (stepIdx === 0) { scrollPos = 0; activeChord = firstChord(s); }
+      else activeChord = chordBefore(s, stepIdx);
       paradeStep = 0;
       paradeEndAt = 0;
     }
@@ -902,21 +899,33 @@
       var ck = opts.clock ? opts.clock() : null;
       if (!ck) return;
       var curBeat = (ck.now - ck.t0) / ck.step;
+      // v8b: keep the harmony sounding through long notes (re-strike the current chord every 2 beats)
+      var guard = 0;
+      while (lastChordAt != null && curBeat >= lastChordAt + 2 - 0.15 && curBeat < paradeNextBeat - 0.15 && guard++ < 8) {
+        lastChordAt += 2;
+        bloomChord(activeChord, lastChordAt);
+      }
       if (paradeStep < s.steps.length) {
         if (curBeat >= paradeNextBeat - 0.15) {
           var st = s.steps[paradeStep];
-          var chordChanged = (st.ch !== activeChord);
-          activeChord = st.ch;
-          kiteSways[paradeStep] = 0.65;
-          kitePulses[paradeStep] = 1.0;
-          foxHappy = 1.0;
-          windBoost = 1.5;
-          scrollTarget = paradeStep;
-          if (opts.onMelody) opts.onMelody(st.d, paradeNextBeat, auto ? "autoplay" : "parade");
-          if (st.h || chordChanged || paradeStep === 0) {
-            bloomChord(st.ch, paradeNextBeat);
+          if (st.rest) {
+            // silent rest: stop the ringing melody so the gap is heard
+            if (opts.onRest) opts.onRest(paradeNextBeat);
+          } else {
+            var chordChanged = (st.ch !== activeChord);
+            activeChord = st.ch;
+            kiteSways[paradeStep] = 0.65;
+            kitePulses[paradeStep] = 1.0;
+            foxHappy = 1.0;
+            windBoost = 1.5;
+            if (opts.onMelody) opts.onMelody(st.id, paradeNextBeat, auto ? "autoplay" : "parade");
+            if (chordChanged || lastChordAt == null || paradeNextBeat - lastChordAt >= 1.99) {
+              bloomChord(st.ch, paradeNextBeat);
+              lastChordAt = paradeNextBeat;
+            }
           }
-          paradeNextBeat += Math.max(1, st.b || 2);
+          scrollTarget = paradeStep;
+          paradeNextBeat += st.b > 0 ? st.b : 0.5;   // v8b: b is in quarter-note beats
           paradeStep++;
           if (paradeStep >= s.steps.length) {
             paradeEndAt = ck.now + 1.5;
@@ -1153,6 +1162,7 @@
         var st = s.steps[i];
         var isNext = i === nextIdx;
         var isDone = i < nextIdx;
+        if (st.rest) continue;
         var fy = kiteY(i, st.d);
         // thread from garland down to snowflake
         ctx.strokeStyle = "rgba(255, 236, 180, 0.6)"; ctx.lineWidth = 1.2;
@@ -1303,7 +1313,7 @@
         var dx = startX + i * gap;
         var done = i < cur;
         var isCur = i === cur;
-        ctx.fillStyle = done ? LIGHT[s.steps[i].d] : (isCur ? "#fff7d6" : "rgba(255, 230, 180, 0.35)");
+        ctx.fillStyle = done ? LIGHT[stepDeg(s, i)] : (isCur ? "#fff7d6" : "rgba(255, 230, 180, 0.35)");
         ctx.beginPath();
         ctx.arc(dx, progY, isCur ? 4.5 : 2.8, 0, TAU);
         ctx.fill();
