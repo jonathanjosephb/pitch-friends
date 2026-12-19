@@ -552,11 +552,23 @@
       st.steps += 1;
       if (a === "tune") {
         var i = st.pos, n = s.notes[i]; melHit(i);
-        if (cb.play) cb.play({ kind: "tune", mel: { i: i, p: n[0] }, chord: null });
+        /* v7y (jj: every song has both melody and chords): the chord sounding at this melody note plays under it */
+        var ct = -1, kt;
+        for (kt = 0; kt < s.chords.length; kt++) { if (s.chords[kt][0] <= n[1] + 1e-6) ct = kt; else break; }
+        if (ct < 0 && s.chords.length) ct = 0;
+        var tch = null;
+        if (ct >= 0) { chHit(ct); tch = { i: ct, name: s.chords[ct][2], tones: s.chords[ct][3] }; }
+        if (cb.play) cb.play({ kind: "tune", mel: { i: i, p: n[0] }, chord: tch });
         st.pos += 1; if (st.pos >= s.notes.length) complete("tune");
       } else if (a === "chords") {
         var j = st.pos, c = s.chords[j]; chHit(j);
-        if (cb.play) cb.play({ kind: "chords", mel: null, chord: { i: j, name: c[2], tones: c[3] } });
+        /* v7y: the melody note at (or just before) this chord plays with it */
+        var mi = -1, km;
+        for (km = 0; km < s.notes.length; km++) { if (s.notes[km][1] <= c[0] + 1e-6) mi = km; else break; }
+        if (mi < 0 && s.notes.length) mi = 0;
+        var cm = null;
+        if (mi >= 0) { melHit(mi); cm = { i: mi, p: s.notes[mi][0] }; }
+        if (cb.play) cb.play({ kind: "chords", mel: cm, chord: { i: j, name: c[2], tones: c[3] } });
         st.pos += 1; if (st.pos >= s.chords.length) complete("chords");
       } else if (a === "both") {
         var col = s.cols[st.pos], m = null, ch = null;

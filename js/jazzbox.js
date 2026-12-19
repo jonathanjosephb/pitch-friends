@@ -254,7 +254,7 @@
     }
     function pick(k) {
       st.song = k; st.mode = "box"; st.paused = false; st.ink = []; st.blooms = []; st.strokes = {}; st.notes = 0; st.strokesN = 0; st.picks++;
-      st.tune = !!S[k].tune; st.lastTouch = now(); st.said = false; st.prevBeat = null;
+      st.tune = true; /* v7y: every song always plays its melody with its chords */ st.lastTouch = now(); st.said = false; st.prevBeat = null;
       if (hooks.onPick) hooks.onPick(k, st.tune);
     }
     function hitBtn(x, y) {
@@ -262,7 +262,7 @@
       if (!g.btn.play) return null;
       for (k = 0; k < names.length; k++) {
         var n = names[k], b = g.btn[n];
-        if (n === "tune" && !songNow().tune) continue;
+        if (n === "tune") continue; /* v7y: no melody on/off button; melody + chords always play together */
         if (Math.hypot(x - b.x, y - b.y) < g.br * 1.25) return n;
       }
       return null;
@@ -282,7 +282,7 @@
       if (b) {
         if (b === "play") { return { button: "play", play: togglePlay() }; }
         if (b === "shelf") { st.mode = "shelf"; st.paused = false; st.strokes = {}; if (hooks.onShelf) hooks.onShelf(); }
-        else if (b === "tune") { st.tune = !st.tune; if (hooks.onTune) hooks.onTune(st.tune); }
+        else if (b === "tune") { st.tune = true; /* v7y: melody can no longer be switched off */ if (hooks.onTune) hooks.onTune(true); }
         else if (b === "clear") { st.ink = []; st.blooms = []; st.flash = 1; if (hooks.onClear) hooks.onClear(); }
         return { button: b };
       }
@@ -507,8 +507,8 @@
           c.fillStyle = "#4a2200"; c.fill();
         }
       })();
-      var leftEdge = g.btn.play.x + g.br * 1.12 + 10, rightEdge = (s.tune ? g.btn.tune.x - g.br : g.btn.clear.x - g.br) - 10;
-      if (s.tune) { drawBtn(c, g.btn.tune, g.br, st.tune, false); iconTune(c, g.btn.tune.x, g.btn.tune.y, g.br, st.tune); }
+      var leftEdge = g.btn.play.x + g.br * 1.12 + 10, rightEdge = (g.btn.clear.x - g.br) - 10; /* v7y: tune toggle removed */
+      if (false) { drawBtn(c, g.btn.tune, g.br, st.tune, false); iconTune(c, g.btn.tune.x, g.btn.tune.y, g.br, st.tune); }
       fitText(c, s.title, (leftEdge + rightEdge) / 2, H - g.barH / 2 - 8, rightEdge - leftEdge, 20, "#ffe9a8", 10);
       fitText(c, cur.sym, (leftEdge + rightEdge) / 2, H - g.barH / 2 + 15, rightEdge - leftEdge, 20, "#fff", 10);
       /* sweep flash when the paper is cleared */

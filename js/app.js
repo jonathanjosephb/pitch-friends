@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7x";
+  const APP_VERSION = "7y";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -712,6 +712,81 @@
       src.start(0);
       beat.duck(buf.duration * 920);
     } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- v7y: warm chords under song melodies (jj: every mode that has songs has both melody and chords) ----------
+     Only jj's own recordings (audio/C4..B4, naturals) are used. Chord tones are started at the same audio-clock moment as
+     the melody note (sample-synced) and kept soft so the melody sings clearly on top. Each song mode keeps its own small
+     chord-voice bucket so a new chord (or a stop) fades only that mode's chord voices. */
+  const SONG_CHORDS = {
+    C: ["C4", "E4", "G4"], F: ["F4", "A4", "C4"], G: ["G4", "B4", "D4"], G7: ["G4", "B4", "D4", "F4"],
+    C7: ["C4", "E4", "G4", "As4"], Dm: ["D4", "F4", "A4"], Am: ["A4", "C4", "E4"], Em: ["E4", "G4", "B4"]
+  };
+  const chordBuckets = {};
+  function chordFade(v, t, quick) {
+    try {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.linearRampToValueAtTime(0, t + (quick ? 0.04 : 0.07));
+      v.src.stop(t + (quick ? 0.06 : 0.09));
+    } catch (e) { /* already stopped */ }
+  }
+  function stopChordVoices(bucket, quick) {
+    const list = chordBuckets[bucket] || [];
+    if (audioCtx) { const t = audioCtx.currentTime; list.forEach((v) => chordFade(v, t, quick)); }
+    chordBuckets[bucket] = [];
+  }
+  /* one chord-tone recording at an exact time; hold (s) = how long it rings before fading out */
+  function chordToneAt(bucket, id, when, vol, hold, out, roll) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      const t0 = when + (roll || 0);
+      let stopAt = 0;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+      if (hold && hold > 0) {
+        const end = t0 + Math.max(0.25, hold);
+        gain.gain.setValueAtTime(vol, Math.max(t0 + 0.02, end - 0.12));
+        gain.gain.linearRampToValueAtTime(0, end);
+        stopAt = end + 0.03;
+      }
+      src.connect(gain);
+      gain.connect(out || masterGain);
+      const v = { src, gain, id, t: t0, chord: true };
+      src.onended = () => { chordBuckets[bucket] = (chordBuckets[bucket] || []).filter((x) => x !== v); };
+      src.start(t0);
+      if (stopAt) src.stop(stopAt);
+      (chordBuckets[bucket] = chordBuckets[bucket] || []).push(v);
+      return v;
+    } catch (e) { return null; }
+  }
+  /* play a named chord at "when"; the bucket's previous chord fades out right there */
+  function playSongChord(bucket, name, when, vol, hold, out) {
+    const tones = SONG_CHORDS[name];
+    if (!tones || !audioCtx) return [];
+    when = Math.max(when, audioCtx.currentTime);
+    (chordBuckets[bucket] || []).forEach((v) => chordFade(v, when, true));
+    chordBuckets[bucket] = [];
+    const norm = Math.sqrt(3 / tones.length);
+    return tones.map((id, i) => chordToneAt(bucket, id, when, vol * norm, hold, out, i * 0.012)).filter(Boolean);
+  }
+  /* chord name in force at beat b of a [[startBeat, name], ...] list */
+  function chordAtBeat(chords, b) {
+    if (!chords || !chords.length) return null;
+    let name = chords[0][1];
+    for (let i = 0; i < chords.length; i++) { if (chords[i][0] <= b + 1e-6) name = chords[i][1]; else break; }
+    return name;
+  }
+  /* make sure the chord-tone recordings (incl. B flat) are decoded */
+  async function ensureChordNotes() {
+    await Promise.all(["C4", "D4", "E4", "F4", "G4", "A4", "As4", "B4"].map(async (id) => {
+      if (buffers[id]) return;
+      try { buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]); } catch (e) { /* chord tone missing: melody still plays */ }
+    }));
   }
 
   /* One rhythmic beat: pump the friend and letter, send out rainbow shock rings. */
@@ -3820,6 +3895,7 @@
   let spTaps = 0;
   let spDone = 0;
   let spHints = 0;
+  let spChordLog = [];   // v7y: chords played under the melody
 
   function spLater(ms, fn) {
     const id = setTimeout(() => { spTimers = spTimers.filter((x) => x !== id); fn(); }, ms);
@@ -3881,6 +3957,7 @@
   function spLoad(index, opts) {
     opts = opts || {};
     spClearTimers(); spClearDemo();
+    stopChordVoices("songs");
     spDemo = false; spWait = false;
     spIdx = ((index % spSongs.length) + spSongs.length) % spSongs.length;
     spPos = 0;
@@ -3899,10 +3976,20 @@
     }
   }
   function spNextSong(opts) { spLoad(spIdx + 1, opts); }
+  /* v7y: beat position of note i, and the chord under it */
+  function spBeatOf(s, i) { let b = 0; for (let k = 0; k < i && k < s.notes.length; k++) b += s.notes[k][1]; return b; }
+  function spChordFor(s, i) { return chordAtBeat(s.chords, spBeatOf(s, i)); }
+  function spChordUnder(s, i, when, vol, hold, how) {
+    const name = spChordFor(s, i);
+    if (!name) return;
+    const vs = playSongChord("songs", name, when, vol, hold, null);
+    spChordLog.push({ how, i, chord: name, notes: vs.map((v) => v.id), at: +when.toFixed(4) });
+    if (spChordLog.length > 300) spChordLog.splice(0, 150);
+  }
   function spTap() {
     if (!spRunning || spSheet) return;
     resumeCtx();
-    if (spDemo) { spClearDemo(); spDemo = false; spGame.rewind(); spPos = 0; spUpdateUi(); }
+    if (spDemo) { spClearDemo(); spDemo = false; spGame.rewind(); spPos = 0; spUpdateUi(); stopChordVoices("songs"); }
     if (spWait) { spNextSong({ quick: true, silent: true }); }
     spClearTimers();
     spStopVoice();
@@ -3910,6 +3997,7 @@
     const id = s.notes[spPos][0];
     spLog.push(id);
     playCardNote(id, 1);
+    if (audioCtx) spChordUnder(s, spPos, audioCtx.currentTime + 0.002, 0.2, Math.max(1.4, Math.min(3.2, buffers[id] ? buffers[id].duration : 2)), "tap");
     spGame.hit(spPos);
     spPos += 1; spTaps += 1;
     try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* ignore */ }
@@ -3931,7 +4019,7 @@
   function spListen() {
     if (!spRunning) return;
     resumeCtx();
-    if (spDemo) { spClearDemo(); spDemo = false; spGame.rewind(); spPos = 0; spUpdateUi(); return; }
+    if (spDemo) { spClearDemo(); spDemo = false; spGame.rewind(); spPos = 0; spUpdateUi(); stopChordVoices("songs"); return; }
     spClearTimers(); spStopVoice();
     if (spWait) { spWait = false; }
     spGame.rewind(); spPos = 0;
@@ -3939,8 +4027,13 @@
     const s = spSong(), beatMs = 60000 / s.bpm;
     const lead = spSay("listen") ? 1150 : 200;
     let at = lead;
+    const demoT0 = audioCtx ? audioCtx.currentTime : 0;
+    let prevChord = null;
     s.notes.forEach((n, i) => {
       const when = at;
+      const chord = spChordFor(s, i);
+      const changed = chord !== prevChord;
+      prevChord = chord;
       spDemoTimers.push(setTimeout(() => {
         if (!spDemo) return;
         spLog.push(n[0]);
@@ -3948,6 +4041,12 @@
         spGame.hit(i);
         spPos = i + 1;
       }, when));
+      /* v7y: the chord under this note, on the audio clock at the same moment as the melody note */
+      if (audioCtx && chord && changed) {
+        const w = demoT0 + when / 1000 + 0.002;
+        const hold = Math.max(1.6, Math.min(3.2, n[1] * beatMs / 1000 + 1.4));
+        spDemoTimers.push(setTimeout(() => { if (spDemo) spChordUnder(s, i, w, 0.19, hold, "play"); }, Math.max(0, when - 120)));
+      }
       at += n[1] * beatMs;
     });
     spDemoTimers.push(setTimeout(() => {
@@ -3986,6 +4085,7 @@
     try {
       await unlockAudio();
       await loadAllAudio();
+      await ensureChordNotes();
       await Promise.race([spLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
     } catch (err) {
       picks.forEach((el) => { el.disabled = false; });
@@ -4015,6 +4115,7 @@
     guardMenuClicks();
     spRunning = false; spDemo = false; spWait = false; spSheet = false;
     spClearTimers(); spClearDemo(); spStopVoice();
+    stopChordVoices("songs");
     leaveBeat(false);
     stopSound();
     if (spGame) spGame.stop();
@@ -5476,7 +5577,7 @@
     }
     if (ev.chord) {
       jzChdV.forEach((v) => jzFade(v, t));
-      jzChdV = jzStrum(ev.chord.tones, t, ev.kind === "both" ? 0.3 : 0.75, 0, 0.02);
+      jzChdV = jzStrum(ev.chord.tones, t, (ev.kind === "both" || ev.mel) ? 0.3 : 0.75, 0, 0.02); /* v7y: soft chords whenever the melody sings too */
       beat.duck(900);
     }
     jzLog.push({ type: ev.kind, mel: ev.mel ? JZ_IDS[ev.mel.p - 60] : null, chord: ev.chord ? ev.chord.name : null, tones: ev.chord ? ev.chord.tones.map((p) => JZ_IDS[p - 60]) : null, at: +t.toFixed(4) });
@@ -5866,6 +5967,28 @@
   let swSrcs = [];
   let swBus = null;
   let swHints = 0;
+  let swChordLog = [];   // v7y: chords played under the tune
+  /* v7y: the chord under each star of each picture's tune (picture order), warm and sample-synced under jj's melody note */
+  const SW_CHORDS = {
+    cat: ["C", "G7", "C", "G7", "C", "C", "C"],
+    fish: ["C", "C", "C", "C", "F", "F", "C"],
+    bird: ["C", "C", "F", "C", "C", "F", "C", "G7"],
+    rocket: ["C", "C", "C", "G7", "C", "C", "G7", "C"],
+    bunny: ["C", "G7", "C", "C", "C", "G7", "C", "C"]
+  };
+  const SW_DEG_CHORD = ["C", "G7", "C", "F", "C", "F", "G7"];
+  function swChordForDot(deg) {
+    try {
+      const g = swGame && swGame.state();
+      const name = g && g.name;
+      const list = name && SW_CHORDS[name];
+      if (list && g.next > 0 && g.next <= list.length && (g.phase === "draw" || g.phase === "close")) {
+        // the dot just connected is dots[next-1]; only trust it when it is the next one in drawing order
+        return list[Math.min(list.length - 1, g.next - 1)];
+      }
+    } catch (e) { /* fall through */ }
+    return SW_DEG_CHORD[deg] || "C";
+  }
 
   function swLater(ms, fn) {
     const id = setTimeout(() => { swTimers = swTimers.filter((x) => x !== id); fn(); }, ms);
@@ -5971,9 +6094,13 @@
   function swOnNote(id, deg, vol, kind) {
     if (!swRunning || !audioCtx) return;
     swClearTimers(); swStopVoice(); swStopAll();
+    stopChordVoices("stars");
     const t = audioCtx.currentTime + 0.005;
     const b = swStart(id, t, 0.92 * vol);
     if (b) beat.duck(Math.min(900, b.duration * 500));
+    const cn = kind === "next" ? swChordForDot(deg) : (SW_DEG_CHORD[deg] || "C");
+    const cv = playSongChord("stars", cn, t, 0.2, Math.max(1.4, Math.min(3.0, b ? b.duration : 2)), swOut());
+    swChordLog.push({ how: "tap", kind, chord: cn, notes: cv.map((v) => v.id), at: +t.toFixed(4) });
     swLog.push({ type: "note", kind, id, deg: deg + 1, at: +t.toFixed(4) });
     if (swLog.length > 300) swLog.splice(0, 150);
   }
@@ -5981,8 +6108,24 @@
   function swOnSing(degs, step, delay, first) {
     if (!swRunning || !audioCtx) return;
     swClearTimers(); swStopVoice(); swStopAll();
+    stopChordVoices("stars");
     const t0 = audioCtx.currentTime + delay;
     degs.forEach((d, i) => { swStart(SW_NOTES[d], t0 + i * step, 1.0, i < degs.length - 1 ? t0 + (i + 1) * step : 0); });
+    /* v7y: chords under the creature's tune, struck with the melody note where the chord changes (and every two notes) */
+    const picName = swGame ? swGame.state().name : null;
+    const list = (picName && SW_CHORDS[picName]) || degs.map((d) => SW_DEG_CHORD[d] || "C");
+    let prev = null, since = 0;
+    degs.forEach((d, i) => {
+      const cn = list[i] || "C";
+      if (cn !== prev || since >= 2) {
+        const hold = Math.max(1.2, Math.min(2.6, step * 2.4));
+        const cv = playSongChord("stars", cn, t0 + i * step, 0.2, hold, swOut());
+        swChordLog.push({ how: "sing", i, chord: cn, notes: cv.map((v) => v.id), at: +(t0 + i * step).toFixed(4) });
+        since = 0;
+      }
+      prev = cn; since += 1;
+    });
+    if (swChordLog.length > 300) swChordLog.splice(0, 150);
     beat.duck(Math.round((delay + degs.length * step + 0.8) * 1000));
     swLog.push({ type: "sing", first, notes: degs.map((d) => SW_NOTES[d]), starts: degs.map((d, i) => +(t0 + i * step).toFixed(3)), at: +t0.toFixed(4), step });
     if (first) {
@@ -5994,7 +6137,7 @@
       });
     }
   }
-  function swOnSkip() { swClearTimers(); swStopVoice(); swStopAll(); }
+  function swOnSkip() { swClearTimers(); swStopVoice(); swStopAll(); stopChordVoices("stars"); }
   function swOnHint() {
     if (!swRunning || swVoice || swHints >= 5) return;
     swHints += 1;
@@ -6014,6 +6157,7 @@
       await unlockAudio();
       await loadAllAudio();
       await swEnsureNotes();
+      await ensureChordNotes();
       await Promise.race([swLoadVoices(), new Promise((r) => setTimeout(r, 2500))]);
     } catch (err) {
       picks.forEach((el) => { el.disabled = false; });
@@ -6030,7 +6174,7 @@
     swLog = []; swSaid = []; swHints = 0;
     swRunning = true;
     showScreen("stars");
-    if (!swGame) swGame = window.StarWeavers.create($("sw-canvas"), { onNote: swOnNote, onSing: swOnSing, onSkip: swOnSkip, onHint: swOnHint, onPicture: swOnPicture, onStopPlay: () => { swClearTimers(); swStopVoice(); swStopAll(); } });
+    if (!swGame) swGame = window.StarWeavers.create($("sw-canvas"), { onNote: swOnNote, onSing: swOnSing, onSkip: swOnSkip, onHint: swOnHint, onPicture: swOnPicture, onStopPlay: () => { swClearTimers(); swStopVoice(); swStopAll(); stopChordVoices("stars"); } });
     swGame.start();
     swGame.reset(0);
     startBeat(BEAT_PLAY);
@@ -6041,6 +6185,7 @@
     guardMenuClicks();
     swRunning = false;
     swClearTimers(); swStopVoice(); swStopAll();
+    stopChordVoices("stars");
     leaveBeat(false);
     stopSound();
     if (swGame) swGame.stop();
@@ -6119,6 +6264,25 @@
   let lpBus = null;
   let lpLog = [];
   let lpCheer = null;
+  let lpChordLog = [];    // v7y
+  let lpChordKey = "";    // v7y: tune + lap of the last chord decision
+  /* v7y: chords under each of the lotus surprise tunes (one chord per pad slot, null = rest / let ring) */
+  const LP_TUNE_CHORDS = [
+    ["C", "C", "C", "C", "F", "F", "C", null],
+    ["C", "G7", "C", "G7", "C", "C", "C", null],
+    ["C", "C", "F", "C", "C", "F", "C", "G7"],
+    ["C", "C", "G7", "G7", "C", "C", "G7", null],
+    ["G7", "G7", "C", "C", "G7", "G7", "C", null],
+    ["C", "C", "C", "G7", "G7", "G7", "G7", "G7"],
+    ["C", "C", "C", "G7", "C", "G7", "C", null],
+    ["C", "G7", "C", "G7", "F", "F", "G7", null]
+  ];
+  function lpTuneIndex(slots) {
+    const T = window.LilyLoop && window.LilyLoop.TUNES;
+    if (!T || !slots) return -1;
+    for (let k = 0; k < T.length; k++) if (T[k].length === slots.length && T[k].every((v, i) => v === slots[i])) return k;
+    return -1;
+  }
   const lpVoices = {};
   let lpVoiceLoad = null;
 
@@ -6180,6 +6344,19 @@
         lpLog.push({ type: "loop", slot, id: LP_NOTES[deg], at: +when.toFixed(4) });
         if (lpLog.length > 300) lpLog.splice(0, 150);
       }
+      /* v7y: while the ring holds one of the lotus surprise tunes, warm chords ring under the frogs' melody */
+      const slots = lpGame.slots();
+      const ti = lpTuneIndex(slots);
+      if (ti >= 0) {
+        const cn = LP_TUNE_CHORDS[ti] ? LP_TUNE_CHORDS[ti][slot] : null;
+        if (cn && (slot % 2 === 0 || cn !== LP_TUNE_CHORDS[ti][slot - 1])) {
+          const cv = playSongChord("lily", cn, when, 0.17, LP_STEP * 2.3, lpOut());
+          lpChordLog.push({ tune: ti, slot, chord: cn, notes: cv.map((v) => v.id), at: +when.toFixed(4) });
+          if (lpChordLog.length > 300) lpChordLog.splice(0, 150);
+        }
+      } else if ((chordBuckets.lily || []).length) {
+        stopChordVoices("lily");
+      }
       lpNext += 1;
     }
   }
@@ -6213,6 +6390,7 @@
   function lpOnPad(i, deg) {
     if (!lpRunning || !audioCtx) return;
     lpStopAll();
+    stopChordVoices("lily");
     if (deg < 0) { lpLog.push({ type: "pad", slot: i, rest: true }); return; }
     const t = audioCtx.currentTime + 0.005;
     const b = lpStart(LP_NOTES[deg], t, 0.95);
@@ -6271,6 +6449,7 @@
     lpRunning = false;
     clearInterval(lpTimer); lpTimer = 0; lpT0 = null;
     lpStopAll();
+    stopChordVoices("lily");
     leaveBeat(false);
     stopSound();
     if (lpGame) lpGame.stop();
@@ -8214,8 +8393,8 @@
      A music box that plays real jazz standards, and the child draws on its paper roll (js/jazzbox-data.js has the eight
      songs, js/jazzbox.js draws the box and decides what each touch means). Pick a disc on the shelf: the box starts a loop on
      the shared 96 BPM beat (the loop clock starts together with js/beat.js) and plays the song's chords, struck low to high
-     like a music-box comp, and for five of the songs also the tune. The three songs that are still in copyright (Autumn Leaves,
-     Misty, I Fall in Love Too Easily) are chord changes only. Drawing: the height of the finger picks one of the notes of the
+     like a music-box comp, together with the tune. v7y (jj: every mode that has songs has both melody and chords): all eight songs
+     now have their melody, and the melody always plays (the old tune on/off button is gone). Drawing: the height of the finger picks one of the notes of the
      chord that is sounding (the glowing rows), every touch and every row crossing sings that note at once, and the box
      remembers the notes and plays them back on the next lap, in the same place in the song. Every sound is one of jj's
      recordings (audio/C4..B4 with the black keys) started on the audio clock; the spoken lines are kid-voiced clips in
@@ -8407,7 +8586,7 @@
     if (!jbRunning || !audioCtx) return;
     jbStopAll();
     jbClearTimers();
-    jbSong = k; jbTune = !!hasTune; jbEcho = []; jbCount = 0; jbPraised = false; jbCheered = false; jbCursor = 0;
+    jbSong = k; jbTune = true; /* v7y */ jbEcho = []; jbCount = 0; jbPraised = false; jbCheered = false; jbCursor = 0;
     jbLog.push({ type: "pick", song: window.JBOX_SONGS[k].id });
     resumeCtx();
     if (beat.isOn()) beat.stop(true);
@@ -8444,7 +8623,7 @@
     jbLater(300, () => { if (jbRunning) jbSay("pick-a-song"); });
   }
   function jbOnTune(on) {
-    jbTune = !!on;
+    jbTune = true; /* v7y: melody always stays on */
     if (!jbTune && audioCtx) {
       const t = audioCtx.currentTime;
       jbSrcs.filter((v) => v.kind === "m").forEach((v) => jbFade(v, t));
@@ -8795,7 +8974,7 @@
     tapPixel: () => pxTap(10, 10),
     startSongs: () => startSongs(),
     exitSongs: () => exitSongs(),
-    songsState: () => ({ running: spRunning, song: spSongs[spIdx] && spSongs[spIdx].id, idx: spIdx, pos: spPos, wait: spWait, demo: spDemo, sheet: spSheet, taps: spTaps, done: spDone, played: spLog.slice(), said: spSaid.slice(), voices: Object.keys(spVoices).length, game: spGame ? spGame.state() : null }),
+    songsState: () => ({ running: spRunning, song: spSongs[spIdx] && spSongs[spIdx].id, idx: spIdx, pos: spPos, wait: spWait, demo: spDemo, sheet: spSheet, taps: spTaps, done: spDone, played: spLog.slice(), chords: spChordLog.slice(-60), said: spSaid.slice(), voices: Object.keys(spVoices).length, game: spGame ? spGame.state() : null }),
     tapSongs: () => spTap(),
     startPaint: () => startPaint(),
     exitPaint: () => exitPaint(),
@@ -8889,13 +9068,13 @@
     fireflyLantern: () => (ffGame ? ffGame.lanternPoint() : null),
     startLily: () => startLily(),
     exitLily: () => exitLily(),
-    lilyState: () => ({ running: lpRunning, log: lpLog.slice(-60), ringing: lpSrcs.length, t0: lpT0, now: audioCtx ? audioCtx.currentTime : null, game: lpGame ? lpGame.state() : null }),
+    lilyState: () => ({ running: lpRunning, log: lpLog.slice(-60), chordLog: lpChordLog.slice(-60), ringing: lpSrcs.length, t0: lpT0, now: audioCtx ? audioCtx.currentTime : null, game: lpGame ? lpGame.state() : null }),
     lilyDown: (x, y) => (lpGame ? lpGame.down(x, y) : null),
     lilyPad: (i) => (lpGame ? lpGame.padPoint(i) : null),
     lilyLotus: () => (lpGame ? lpGame.lotusPoint() : null),
     startStars: () => startStars(),
     exitStars: () => exitStars(),
-    starState: () => ({ running: swRunning, log: swLog.slice(-60), said: swSaid.slice(), ringing: swSrcs.length, voices: Object.keys(swVoices).length, game: swGame ? swGame.state() : null }),
+    starState: () => ({ running: swRunning, swLog: swLog.slice(-60), chordLog: swChordLog.slice(-60), said: swSaid.slice(), ringing: swSrcs.length, voices: Object.keys(swVoices).length, game: swGame ? swGame.state() : null }),
     starDown: (x, y) => (swGame ? swGame.down(x, y) : null),
     starMove: (x, y) => (swGame ? swGame.move(x, y) : null),
     starDot: (k) => (swGame ? swGame.dotPoint(k) : null),
