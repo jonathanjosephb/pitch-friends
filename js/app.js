@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "7t";
+  const APP_VERSION = "7u";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -113,7 +113,8 @@
     dominoes: $("screen-dominoes"),
     coaster: $("screen-coaster"),
     coral: $("screen-coral"),
-    choochoo: $("screen-choochoo")
+    choochoo: $("screen-choochoo"),
+    kitefest: $("screen-kitefest")
   };
 
   function later(ms, fn) {
@@ -7098,6 +7099,210 @@
     });
   })();
 
+  /* ---------- Kite Harmony Festival (31st mode) ----------
+     Breezy sunset kite festival on a flower hill (js/kitefestival.js). Melody kites (1..7)
+     and a 3- or 4-blade Harmony Pinwheel sound together using ONLY jj's real C4..B4 recordings,
+     routed through a shared DynamicsCompressorNode with separate melody and chord voice buckets so
+     chords never cut the melody and melody never cuts a sustaining chord. */
+  let kfRunning = false;
+  let kfGame = null;
+  let kfBus = null;
+  let kfMelV = [];
+  let kfChdV = [];
+  let kfLog = [];
+
+  function kfOut() {
+    if (kfBus && kfBus.context === audioCtx) return kfBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      kfBus = comp;
+    } catch (e) { kfBus = masterGain; }
+    return kfBus;
+  }
+  function kfFadeList(list, t) {
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + 0.06);
+        v.src.stop(t + 0.08);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function kfStopAll() {
+    if (!audioCtx) { kfMelV = []; kfChdV = []; return; }
+    const t = audioCtx.currentTime;
+    kfFadeList(kfMelV, t); kfMelV = [];
+    kfFadeList(kfChdV, t); kfChdV = [];
+  }
+  function kfStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(kfOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "mel") kfMelV = kfMelV.filter((x) => x !== v);
+        else kfChdV = kfChdV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "mel") kfMelV.push(v);
+      else kfChdV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function kfOnMelody(deg, beatIdx, kind) {
+    if (!kfRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    kfFadeList(kfMelV, when); kfMelV = [];
+    const id = FF_NOTES[deg];
+    const b = kfStartVoice(id, when, 0.94, "mel");
+    if (b) beat.duck(Math.min(720, b.duration * 420));
+    kfLog.push({ type: kind || "tap", id, beat: beatIdx, at: +when.toFixed(4) });
+    if (kfLog.length > 300) kfLog.splice(0, 150);
+  }
+  function kfOnHarmony(degs, chKey, beatIdx) {
+    if (!kfRunning || !audioCtx || ffT0 == null) return;
+    const now = audioCtx.currentTime;
+    let when = beatIdx == null ? now + 0.005 : ffT0 + beatIdx * FF_STEP;
+    if (when < now + 0.005) when = now + 0.005;
+    kfFadeList(kfChdV, when); kfChdV = [];
+    const perVol = degs.length > 3 ? 0.36 : 0.42;
+    const ids = degs.map((d) => FF_NOTES[d]);
+    let dur = 0;
+    ids.forEach((id) => {
+      const b = kfStartVoice(id, when, perVol, "chd");
+      if (b) dur = Math.max(dur, b.duration);
+    });
+    if (dur) beat.duck(Math.min(900, dur * 500));
+    kfLog.push({ type: "harmony", chord: chKey, notes: ids, beat: beatIdx, at: +when.toFixed(4) });
+    if (kfLog.length > 300) kfLog.splice(0, 150);
+  }
+  function kfOnFinale(songId) {
+    kfLog.push({ type: "finale", songId });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain);
+      gain.connect(masterGain);
+      src.start(audioCtx.currentTime + 0.05);
+    } catch (e) { /* ignore */ }
+  }
+  async function startKiteFestival() {
+    if (!window.KiteFestival) { console.error("Kite Harmony Festival missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 2000))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    kfLog = [];
+    kfStopAll();
+    ffStopAll();
+    kfRunning = true;
+    showScreen("kitefest");
+    if (!kfGame) kfGame = window.KiteFestival.create($("kf-canvas"), {
+      onMelody: kfOnMelody,
+      onHarmony: kfOnHarmony,
+      onFinale: kfOnFinale,
+      clock: () => (audioCtx && ffT0 != null ? { t0: ffT0, step: FF_STEP, now: audioCtx.currentTime } : null)
+    });
+    kfGame.start();
+    kfGame.reset();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+    ffT0 = audioCtx.currentTime + 0.08;
+  }
+  function exitKiteFestival() {
+    if (!kfRunning) return;
+    guardMenuClicks();
+    kfRunning = false;
+    ffT0 = null;
+    kfStopAll();
+    ffStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (kfGame) kfGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireKiteFestival() {
+    $("mode-kitefest").addEventListener("click", () => startKiteFestival());
+    const cv = $("kf-canvas");
+    cv.addEventListener("pointerdown", (e) => {
+      if (!kfRunning || !kfGame) return;
+      e.preventDefault();
+      resumeCtx();
+      const r = cv.getBoundingClientRect();
+      kfGame.down(e.clientX - r.left, e.clientY - r.top);
+    });
+    let rsz = 0;
+    const onResize = () => {
+      if (!kfRunning || !kfGame) return;
+      clearTimeout(rsz);
+      rsz = setTimeout(() => { if (kfRunning) kfGame.resize(); }, 150);
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    const btn = $("kitefest-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitKiteFestival(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "kitefest" || !kfGame || e.repeat) return;
+      if (e.key === "Escape") exitKiteFestival();
+      else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); kfGame.advance(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); kfGame.bloom(); }
+
+      else if (e.key === "n" || e.key === "N") { e.preventDefault(); kfGame.nextSong(); }
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -8211,6 +8416,12 @@
     requestAnimationFrame(trPv);
     window.addEventListener("resize", () => { clearTimeout(trPv.t); trPv.t = setTimeout(trPv, 200); });
   }
+  if (window.KiteFestival) {
+    const kv = $("preview-kitefest");
+    const kfPv = () => { try { window.KiteFestival.preview(kv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(kfPv);
+    window.addEventListener("resize", () => { clearTimeout(kfPv.t); kfPv.t = setTimeout(kfPv, 200); });
+  }
   if (window.CoralChorus) {
     const cv = $("preview-coral");
     const coralPv = () => { try { window.CoralChorus.preview(cv); } catch (e) { /* preview only */ } };
@@ -8383,6 +8594,9 @@
     dominoesState: () => ({ running: dzRunning, log: ffLog.slice(-60), game: dzGame ? dzGame.state() : null }),
     dominoPoint: (i) => (dzGame ? dzGame.domPoint(i) : null),
     dominoGift: () => (dzGame ? dzGame.giftPoint() : null),
+    startKiteFestival: () => startKiteFestival(),
+    exitKiteFestival: () => exitKiteFestival(),
+    kiteFestivalState: () => ({ running: kfRunning, log: kfLog.slice(-60), game: kfGame ? kfGame.state() : null }),
     startChooChoo: () => startChooChoo(),
     exitChooChoo: () => exitChooChoo(),
     chooChooState: () => ({ running: trRunning, log: trLog.slice(-60), game: trGame ? trGame.state() : null }),
