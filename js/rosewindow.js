@@ -80,7 +80,7 @@
         label: ch.order.map(function (d) { return NUMS[d]; }).join("-") };
     }
     if (uniq.length === 2) {
-      var d = Math.min(sorted[1] - sorted[0], 7 - (sorted[1] - sorted[0]));
+      var d = sorted[1] - sorted[0];
       return { name: INTERVAL_NAMES[d], kind: "interval", key: key, order: uniq.slice(),
         label: uniq.map(function (x) { return NUMS[x]; }).join("-") };
     }
