@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8d";
+  const APP_VERSION = "8e";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -117,7 +117,8 @@
     kitefest: $("screen-kitefest"),
     nutcracker: $("screen-nutcracker"),
     claytower: $("screen-claytower"),
-    swanlake: $("screen-swanlake")
+    swanlake: $("screen-swanlake"),
+    rosewindow: $("screen-rosewindow")
   };
 
   function later(ms, fn) {
@@ -1831,7 +1832,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -8112,6 +8113,184 @@
     });
   })();
 
+  /* ---------- Rose Window (35th mode) ----------
+     Sunlit cathedral stained-glass rose window and rotating harmonic kaleidoscope (js/rosewindow.js).
+     Petal taps, prism chimes, chords and the Echo Sunbird sound using ONLY jj's real C4..B4 recordings,
+     routed through a shared DynamicsCompressorNode so simultaneous harmony never clips. No drum beat. */
+  let rwRunning = false;
+  let rwGame = null;
+  let rwBus = null;
+  let rwSoloV = [];
+  let rwChordV = [];
+  let rwLog = [];
+
+  function rwOut() {
+    if (rwBus && rwBus.context === audioCtx) return rwBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      rwBus = comp;
+    } catch (e) { rwBus = masterGain; }
+    return rwBus;
+  }
+  function rwFadeList(list, t) {
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+        v.src.stop(t + 0.07);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function rwStopAll() {
+    if (!audioCtx) { rwSoloV = []; rwChordV = []; return; }
+    const t = audioCtx.currentTime;
+    rwFadeList(rwSoloV, t); rwSoloV = [];
+    rwFadeList(rwChordV, t); rwChordV = [];
+  }
+  function rwStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(rwOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") rwSoloV = rwSoloV.filter((x) => x !== v);
+        else rwChordV = rwChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") rwSoloV.push(v);
+      else rwChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function rwOnSolo(deg) {
+    if (!rwRunning || !audioCtx) return;
+    if (!(deg >= 0 && deg <= 6)) return;
+    const when = audioCtx.currentTime + 0.005;
+    rwFadeList(rwSoloV, when); rwSoloV = [];
+    const id = FF_NOTES[deg];
+    rwStartVoice(id, when, 0.86, "solo");
+    rwLog.push({ type: "solo", id, at: +when.toFixed(4) });
+    if (rwLog.length > 300) rwLog.splice(0, 150);
+  }
+  function rwOnChord(degs, info) {
+    if (!rwRunning || !audioCtx || !degs || !degs.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    rwFadeList(rwSoloV, when); rwSoloV = [];
+    rwFadeList(rwChordV, when); rwChordV = [];
+    const list = degs.filter((d) => d >= 0 && d <= 6);
+    const n = list.length;
+    const perVol = n === 1 ? 0.9 : n === 2 ? 0.62 : n === 3 ? 0.46 : n === 4 ? 0.38 : 0.32;
+    const ids = list.map((d) => FF_NOTES[d]);
+    ids.forEach((id) => { rwStartVoice(id, when, perVol, "chord"); });
+    rwLog.push({ type: "chord", ids, chord: info ? info.name : "", kind: info ? info.kind : "", count: ids.length, at: +when.toFixed(4) });
+    if (rwLog.length > 300) rwLog.splice(0, 150);
+  }
+  function rwOnCheer() {
+    rwLog.push({ type: "cheer" });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      ffCheer = src;
+      src.start(audioCtx.currentTime + 0.25);
+    } catch (e) { /* ignore */ }
+  }
+  async function startRoseWindow() {
+    if (!window.RoseWindow) { console.error("RoseWindow missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 1500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    rwLog = [];
+    rwStopAll();
+    rwRunning = true;
+    showScreen("rosewindow");
+    if (!rwGame) rwGame = window.RoseWindow.create($("rw-canvas"), {
+      onSolo: rwOnSolo,
+      onChord: rwOnChord,
+      onCheer: rwOnCheer
+    });
+    rwGame.start();
+    rwGame.reset();
+    rwGame.resize();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+  }
+  function exitRoseWindow() {
+    if (!rwRunning) return;
+    guardMenuClicks();
+    rwRunning = false;
+    rwStopAll();
+    leaveBeat(false);
+    stopSound();
+    if (rwGame) rwGame.stop();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireRoseWindow() {
+    $("mode-rosewindow").addEventListener("click", () => startRoseWindow());
+    const btn = $("rosewindow-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitRoseWindow(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "rosewindow" || !rwGame || e.repeat) return;
+      if (e.key === "Escape") exitRoseWindow();
+      else if (e.key >= "1" && e.key <= "7") { e.preventDefault(); rwGame.tapPetal(Number(e.key) - 1); }
+      else if (e.key === " ") { e.preventDefault(); rwGame.tapCenter(); }
+      else if (e.key === "Backspace" || e.key === "c" || e.key === "C") { e.preventDefault(); rwGame.clear(); }
+      else if (e.key === "s" || e.key === "S") { e.preventDefault(); rwGame.toggleSpin(); }
+      else if (e.key === "b" || e.key === "B") { e.preventDefault(); rwGame.toggleBird(); }
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -9261,6 +9440,12 @@
     const ctPv = () => { try { window.ClayTower.preview(ctv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(ctPv);
     window.addEventListener("resize", () => { clearTimeout(ctPv.t); ctPv.t = setTimeout(ctPv, 200); });
+  }
+  if (window.RoseWindow) {
+    const rwv = $("preview-rosewindow");
+    const rwPv = () => { try { window.RoseWindow.preview(rwv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(rwPv);
+    window.addEventListener("resize", () => { clearTimeout(rwPv.t); rwPv.t = setTimeout(rwPv, 200); });
   }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");

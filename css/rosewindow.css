@@ -1,0 +1,29 @@
+/* ===== Rose Window (35th mode): sunlit cathedral stained-glass rose window & harmonic kaleidoscope (js/rosewindow.js) ===== */
+.screen.rosewindow {
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0;
+  background: #241a3e; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.screen.rosewindow.active { display: block; }
+.rw-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.rosewindow-exit {
+  color: #fff3d0; background: rgba(28, 18, 44, 0.66);
+  border: 1.5px solid rgba(240, 200, 110, 0.75); opacity: 0.96;
+}
+.mode-card.mode-rosewindow {
+  position: relative; color: #fff4dc;
+  border: 3px solid #d9a441; border-radius: 22px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(255, 220, 140, 0.38), transparent 42%),
+    linear-gradient(180deg, #241a3e 0%, #5a3d55 55%, #a8744c 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 236, 190, 0.25), 0 10px 24px rgba(30, 16, 40, 0.35);
+}
+.mode-rosewindow .mode-title {
+  color: #ffe6a0; text-shadow: 0 2px 6px rgba(20, 8, 30, 0.7);
+}
+.mode-rosewindow .mode-letters { color: #f6e6cc; }
+.rosewindow-preview {
+  display: block; height: 84px; background: rgba(20, 10, 30, 0.3);
+  border-radius: 12px; overflow: hidden;
+}
+.rosewindow-preview canvas { display: block; width: 100%; height: 100%; }
