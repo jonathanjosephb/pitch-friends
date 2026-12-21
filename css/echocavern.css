@@ -1,0 +1,29 @@
+/* ===== Echo Cavern (36th mode): subterranean bioluminescent crystal grotto & spatial echo explorer (js/echocavern.js) ===== */
+.screen.echocavern {
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0;
+  background: #05071c; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.screen.echocavern.active { display: block; }
+.ec-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.echocavern-exit {
+  color: #dffaff; background: rgba(8, 14, 40, 0.66);
+  border: 1.5px solid rgba(120, 230, 255, 0.75); opacity: 0.96;
+}
+.mode-card.mode-echocavern {
+  position: relative; color: #e6fbff;
+  border: 3px solid #4fd6e8; border-radius: 22px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(120, 240, 255, 0.3), transparent 45%),
+    linear-gradient(180deg, #05071c 0%, #12204a 55%, #0b4a55 100%);
+  box-shadow: inset 0 0 0 2px rgba(190, 250, 255, 0.2), 0 10px 24px rgba(4, 10, 30, 0.4);
+}
+.mode-echocavern .mode-title {
+  color: #a8f4ff; text-shadow: 0 2px 6px rgba(0, 6, 20, 0.8), 0 0 12px rgba(90, 230, 255, 0.5);
+}
+.mode-echocavern .mode-letters { color: #d8f4fa; }
+.echocavern-preview {
+  display: block; height: 84px; background: rgba(4, 8, 26, 0.35);
+  border-radius: 12px; overflow: hidden;
+}
+.echocavern-preview canvas { display: block; width: 100%; height: 100%; }

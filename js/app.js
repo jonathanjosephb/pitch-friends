@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8e";
+  const APP_VERSION = "8f";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -118,7 +118,8 @@
     nutcracker: $("screen-nutcracker"),
     claytower: $("screen-claytower"),
     swanlake: $("screen-swanlake"),
-    rosewindow: $("screen-rosewindow")
+    rosewindow: $("screen-rosewindow"),
+    echocavern: $("screen-echocavern")
   };
 
   function later(ms, fn) {
@@ -1832,7 +1833,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -8291,6 +8292,217 @@
     });
   })();
 
+  /* ---------- Echo Cavern (36th mode) ----------
+     Subterranean bioluminescent crystal grotto and spatial acoustic echo explorer (js/echocavern.js).
+     Spire taps, echoes, chords, the Echo Choir, Pip's Cave Song and the C-G waterfall drone sound using
+     ONLY jj's real C4..B4 recordings, routed through a shared DynamicsCompressorNode so simultaneous
+     harmony never clips. The drone has its own gentle gain bucket. No drum beat. */
+  let ecRunning = false;
+  let ecGame = null;
+  let ecBus = null;
+  let ecSoloV = [];
+  let ecChordV = [];
+  let ecDroneV = [];
+  let ecLog = [];
+
+  function ecOut() {
+    if (ecBus && ecBus.context === audioCtx) return ecBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      ecBus = comp;
+    } catch (e) { ecBus = masterGain; }
+    return ecBus;
+  }
+  function ecFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function ecStopDrone() {
+    if (!audioCtx) { ecDroneV = []; return; }
+    ecFadeList(ecDroneV, audioCtx.currentTime, 0.25); ecDroneV = [];
+  }
+  function ecStopAll() {
+    if (!audioCtx) { ecSoloV = []; ecChordV = []; ecDroneV = []; return; }
+    const t = audioCtx.currentTime;
+    ecFadeList(ecSoloV, t); ecSoloV = [];
+    ecFadeList(ecChordV, t); ecChordV = [];
+    ecFadeList(ecDroneV, t, 0.12); ecDroneV = [];
+  }
+  function ecStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      if (bucket === "drone") {
+        gain.gain.linearRampToValueAtTime(vol, when + 0.25);
+        const end = when + Math.max(0.6, buf.duration);
+        gain.gain.setValueAtTime(vol, Math.max(when + 0.3, end - 0.5));
+        gain.gain.linearRampToValueAtTime(0.0001, end);
+      } else {
+        gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      }
+      src.connect(gain);
+      gain.connect(ecOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") ecSoloV = ecSoloV.filter((x) => x !== v);
+        else if (bucket === "drone") ecDroneV = ecDroneV.filter((x) => x !== v);
+        else ecChordV = ecChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") ecSoloV.push(v);
+      else if (bucket === "drone") ecDroneV.push(v);
+      else ecChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function ecPush(entry) {
+    ecLog.push(entry);
+    if (ecLog.length > 400) ecLog.splice(0, 200);
+  }
+  function ecOnSolo(deg) {
+    if (!ecRunning || !audioCtx) return;
+    if (!(deg >= 0 && deg <= 6)) return;
+    const when = audioCtx.currentTime + 0.005;
+    ecFadeList(ecSoloV, when); ecSoloV = [];
+    const id = FF_NOTES[deg];
+    ecStartVoice(id, when, 0.86, "solo");
+    ecPush({ type: "solo", id, at: +when.toFixed(4) });
+  }
+  function ecOnChord(degs, info) {
+    if (!ecRunning || !audioCtx || !degs || !degs.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    ecFadeList(ecChordV, when); ecChordV = [];
+    const list = degs.filter((d) => d >= 0 && d <= 6);
+    const n = list.length;
+    const perVol = n === 1 ? 0.8 : n === 2 ? 0.56 : n === 3 ? 0.42 : n === 4 ? 0.34 : 0.3;
+    const ids = list.map((d) => FF_NOTES[d]);
+    ids.forEach((id) => { ecStartVoice(id, when, perVol, "chord"); });
+    ecPush({ type: "chord", ids, chord: info ? info.name : "", kind: info ? info.kind : "", source: info ? info.source : "", count: ids.length, at: +when.toFixed(4) });
+  }
+  function ecOnDrone(degs) {
+    if (!ecRunning || !audioCtx || !degs || !degs.length) return;
+    const when = audioCtx.currentTime + 0.01;
+    ecFadeList(ecDroneV, when, 0.3); ecDroneV = [];
+    const ids = degs.filter((d) => d >= 0 && d <= 6).map((d) => FF_NOTES[d]);
+    ids.forEach((id) => { ecStartVoice(id, when, 0.16, "drone"); });
+    ecPush({ type: "drone", ids, at: +when.toFixed(4) });
+  }
+  function ecOnDroneStop() {
+    ecStopDrone();
+    ecPush({ type: "droneStop" });
+  }
+  function ecOnCheer() {
+    ecPush({ type: "cheer" });
+    const keys = Object.keys(lpVoices);
+    if (!keys.length || !audioCtx) return;
+    const buf = lpVoices[keys[Math.floor(Math.random() * keys.length)]];
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = CHEER_GAIN;
+      src.connect(gain); gain.connect(masterGain);
+      ffCheer = src;
+      src.start(audioCtx.currentTime + 0.25);
+    } catch (e) { /* ignore */ }
+  }
+  async function startEchoCavern() {
+    if (!window.EchoCavern) { console.error("EchoCavern missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+      await lpEnsure();
+      await Promise.race([lpVoiceLoad, new Promise((r) => setTimeout(r, 1500))]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ecLog = [];
+    ecStopAll();
+    ecRunning = true;
+    showScreen("echocavern");
+    if (!ecGame) ecGame = window.EchoCavern.create($("ec-canvas"), {
+      onSolo: ecOnSolo,
+      onChord: ecOnChord,
+      onDrone: ecOnDrone,
+      onDroneStop: ecOnDroneStop,
+      onCheer: ecOnCheer
+    });
+    ecGame.start();
+    ecGame.reset();
+    ecGame.resize();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+  }
+  function exitEchoCavern() {
+    if (!ecRunning) return;
+    guardMenuClicks();
+    ecRunning = false;
+    if (ecGame) ecGame.stop();
+    ecStopAll();
+    leaveBeat(false);
+    stopSound();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireEchoCavern() {
+    $("mode-echocavern").addEventListener("click", () => startEchoCavern());
+    const btn = $("echocavern-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitEchoCavern(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "echocavern" || !ecGame || e.repeat) return;
+      if (e.key === "Escape") exitEchoCavern();
+      else if (e.key >= "1" && e.key <= "7") { e.preventDefault(); ecGame.tapSpire(Number(e.key) - 1); }
+      else if (e.key === "j" || e.key === "J") { e.preventDefault(); ecGame.setMode("jazz"); }
+      else if (e.key === "t" || e.key === "T") { e.preventDefault(); ecGame.setMode("triad"); }
+      else if (e.key === "b" || e.key === "B") { e.preventDefault(); ecGame.toggleChoir(); }
+      else if (e.key === "d" || e.key === "D") { e.preventDefault(); ecGame.toggleDrone(); }
+      else if (e.key === " " || e.key === "p" || e.key === "P") { e.preventDefault(); ecGame.cascade(); }
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -9447,6 +9659,12 @@
     requestAnimationFrame(rwPv);
     window.addEventListener("resize", () => { clearTimeout(rwPv.t); rwPv.t = setTimeout(rwPv, 200); });
   }
+  if (window.EchoCavern) {
+    const ecv = $("preview-echocavern");
+    const ecPv = () => { try { window.EchoCavern.drawPreview(ecv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(ecPv);
+    window.addEventListener("resize", () => { clearTimeout(ecPv.t); ecPv.t = setTimeout(ecPv, 200); });
+  }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");
     const slPv = () => { try { window.MirrorLake.preview(slv); } catch (e) { /* preview only */ } };
@@ -9635,6 +9853,13 @@
     clayTowerMagic: () => (ctGame ? ctGame.magicChord() : null),
     clayTowerTopple: (dir) => (ctGame ? ctGame.topple(dir) : null),
     clayTowerSing: () => (ctGame ? ctGame.singTower() : null),
+    startEchoCavern: () => startEchoCavern(),
+    exitEchoCavern: () => exitEchoCavern(),
+    echoCavernState: () => ({ running: ecRunning, log: ecLog.slice(-200), game: ecGame ? ecGame.state() : null }),
+    echoCavernTap: (k) => (ecGame ? ecGame.tapSpire(k) : null),
+    echoCavernMode: (m) => (ecGame ? ecGame.setMode(m) : null),
+    echoCavernDrone: () => (ecGame ? ecGame.toggleDrone() : null),
+    echoCavernCascade: () => (ecGame ? ecGame.cascade() : null),
     startMirrorLake: () => startMirrorLake(),
     exitMirrorLake: () => exitMirrorLake(),
     mirrorLakeState: () => ({ running: slRunning, log: slLog.slice(-2000), game: slGame ? slGame.state() : null }),
