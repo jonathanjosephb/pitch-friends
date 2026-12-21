@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8g";
+  const APP_VERSION = "8h";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -120,7 +120,8 @@
     swanlake: $("screen-swanlake"),
     rosewindow: $("screen-rosewindow"),
     echocavern: $("screen-echocavern"),
-    lanternvoyage: $("screen-lanternvoyage")
+    lanternvoyage: $("screen-lanternvoyage"),
+    meadowbook: $("screen-meadowbook")
   };
 
   function later(ms, fn) {
@@ -1834,7 +1835,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -8659,6 +8660,208 @@
     });
   })();
 
+  /* ---------- Clover's Peek-a-Boo Meadow (38th mode) ----------
+     A cozy talking toddler peek-a-boo picture book across all 12 chromatic notes (js/meadowbook.js).
+     Warm spoken narration clips live in audio/meadow/<key>.m4a|mp3 (decoded via Web Audio just
+     like Pip's Paper Parade, with speechSynthesis fallback). All musical notes & chords use ONLY
+     jj's real C4..B4 chromatic recordings (SD_NOTES) routed through a shared compressor. No beat. */
+  let mbRunning = false;
+  let mbGame = null;
+  let mbBus = null;
+  let mbSoloV = [];
+  let mbChordV = [];
+  let mbVoices = {};
+  let mbVoicesLoading = null;
+  let mbSpeakingSrc = null;
+  let mbLog = [];
+
+  function mbOut() {
+    if (mbBus && mbBus.context === audioCtx) return mbBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      mbBus = comp;
+    } catch (e) { mbBus = masterGain; }
+    return mbBus;
+  }
+  function loadMeadowVoices() {
+    if (mbVoicesLoading) return mbVoicesLoading;
+    const keys = (window.MeadowBook && window.MeadowBook.VOICE_KEYS) || [];
+    mbVoicesLoading = Promise.all(keys.map(async (k) => {
+      try { mbVoices[k] = await decodeFromUrls(["audio/meadow/" + k + ".m4a", "audio/meadow/" + k + ".mp3"]); } catch (e) { /* fallback to speechSynthesis */ }
+    }));
+    return mbVoicesLoading;
+  }
+  function mbFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function mbStopSpeak() {
+    if (mbSpeakingSrc) {
+      try { mbSpeakingSrc.onended = null; mbSpeakingSrc.stop(); } catch (e) { /* ignore */ }
+      mbSpeakingSrc = null;
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function mbStopAll() {
+    mbStopSpeak();
+    if (!audioCtx) { mbSoloV = []; mbChordV = []; return; }
+    const t = audioCtx.currentTime;
+    mbFadeList(mbSoloV, t); mbSoloV = [];
+    mbFadeList(mbChordV, t); mbChordV = [];
+  }
+  function mbStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(mbOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") mbSoloV = mbSoloV.filter((x) => x !== v);
+        else mbChordV = mbChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") mbSoloV.push(v);
+      else mbChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function mbPush(entry) {
+    mbLog.push(entry);
+    if (mbLog.length > 400) mbLog.splice(0, 200);
+  }
+  function mbOnSolo(idx) {
+    if (!mbRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < SD_NOTES.length)) return;
+    const when = audioCtx.currentTime + 0.005;
+    mbFadeList(mbSoloV, when); mbSoloV = [];
+    const id = SD_NOTES[idx];
+    mbStartVoice(id, when, 0.88, "solo");
+    mbPush({ type: "solo", id, at: +when.toFixed(4) });
+  }
+  function mbOnChord(indices, info) {
+    if (!mbRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    mbFadeList(mbChordV, when); mbChordV = [];
+    const list = indices.filter((d) => d >= 0 && d < SD_NOTES.length);
+    const n = list.length;
+    const perVol = n === 1 ? 0.8 : n === 2 ? 0.56 : n === 3 ? 0.42 : n === 4 ? 0.34 : 0.3;
+    const ids = list.map((d) => SD_NOTES[d]);
+    ids.forEach((id) => { mbStartVoice(id, when, perVol, "chord"); });
+    mbPush({ type: "chord", ids, label: info && info.label || "", at: +when.toFixed(4) });
+  }
+  function mbOnSpeak(key, text) {
+    if (!mbRunning) return;
+    mbStopSpeak();
+    mbPush({ type: "speak", key, text });
+    const buf = mbVoices[key];
+    if (buf && audioCtx) {
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const g = audioCtx.createGain();
+        g.gain.value = 0.92;
+        src.connect(g);
+        g.connect(masterGain);
+        mbSpeakingSrc = src;
+        src.onended = () => { if (mbSpeakingSrc === src) mbSpeakingSrc = null; };
+        src.start(0);
+        return;
+      } catch (e) { /* fall through to speechSynthesis */ }
+    }
+    try {
+      if (window.speechSynthesis && text) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.95; u.pitch = 1.1;
+        window.speechSynthesis.speak(u);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  async function startMeadowBook() {
+    if (!window.MeadowBook) { console.error("MeadowBook missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadMeadowVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    mbStopAll();
+    mbLog = [];
+    mbRunning = true;
+    showScreen("meadowbook");
+    if (!mbGame) mbGame = window.MeadowBook.create($("mb-canvas"), {
+      onSolo: mbOnSolo,
+      onChord: mbOnChord,
+      onSpeak: mbOnSpeak,
+      onStopSpeak: mbStopSpeak
+    });
+    mbGame.start();
+  }
+
+  function exitMeadowBook() {
+    if (!mbRunning) return;
+    guardMenuClicks();
+    mbRunning = false;
+    if (mbGame) mbGame.stop();
+    mbStopAll();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+
+  (function wireMeadowBook() {
+    $("mode-meadowbook").addEventListener("click", () => startMeadowBook());
+    const btn = $("meadowbook-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitMeadowBook(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "meadowbook" || !mbGame || e.repeat) return;
+      if (e.key === "Escape") exitMeadowBook();
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -9827,6 +10030,12 @@
     requestAnimationFrame(lvPv);
     window.addEventListener("resize", () => { clearTimeout(lvPv.t); lvPv.t = setTimeout(lvPv, 200); });
   }
+  if (window.MeadowBook) {
+    const mbv = $("preview-meadowbook");
+    const mbPv = () => { try { window.MeadowBook.drawPreview(mbv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(mbPv);
+    window.addEventListener("resize", () => { clearTimeout(mbPv.t); mbPv.t = setTimeout(mbPv, 200); });
+  }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");
     const slPv = () => { try { window.MirrorLake.preview(slv); } catch (e) { /* preview only */ } };
@@ -10029,6 +10238,13 @@
     lanternVoyageSkip: () => (lvGame ? lvGame.skip() : null),
     lanternVoyagePlayNote: (k) => (lvGame ? lvGame.playNote(k) : null),
     lanternVoyageHarmMode: (m) => (lvGame ? lvGame.setHarmMode(m) : null),
+    startMeadowBook: () => startMeadowBook(),
+    exitMeadowBook: () => exitMeadowBook(),
+    meadowBookState: () => ({ running: mbRunning, log: mbLog.slice(-200), game: mbGame ? mbGame.state() : null }),
+    meadowBookOpen: () => (mbGame ? mbGame.openBook() : null),
+    meadowBookPage: (i) => (mbGame ? mbGame.openPage(i) : null),
+    meadowBookReveal: () => (mbGame ? mbGame.reveal() : null),
+    meadowBookTapProp: (i) => (mbGame ? mbGame.tapProp(i) : null),
     startMirrorLake: () => startMirrorLake(),
     exitMirrorLake: () => exitMirrorLake(),
     mirrorLakeState: () => ({ running: slRunning, log: slLog.slice(-2000), game: slGame ? slGame.state() : null }),
