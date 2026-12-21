@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8f";
+  const APP_VERSION = "8g";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -119,7 +119,8 @@
     claytower: $("screen-claytower"),
     swanlake: $("screen-swanlake"),
     rosewindow: $("screen-rosewindow"),
-    echocavern: $("screen-echocavern")
+    echocavern: $("screen-echocavern"),
+    lanternvoyage: $("screen-lanternvoyage")
   };
 
   function later(ms, fn) {
@@ -1833,7 +1834,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -8503,6 +8504,161 @@
     });
   })();
 
+  /* ---------- Lumi's Lantern Voyage (37th mode) ----------
+     12-note chromatic storybook airship & sky-lantern voyage (js/lanternvoyage.js).
+     Three Acts, 24 interactive stops + Grand Twelve-Lantern Symphony Finale.
+     Every solo note and Triad / Jazz 7th / Finale harmony chord is voiced strictly from
+     jj's real C4..B4 chromatic recordings (SD_NOTES) routed through a shared compressor.
+     Silent background beat. */
+  let lvRunning = false;
+  let lvGame = null;
+  let lvBus = null;
+  let lvSoloV = [];
+  let lvChordV = [];
+  let lvLog = [];
+
+  function lvOut() {
+    if (lvBus && lvBus.context === audioCtx) return lvBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      lvBus = comp;
+    } catch (e) { lvBus = masterGain; }
+    return lvBus;
+  }
+  function lvFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function lvStopAll() {
+    if (!audioCtx) { lvSoloV = []; lvChordV = []; return; }
+    const t = audioCtx.currentTime;
+    lvFadeList(lvSoloV, t); lvSoloV = [];
+    lvFadeList(lvChordV, t); lvChordV = [];
+  }
+  function lvStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(lvOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") lvSoloV = lvSoloV.filter((x) => x !== v);
+        else lvChordV = lvChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") lvSoloV.push(v);
+      else lvChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function lvPush(entry) {
+    lvLog.push(entry);
+    if (lvLog.length > 400) lvLog.splice(0, 200);
+  }
+  function lvOnSolo(idx) {
+    if (!lvRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < SD_NOTES.length)) return;
+    const when = audioCtx.currentTime + 0.005;
+    lvFadeList(lvSoloV, when); lvSoloV = [];
+    const id = SD_NOTES[idx];
+    lvStartVoice(id, when, 0.86, "solo");
+    lvPush({ type: "solo", id, at: +when.toFixed(4) });
+  }
+  function lvOnChord(indices, info) {
+    if (!lvRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    lvFadeList(lvChordV, when); lvChordV = [];
+    const list = indices.filter((d) => d >= 0 && d < SD_NOTES.length);
+    const n = list.length;
+    const perVol = n === 1 ? 0.8 : n === 2 ? 0.56 : n === 3 ? 0.42 : n === 4 ? 0.34 : 0.3;
+    const ids = list.map((d) => SD_NOTES[d]);
+    ids.forEach((id) => { lvStartVoice(id, when, perVol, "chord"); });
+    lvPush({ type: "chord", ids, mode: info && info.mode || "triad", label: info && info.label || "", at: +when.toFixed(4) });
+  }
+
+  async function startLanternVoyage() {
+    if (!window.LanternVoyage) { console.error("LanternVoyage missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    lvStopAll();
+    lvLog = [];
+    lvRunning = true;
+    showScreen("lanternvoyage");
+    if (!lvGame) lvGame = window.LanternVoyage.create($("lv-canvas"), {
+      onSolo: lvOnSolo,
+      onChord: lvOnChord
+    });
+    lvGame.start();
+  }
+
+  function exitLanternVoyage() {
+    if (!lvRunning) return;
+    guardMenuClicks();
+    lvRunning = false;
+    if (lvGame) lvGame.stop();
+    lvStopAll();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+
+  (function wireLanternVoyage() {
+    $("mode-lanternvoyage").addEventListener("click", () => startLanternVoyage());
+    const btn = $("lanternvoyage-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitLanternVoyage(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "lanternvoyage" || !lvGame || e.repeat) return;
+      if (e.key === "Escape") exitLanternVoyage();
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -9665,6 +9821,12 @@
     requestAnimationFrame(ecPv);
     window.addEventListener("resize", () => { clearTimeout(ecPv.t); ecPv.t = setTimeout(ecPv, 200); });
   }
+  if (window.LanternVoyage) {
+    const lvv = $("preview-lanternvoyage");
+    const lvPv = () => { try { window.LanternVoyage.drawPreview(lvv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(lvPv);
+    window.addEventListener("resize", () => { clearTimeout(lvPv.t); lvPv.t = setTimeout(lvPv, 200); });
+  }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");
     const slPv = () => { try { window.MirrorLake.preview(slv); } catch (e) { /* preview only */ } };
@@ -9860,6 +10022,13 @@
     echoCavernMode: (m) => (ecGame ? ecGame.setMode(m) : null),
     echoCavernDrone: () => (ecGame ? ecGame.toggleDrone() : null),
     echoCavernCascade: () => (ecGame ? ecGame.cascade() : null),
+    startLanternVoyage: () => startLanternVoyage(),
+    exitLanternVoyage: () => exitLanternVoyage(),
+    lanternVoyageState: () => ({ running: lvRunning, log: lvLog.slice(-200), game: lvGame ? lvGame.state() : null }),
+    lanternVoyageTrigger: () => (lvGame ? lvGame.trigger() : null),
+    lanternVoyageSkip: () => (lvGame ? lvGame.skip() : null),
+    lanternVoyagePlayNote: (k) => (lvGame ? lvGame.playNote(k) : null),
+    lanternVoyageHarmMode: (m) => (lvGame ? lvGame.setHarmMode(m) : null),
     startMirrorLake: () => startMirrorLake(),
     exitMirrorLake: () => exitMirrorLake(),
     mirrorLakeState: () => ({ running: slRunning, log: slLog.slice(-2000), game: slGame ? slGame.state() : null }),
