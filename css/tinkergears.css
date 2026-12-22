@@ -1,0 +1,31 @@
+/* ===== Tinker Gears (39th mode, v8i): sunlit wooden & brass clockwork gear-board (js/tinkergears.js) ===== */
+.screen.tinkergears {
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0;
+  background: #e9c487; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.screen.tinkergears.active { display: block; }
+.tg-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.tinkergears-exit {
+  color: #5a3414; background: rgba(255, 244, 218, 0.92);
+  border: 2px solid rgba(184, 132, 31, 0.75); opacity: 0.96;
+  box-shadow: 0 3px 10px rgba(92, 61, 40, 0.2);
+}
+
+.mode-card.mode-tinkergears {
+  position: relative; color: #4a2e12;
+  border: 3px solid #c99836; border-radius: 22px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 246, 214, 0.7), transparent 46%),
+    linear-gradient(180deg, #f6ddab 0%, #ecc98c 60%, #dcb26e 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 248, 226, 0.7), 0 10px 24px rgba(84, 56, 26, 0.24);
+}
+.mode-tinkergears .mode-title {
+  color: #6b3c1c; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.mode-tinkergears .mode-letters { color: #5c3d1e; }
+.tinkergears-preview {
+  display: block; height: 84px; background: rgba(255, 246, 222, 0.55);
+  border-radius: 12px; overflow: hidden; border: 1.5px solid rgba(184, 132, 31, 0.5);
+}
+.tinkergears-preview canvas { display: block; width: 100%; height: 100%; }

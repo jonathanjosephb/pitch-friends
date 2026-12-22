@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8h";
+  const APP_VERSION = "8i";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -121,7 +121,8 @@
     rosewindow: $("screen-rosewindow"),
     echocavern: $("screen-echocavern"),
     lanternvoyage: $("screen-lanternvoyage"),
-    meadowbook: $("screen-meadowbook")
+    meadowbook: $("screen-meadowbook"),
+    tinkergears: $("screen-tinkergears")
   };
 
   function later(ms, fn) {
@@ -1835,7 +1836,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -8862,6 +8863,200 @@
     });
   })();
 
+  /* ---------- Tinker Gears (39th mode, v8i) ----------
+     Sunlit Montessori wooden & brass clockwork gear-board (js/tinkergears.js).
+     Gear meshes, chord clusters, the crank arpeggio and the Wind-Up Brass Music Roll songs
+     (melody + diatonic chords) sound using ONLY jj's real C4..B4 recordings, routed through a
+     shared DynamicsCompressorNode with gentle per-voice gain so 2-5 simultaneous notes stay warm
+     and never clip. No drum beat (silent via SONG_BEAT_SCREENS). */
+  let tgRunning = false;
+  let tgGame = null;
+  let tgBus = null;
+  let tgNoteV = [];
+  let tgChordV = [];
+  let tgArpV = [];
+  let tgLog = [];
+
+  function tgOut() {
+    if (tgBus && tgBus.context === audioCtx) return tgBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      tgBus = comp;
+    } catch (e) { tgBus = masterGain; }
+    return tgBus;
+  }
+  function tgFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function tgStopAll() {
+    if (!audioCtx) { tgNoteV = []; tgChordV = []; tgArpV = []; return; }
+    const t = audioCtx.currentTime;
+    tgFadeList(tgNoteV, t); tgNoteV = [];
+    tgFadeList(tgChordV, t); tgChordV = [];
+    tgFadeList(tgArpV, t); tgArpV = [];
+  }
+  function tgStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(tgOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "note") tgNoteV = tgNoteV.filter((x) => x !== v);
+        else if (bucket === "arp") tgArpV = tgArpV.filter((x) => x !== v);
+        else tgChordV = tgChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "note") tgNoteV.push(v);
+      else if (bucket === "arp") tgArpV.push(v);
+      else tgChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function tgPush(entry) {
+    tgLog.push(entry);
+    if (tgLog.length > 400) tgLog.splice(0, 200);
+  }
+  function tgOnNote(deg, info) {
+    if (!tgRunning || !audioCtx) return;
+    if (!(deg >= 0 && deg <= 6)) return;
+    const when = audioCtx.currentTime + 0.005;
+    tgFadeList(tgNoteV, when); tgNoteV = [];
+    tgFadeList(tgChordV, when, 0.08); tgChordV = [];
+    const id = FF_NOTES[deg];
+    tgStartVoice(id, when, 0.86, "note");
+    tgPush({ type: "note", id, source: info ? info.source : "", at: +when.toFixed(4) });
+  }
+  function tgOnChord(degs, info) {
+    if (!tgRunning || !audioCtx || !degs || !degs.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    tgFadeList(tgNoteV, when, 0.06); tgNoteV = [];
+    tgFadeList(tgChordV, when, 0.08); tgChordV = [];
+    const list = degs.filter((d) => d >= 0 && d <= 6);
+    const n = list.length;
+    const perVol = n === 1 ? 0.8 : n === 2 ? 0.56 : n === 3 ? 0.42 : n === 4 ? 0.34 : 0.29;
+    const ids = list.map((d) => FF_NOTES[d]);
+    ids.forEach((id, i) => {
+      /* song melody note a touch louder so the tune sings over its chord */
+      const mel = info && typeof info.melody === "number" && list[i] === info.melody;
+      tgStartVoice(id, when, mel ? Math.min(0.8, perVol * 1.35) : perVol, "chord");
+    });
+    tgPush({ type: "chord", ids, chord: info ? info.name : "", kind: info ? info.kind : "", source: info ? info.source : "", melody: info && typeof info.melody === "number" ? FF_NOTES[info.melody] : "", count: ids.length, at: +when.toFixed(4) });
+  }
+  function tgOnArp(degs, info) {
+    if (!tgRunning || !audioCtx || !degs || !degs.length) return;
+    const t0 = audioCtx.currentTime + 0.005;
+    tgFadeList(tgArpV, t0, 0.04); tgArpV = [];
+    const list = degs.filter((d) => d >= 0 && d <= 6);
+    const ids = list.map((d) => FF_NOTES[d]);
+    ids.forEach((id, i) => { tgStartVoice(id, t0 + i * 0.13, 0.62, "arp"); });
+    tgPush({ type: "arp", ids, source: info ? info.source : "", at: +t0.toFixed(4) });
+  }
+  function tgOnStop() {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    tgFadeList(tgChordV, t, 0.15); tgChordV = [];
+    tgPush({ type: "stop" });
+  }
+  async function startTinkerGears() {
+    if (!window.TinkerGears) { console.error("TinkerGears missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    tgLog = [];
+    tgStopAll();
+    tgRunning = true;
+    showScreen("tinkergears");
+    if (!tgGame) tgGame = window.TinkerGears.create($("tg-canvas"), {
+      onNote: tgOnNote,
+      onChord: tgOnChord,
+      onArp: tgOnArp,
+      onStop: tgOnStop
+    });
+    tgGame.start();
+    tgGame.reset();
+    tgGame.resize();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+  }
+  function exitTinkerGears() {
+    if (!tgRunning) return;
+    guardMenuClicks();
+    tgRunning = false;
+    if (tgGame) tgGame.stop();
+    tgStopAll();
+    leaveBeat(false);
+    stopSound();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireTinkerGears() {
+    $("mode-tinkergears").addEventListener("click", () => startTinkerGears());
+    const btn = $("tinkergears-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitTinkerGears(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "tinkergears" || !tgGame || e.repeat) return;
+      if (e.key === "Escape") exitTinkerGears();
+      else if (e.key >= "1" && e.key <= "7") { e.preventDefault(); tgGame.tapGear(Number(e.key) - 1); }
+      else if (e.key === "m" || e.key === "M") { e.preventDefault(); tgGame.setMode("mesh"); }
+      else if (e.key === "c" || e.key === "C") { e.preventDefault(); tgGame.setMode("chords"); }
+      else if (e.key === "s" || e.key === "S") { e.preventDefault(); tgGame.setMode("songs"); }
+      else if (e.key === "j" || e.key === "J") { e.preventDefault(); tgGame.setChordKind("jazz"); }
+      else if (e.key === "t" || e.key === "T") { e.preventDefault(); tgGame.setChordKind("triad"); }
+      else if (e.key === "Backspace") { e.preventDefault(); tgGame.clear(); }
+      else if (e.key === " " || e.key === "p" || e.key === "P") { e.preventDefault(); if (tgGame.state().mode === "songs") tgGame.play(); else tgGame.crank(); }
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -10036,6 +10231,12 @@
     requestAnimationFrame(mbPv);
     window.addEventListener("resize", () => { clearTimeout(mbPv.t); mbPv.t = setTimeout(mbPv, 200); });
   }
+  if (window.TinkerGears) {
+    const tgv = $("preview-tinkergears");
+    const tgPv = () => { try { window.TinkerGears.drawPreview(tgv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(tgPv);
+    window.addEventListener("resize", () => { clearTimeout(tgPv.t); tgPv.t = setTimeout(tgPv, 200); });
+  }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");
     const slPv = () => { try { window.MirrorLake.preview(slv); } catch (e) { /* preview only */ } };
@@ -10245,6 +10446,9 @@
     meadowBookPage: (i) => (mbGame ? mbGame.openPage(i) : null),
     meadowBookReveal: () => (mbGame ? mbGame.reveal() : null),
     meadowBookTapProp: (i) => (mbGame ? mbGame.tapProp(i) : null),
+    tinkerGearsState: () => ({ running: tgRunning, log: tgLog.slice(-200), game: tgGame ? tgGame.state() : null }),
+    tinkerGearsTap: (k) => (tgGame ? tgGame.tapGear(k) : null),
+    tinkerGearsMode: (m) => (tgGame ? tgGame.setMode(m) : null),
     startMirrorLake: () => startMirrorLake(),
     exitMirrorLake: () => exitMirrorLake(),
     mirrorLakeState: () => ({ running: slRunning, log: slLog.slice(-2000), game: slGame ? slGame.state() : null }),
