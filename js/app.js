@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8i";
+  const APP_VERSION = "8j";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -122,7 +122,8 @@
     echocavern: $("screen-echocavern"),
     lanternvoyage: $("screen-lanternvoyage"),
     meadowbook: $("screen-meadowbook"),
-    tinkergears: $("screen-tinkergears")
+    tinkergears: $("screen-tinkergears"),
+    snowglobe: $("screen-snowglobe")
   };
 
   function later(ms, fn) {
@@ -1836,7 +1837,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -9057,6 +9058,183 @@
     });
   })();
 
+  /* ---------- Snowglobe Village (40th mode, v8j) ----------
+     Shakeable crystal glass snowglobe & miniature alpine village of 7 glowing cottages (js/snowglobe.js).
+     Cottage chords (Triad / Jazz 7th / Choir), snowstorm shake progressions, Milo's skating pond duet,
+     and the 4 wind-up brass key songs sound using ONLY jj's real C4..B4 recordings routed through a
+     shared DynamicsCompressorNode. No drum beat (silent via SONG_BEAT_SCREENS). */
+  let svRunning = false;
+  let svGame = null;
+  let svBus = null;
+  let svNoteV = [];
+  let svChordV = [];
+  let svLog = [];
+
+  function svOut() {
+    if (svBus && svBus.context === audioCtx) return svBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      svBus = comp;
+    } catch (e) { svBus = masterGain; }
+    return svBus;
+  }
+  function svFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function svStopAll() {
+    if (!audioCtx) { svNoteV = []; svChordV = []; return; }
+    const t = audioCtx.currentTime;
+    svFadeList(svNoteV, t); svNoteV = [];
+    svFadeList(svChordV, t); svChordV = [];
+  }
+  function svStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(svOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "note") svNoteV = svNoteV.filter((x) => x !== v);
+        else svChordV = svChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "note") svNoteV.push(v);
+      else svChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function svPush(entry) {
+    svLog.push(entry);
+    if (svLog.length > 400) svLog.splice(0, 200);
+  }
+  function svOnNote(deg, info) {
+    if (!svRunning || !audioCtx) return;
+    if (!(deg >= 0 && deg <= 6)) return;
+    const when = audioCtx.currentTime + 0.005;
+    svFadeList(svNoteV, when); svNoteV = [];
+    svFadeList(svChordV, when, 0.08); svChordV = [];
+    const id = FF_NOTES[deg];
+    svStartVoice(id, when, 0.86, "note");
+    svPush({ type: "note", id, source: info ? info.source : "", at: +when.toFixed(4) });
+  }
+  function svOnChord(degs, info) {
+    if (!svRunning || !audioCtx || !degs || !degs.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    svFadeList(svNoteV, when, 0.06); svNoteV = [];
+    svFadeList(svChordV, when, 0.08); svChordV = [];
+    const list = degs.filter((d) => d >= 0 && d <= 6);
+    const n = list.length;
+    const perVol = n === 1 ? 0.8 : n === 2 ? 0.56 : n === 3 ? 0.42 : n === 4 ? 0.34 : 0.29;
+    const ids = list.map((d) => FF_NOTES[d]);
+    ids.forEach((id, i) => {
+      const mel = info && typeof info.melody === "number" && list[i] === info.melody;
+      svStartVoice(id, when, mel ? Math.min(0.8, perVol * 1.35) : perVol, "chord");
+    });
+    svPush({ type: "chord", ids, chord: info ? info.name : "", kind: info ? info.kind : "", source: info ? info.source : "", melody: info && typeof info.melody === "number" ? FF_NOTES[info.melody] : "", count: ids.length, at: +when.toFixed(4) });
+  }
+  function svOnStop() {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    svFadeList(svChordV, t, 0.14); svChordV = [];
+    svPush({ type: "stop" });
+  }
+  async function startSnowglobe() {
+    if (!window.SnowglobeVillage) { console.error("SnowglobeVillage missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadAllAudio();
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    svLog = [];
+    svStopAll();
+    svRunning = true;
+    showScreen("snowglobe");
+    if (!svGame) svGame = window.SnowglobeVillage.create($("sg-canvas"), {
+      onNote: svOnNote,
+      onChord: svOnChord,
+      onStop: svOnStop
+    });
+    svGame.start();
+    svGame.reset();
+    svGame.resize();
+    startBeat(BEAT_PLAY);
+    resumeCtx();
+  }
+  function exitSnowglobe() {
+    if (!svRunning) return;
+    guardMenuClicks();
+    svRunning = false;
+    if (svGame) svGame.stop();
+    svStopAll();
+    leaveBeat(false);
+    stopSound();
+    beginAction();
+    updatePicker();
+    fillStartStats();
+    showScreen("start");
+  }
+  (function wireSnowglobe() {
+    $("mode-snowglobe").addEventListener("click", () => startSnowglobe());
+    const btn = $("snowglobe-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitSnowglobe(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "snowglobe" || !svGame || e.repeat) return;
+      if (e.key === "Escape") exitSnowglobe();
+      else if (e.key >= "1" && e.key <= "7") { e.preventDefault(); svGame.tapCottage(Number(e.key) - 1); }
+      else if (e.key === "s" || e.key === "S") { e.preventDefault(); svGame.shake(); }
+      else if (e.key === " " || e.key === "p" || e.key === "P") { e.preventDefault(); svGame.togglePlay(); }
+      else if (e.key === "n" || e.key === "N") { e.preventDefault(); svGame.nextSong(); }
+      else if (e.key === "t" || e.key === "T") { e.preventDefault(); svGame.setHarmMode("triad"); }
+      else if (e.key === "j" || e.key === "J") { e.preventDefault(); svGame.setHarmMode("jazz"); }
+      else if (e.key === "c" || e.key === "C") { e.preventDefault(); svGame.setHarmMode("choir"); }
+    });
+  })();
+
   /* ---------- Coral Chorus (29th mode) ----------
      Sunlit underwater coral reef songs with BOTH melody AND warm multi-note harmony chords using ONLY
      jj's real C4..B4 recordings (js/coralchorus.js draws the reef, Lulu the seahorse, melody pearls,
@@ -10237,6 +10415,12 @@
     requestAnimationFrame(tgPv);
     window.addEventListener("resize", () => { clearTimeout(tgPv.t); tgPv.t = setTimeout(tgPv, 200); });
   }
+  if (window.SnowglobeVillage) {
+    const sgv = $("preview-snowglobe");
+    const sgPv = () => { try { window.SnowglobeVillage.drawPreview(sgv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(sgPv);
+    window.addEventListener("resize", () => { clearTimeout(sgPv.t); sgPv.t = setTimeout(sgPv, 200); });
+  }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");
     const slPv = () => { try { window.MirrorLake.preview(slv); } catch (e) { /* preview only */ } };
@@ -10449,6 +10633,15 @@
     tinkerGearsState: () => ({ running: tgRunning, log: tgLog.slice(-200), game: tgGame ? tgGame.state() : null }),
     tinkerGearsTap: (k) => (tgGame ? tgGame.tapGear(k) : null),
     tinkerGearsMode: (m) => (tgGame ? tgGame.setMode(m) : null),
+    startSnowglobe: () => startSnowglobe(),
+    exitSnowglobe: () => exitSnowglobe(),
+    snowglobeState: () => ({ running: svRunning, log: svLog.slice(-200), game: svGame ? svGame.state() : null }),
+    snowglobeTap: (k) => (svGame ? svGame.tapCottage(k) : null),
+    snowglobeShake: () => (svGame ? svGame.shake() : null),
+    snowglobePlay: () => (svGame ? svGame.togglePlay() : null),
+    snowglobeNextSong: () => (svGame ? svGame.nextSong() : null),
+    snowglobeHarm: (m) => (svGame ? svGame.setHarmMode(m) : null),
+    snowglobeSky: () => (svGame ? svGame.cycleSky() : null),
     startMirrorLake: () => startMirrorLake(),
     exitMirrorLake: () => exitMirrorLake(),
     mirrorLakeState: () => ({ running: slRunning, log: slLog.slice(-2000), game: slGame ? slGame.state() : null }),
@@ -10476,9 +10669,9 @@
     startSwing: () => startSwing(),
     exitSwing: () => exitSwing(),
     swingState: () => ({ running: sgRunning, log: ffLog.slice(-60), game: sgGame ? sgGame.state() : null }),
-    swingDown: (x, y) => (sgGame ? sgGame.down(x, y) : null),
-    swingBob: (i) => (sgGame ? sgGame.bobPoint(i) : null),
-    swingPad: (i) => (sgGame ? sgGame.padPoint(i) : null),
+    swingDown: (x, y) => (svGame ? svGame.down(x, y) : null),
+    swingBob: (i) => (svGame ? svGame.bobPoint(i) : null),
+    swingPad: (i) => (svGame ? svGame.padPoint(i) : null),
     startMarbles: () => startMarbles(),
     exitMarbles: () => exitMarbles(),
     marblesState: () => ({ running: mrRunning, log: ffLog.slice(-60), game: mrGame ? mrGame.state() : null }),

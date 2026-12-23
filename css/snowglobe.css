@@ -1,0 +1,31 @@
+/* ===== Snowglobe Village (40th mode, v8j): shakeable glass snowglobe & winter village choir (js/snowglobe.js) ===== */
+.screen.snowglobe {
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0;
+  background: #0d1629; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.screen.snowglobe.active { display: block; }
+.sg-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.snowglobe-exit {
+  color: #fff6dc; background: rgba(24, 38, 68, 0.86);
+  border: 2px solid rgba(245, 206, 118, 0.72); opacity: 0.96;
+  box-shadow: 0 4px 14px rgba(5, 10, 24, 0.45);
+}
+
+.mode-card.mode-snowglobe {
+  position: relative; color: #f7f3e8;
+  border: 3px solid #d9b25f; border-radius: 22px;
+  background:
+    radial-gradient(circle at 22% 14%, rgba(160, 215, 255, 0.28), transparent 48%),
+    linear-gradient(180deg, #162748 0%, #1d3560 58%, #2a1d17 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 243, 210, 0.24), 0 10px 26px rgba(10, 18, 38, 0.36);
+}
+.mode-snowglobe .mode-title {
+  color: #ffe8a8; text-shadow: 0 1px 6px rgba(10, 18, 38, 0.65);
+}
+.mode-snowglobe .mode-letters { color: #d8e6f8; }
+.snowglobe-preview {
+  display: block; height: 84px; background: rgba(12, 22, 44, 0.55);
+  border-radius: 12px; overflow: hidden; border: 1.5px solid rgba(217, 178, 95, 0.52);
+}
+.snowglobe-preview canvas { display: block; width: 100%; height: 100%; }
