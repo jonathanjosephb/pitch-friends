@@ -1,0 +1,31 @@
+/* ===== The Midnight Star-Train (41st mode): illustrated talking peek-a-boo flipbook (js/startrain.js) ===== */
+.screen.startrain {
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0;
+  background: #0d1126; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.screen.startrain.active { display: block; }
+.st-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.startrain-exit {
+  color: #fce8b2; background: rgba(20, 25, 56, 0.86);
+  border: 2px solid rgba(244, 199, 98, 0.72); opacity: 0.96;
+  box-shadow: 0 4px 14px rgba(5, 8, 22, 0.55);
+}
+
+.mode-card.mode-startrain {
+  position: relative; color: #f9edd2;
+  border: 3px solid #e6b85c; border-radius: 22px;
+  background:
+    radial-gradient(circle at 80% 22%, rgba(255, 214, 118, 0.34), transparent 46%),
+    linear-gradient(180deg, #1b224a 0%, #131838 60%, #0d1129 100%);
+  box-shadow: inset 0 0 0 2px rgba(252, 222, 146, 0.32), 0 10px 26px rgba(8, 10, 28, 0.45);
+}
+.mode-startrain .mode-title {
+  color: #ffe39e; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+.mode-startrain .mode-letters { color: #e2daf0; }
+.startrain-preview {
+  display: block; height: 84px; background: rgba(12, 16, 40, 0.72);
+  border-radius: 12px; overflow: hidden; border: 1.5px solid rgba(230, 184, 92, 0.55);
+}
+.startrain-preview canvas { display: block; width: 100%; height: 100%; }

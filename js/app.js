@@ -123,7 +123,8 @@
     lanternvoyage: $("screen-lanternvoyage"),
     meadowbook: $("screen-meadowbook"),
     tinkergears: $("screen-tinkergears"),
-    snowglobe: $("screen-snowglobe")
+    snowglobe: $("screen-snowglobe"),
+    startrain: $("screen-startrain")
   };
 
   function later(ms, fn) {
@@ -1837,7 +1838,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -8864,6 +8865,206 @@
     });
   })();
 
+
+  /* ---------- The Midnight Star-Train (41st mode, v8k) ----------
+     An illuminated velvet-night gouache talking peek-a-boo flipbook across all 12 chromatic notes
+     (js/startrain.js). Warm AnaNeural spoken narration clips live in audio/startrain/<key>.m4a|mp3
+     with speechSynthesis fallback. All musical notes & harmonies use ONLY jj's real C4..B4 chromatic
+     recordings (SD_NOTES) routed through a shared DynamicsCompressorNode. No beat. */
+  let stRunning = false;
+  let stGame = null;
+  let stBus = null;
+  let stSoloV = [];
+  let stChordV = [];
+  let stVoices = {};
+  let stVoicesLoading = null;
+  let stSpeakingSrc = null;
+  let stLog = [];
+
+  function stOut() {
+    if (stBus && stBus.context === audioCtx) return stBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      stBus = comp;
+    } catch (e) { stBus = masterGain; }
+    return stBus;
+  }
+  function loadStarTrainVoices() {
+    if (stVoicesLoading) return stVoicesLoading;
+    const keys = (window.StarTrainBook && window.StarTrainBook.VOICE_KEYS) || [];
+    stVoicesLoading = Promise.all(keys.map(async (k) => {
+      try { stVoices[k] = await decodeFromUrls(["audio/startrain/" + k + ".m4a", "audio/startrain/" + k + ".mp3"]); } catch (e) { /* fallback to speechSynthesis */ }
+    }));
+    return stVoicesLoading;
+  }
+  function stFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function stStopSpeak() {
+    if (stSpeakingSrc) {
+      try { stSpeakingSrc.onended = null; stSpeakingSrc.stop(); } catch (e) { /* ignore */ }
+      stSpeakingSrc = null;
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function stStopAll() {
+    stStopSpeak();
+    if (!audioCtx) { stSoloV = []; stChordV = []; return; }
+    const t = audioCtx.currentTime;
+    stFadeList(stSoloV, t); stSoloV = [];
+    stFadeList(stChordV, t); stChordV = [];
+  }
+  function stStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(stOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") stSoloV = stSoloV.filter((x) => x !== v);
+        else stChordV = stChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") stSoloV.push(v);
+      else stChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function stPush(entry) {
+    stLog.push(entry);
+    if (stLog.length > 400) stLog.splice(0, 200);
+  }
+  function stOnSolo(idx) {
+    if (!stRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < SD_NOTES.length)) return;
+    const when = audioCtx.currentTime + 0.005;
+    stFadeList(stSoloV, when); stSoloV = [];
+    const id = SD_NOTES[idx];
+    stStartVoice(id, when, 0.88, "solo");
+    stPush({ type: "solo", id, at: +when.toFixed(4) });
+  }
+  function stOnChord(indices, info) {
+    if (!stRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    stFadeList(stChordV, when); stChordV = [];
+    const list = indices.filter((d) => d >= 0 && d < SD_NOTES.length);
+    const n = list.length;
+    const perVol = n === 1 ? 0.8 : n === 2 ? 0.56 : n === 3 ? 0.42 : n === 4 ? 0.34 : 0.3;
+    const ids = list.map((d) => SD_NOTES[d]);
+    ids.forEach((id) => stStartVoice(id, when, perVol, "chord"));
+    stPush({ type: "chord", ids, chord: info ? info.name : "", count: ids.length, at: +when.toFixed(4) });
+  }
+  function stOnSpeak(key, text) {
+    if (!stRunning) return;
+    stStopSpeak();
+    stPush({ type: "speak", key, text });
+    const buf = stVoices[key];
+    if (buf && audioCtx) {
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const g = audioCtx.createGain();
+        g.gain.value = 0.92;
+        src.connect(g);
+        g.connect(masterGain);
+        stSpeakingSrc = src;
+        src.onended = () => { if (stSpeakingSrc === src) stSpeakingSrc = null; };
+        src.start(0);
+        return;
+      } catch (e) { /* fall through to speechSynthesis */ }
+    }
+    try {
+      if (window.speechSynthesis && text) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.95; u.pitch = 1.1;
+        window.speechSynthesis.speak(u);
+      }
+    } catch (e) { /* ignore */ }
+  }
+  async function startStarTrain() {
+    if (!window.StarTrainBook) { console.error("StarTrainBook missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadStarTrainVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    stStopAll();
+    stLog = [];
+    stRunning = true;
+    showScreen("startrain");
+    if (!stGame) stGame = window.StarTrainBook.create($("st-canvas"), {
+      onSolo: stOnSolo,
+      onChord: stOnChord,
+      onSpeak: stOnSpeak,
+      onStopSpeak: stStopSpeak
+    });
+    stGame.start();
+  }
+  function exitStarTrain() {
+    if (!stRunning) return;
+    guardMenuClicks();
+    stRunning = false;
+    if (stGame) stGame.stop();
+    stStopAll();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+  (function wireStarTrain() {
+    $("mode-startrain").addEventListener("click", () => startStarTrain());
+    const btn = $("startrain-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitStarTrain(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "startrain" || !stGame || e.repeat) return;
+      if (e.key === "Escape") exitStarTrain();
+    });
+  })();
+
   /* ---------- Tinker Gears (39th mode, v8i) ----------
      Sunlit Montessori wooden & brass clockwork gear-board (js/tinkergears.js).
      Gear meshes, chord clusters, the crank arpeggio and the Wind-Up Brass Music Roll songs
@@ -10421,6 +10622,12 @@
     requestAnimationFrame(sgPv);
     window.addEventListener("resize", () => { clearTimeout(sgPv.t); sgPv.t = setTimeout(sgPv, 200); });
   }
+  if (window.StarTrainBook) {
+    const stv = $("preview-startrain");
+    const stPv = () => { try { window.StarTrainBook.drawPreview(stv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(stPv);
+    window.addEventListener("resize", () => { clearTimeout(stPv.t); stPv.t = setTimeout(stPv, 200); });
+  }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");
     const slPv = () => { try { window.MirrorLake.preview(slv); } catch (e) { /* preview only */ } };
@@ -10642,6 +10849,13 @@
     snowglobeNextSong: () => (svGame ? svGame.nextSong() : null),
     snowglobeHarm: (m) => (svGame ? svGame.setHarmMode(m) : null),
     snowglobeSky: () => (svGame ? svGame.cycleSky() : null),
+    startStarTrain: () => startStarTrain(),
+    exitStarTrain: () => exitStarTrain(),
+    starTrainState: () => ({ running: stRunning, log: stLog.slice(-200), game: stGame ? stGame.getState() : null }),
+    starTrainTurnTo: (p, inst) => (stGame ? stGame.turnTo(p, inst) : null),
+    starTrainTapSpot: () => (stGame ? stGame.tapSpot() : null),
+    starTrainTapProp: (i) => (stGame ? stGame.tapProp(i) : null),
+    starTrainRingAll: () => (stGame ? stGame.ringAll() : null),
     startMirrorLake: () => startMirrorLake(),
     exitMirrorLake: () => exitMirrorLake(),
     mirrorLakeState: () => ({ running: slRunning, log: slLog.slice(-2000), game: slGame ? slGame.state() : null }),
