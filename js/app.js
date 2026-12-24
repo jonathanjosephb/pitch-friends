@@ -124,7 +124,8 @@
     meadowbook: $("screen-meadowbook"),
     tinkergears: $("screen-tinkergears"),
     snowglobe: $("screen-snowglobe"),
-    startrain: $("screen-startrain")
+    startrain: $("screen-startrain"),
+    danceparty: $("screen-danceparty")
   };
 
   function later(ms, fn) {
@@ -1838,7 +1839,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -9141,6 +9142,195 @@
      (js/startrain.js). Warm AnaNeural spoken narration clips live in audio/startrain/<key>.m4a|mp3
      with speechSynthesis fallback. All musical notes & harmonies use ONLY jj's real C4..B4 chromatic
      recordings (SD_NOTES) routed through a shared DynamicsCompressorNode. No beat. */
+  /* ===== Mode 42: Disco Paws Dance Party =====
+     Big 12-dancer interactive ballroom across all 12 chromatic notes (js/danceparty.js).
+     Warm AnaNeural spoken clips live in audio/danceparty/<key>.m4a|mp3 with speechSynthesis
+     fallback. All musical notes & chords use ONLY jj's real C4..B4 recordings (SD_NOTES)
+     routed through a shared DynamicsCompressorNode. No drum beat (SONG_BEAT_SCREENS). */
+  let dpRunning = false;
+  let dpGame = null;
+  let dpBus = null;
+  let dpSoloV = [];
+  let dpChordV = [];
+  let dpVoices = {};
+  let dpVoicesLoading = null;
+  let dpSpeakingSrc = null;
+
+  function dpOut() {
+    if (dpBus && dpBus.context === audioCtx) return dpBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      dpBus = comp;
+    } catch (e) { dpBus = masterGain; }
+    return dpBus;
+  }
+  function loadDancePartyVoices() {
+    if (dpVoicesLoading) return dpVoicesLoading;
+    const keys = (window.DiscoPawsDance && window.DiscoPawsDance.VOICE_KEYS) || [];
+    dpVoicesLoading = Promise.all(keys.map(async (k) => {
+      try { dpVoices[k] = await decodeFromUrls(["audio/danceparty/" + k + ".m4a", "audio/danceparty/" + k + ".mp3"]); } catch (e) { /* fallback to speechSynthesis */ }
+    }));
+    return dpVoicesLoading;
+  }
+  function dpFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* already stopped */ }
+    });
+  }
+  function dpStopSpeak() {
+    if (dpSpeakingSrc) {
+      try { dpSpeakingSrc.onended = null; dpSpeakingSrc.stop(); } catch (e) { /* ignore */ }
+      dpSpeakingSrc = null;
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function dpStopAll() {
+    dpStopSpeak();
+    if (!audioCtx) { dpSoloV = []; dpChordV = []; return; }
+    const t = audioCtx.currentTime;
+    dpFadeList(dpSoloV, t); dpSoloV = [];
+    dpFadeList(dpChordV, t); dpChordV = [];
+  }
+  function dpStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(dpOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") dpSoloV = dpSoloV.filter((x) => x !== v);
+        else dpChordV = dpChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") dpSoloV.push(v);
+      else dpChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function dpOnSolo(idx) {
+    if (!dpRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < SD_NOTES.length)) return;
+    const when = audioCtx.currentTime + 0.005;
+    dpFadeList(dpSoloV, when); dpSoloV = [];
+    dpStartVoice(SD_NOTES[idx], when, 0.88, "solo");
+  }
+  function dpOnChord(indices) {
+    if (!dpRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    dpFadeList(dpChordV, when); dpChordV = [];
+    const list = indices.filter((d) => d >= 0 && d < SD_NOTES.length);
+    const n = list.length;
+    const perVol = n === 1 ? 0.8 : n === 2 ? 0.56 : n === 3 ? 0.42 : n === 4 ? 0.34 : 0.3;
+    list.forEach((d) => dpStartVoice(SD_NOTES[d], when, perVol, "chord"));
+  }
+  function dpOnSpeak(key, text) {
+    if (!dpRunning) return;
+    dpStopSpeak();
+    const buf = dpVoices[key];
+    if (buf && audioCtx) {
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const g = audioCtx.createGain();
+        g.gain.value = 0.92;
+        src.connect(g);
+        g.connect(masterGain);
+        dpSpeakingSrc = src;
+        src.onended = () => { if (dpSpeakingSrc === src) dpSpeakingSrc = null; };
+        src.start(0);
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    try {
+      if (window.speechSynthesis && text) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.95; u.pitch = 1.1;
+        window.speechSynthesis.speak(u);
+      }
+    } catch (e) { /* ignore */ }
+  }
+  async function startDanceParty() {
+    if (!window.DiscoPawsDance) { console.error("DiscoPawsDance missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadDancePartyVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    dpStopAll();
+    dpRunning = true;
+    showScreen("danceparty");
+    if (!dpGame) dpGame = window.DiscoPawsDance.create($("dp-canvas"), {
+      onSolo: dpOnSolo,
+      onChord: dpOnChord,
+      onSpeak: dpOnSpeak
+    });
+    window.__dpGame = dpGame;
+    dpGame.start();
+  }
+  function exitDanceParty() {
+    if (!dpRunning) return;
+    guardMenuClicks();
+    dpRunning = false;
+    if (dpGame) dpGame.stop();
+    dpStopAll();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+  (function wireDanceParty() {
+    $("mode-danceparty").addEventListener("click", () => startDanceParty());
+    const btn = $("danceparty-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitDanceParty(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "danceparty" || !dpGame || e.repeat) return;
+      if (e.key === "Escape") exitDanceParty();
+      else if (e.key >= "1" && e.key <= "6") dpGame.triggerTroupe(parseInt(e.key, 10) - 1);
+    });
+  })();
+
   let stRunning = false;
   let stGame = null;
   let stBus = null;
@@ -10897,6 +11087,12 @@
     const stPv = () => { try { window.StarTrainBook.drawPreview(stv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(stPv);
     window.addEventListener("resize", () => { clearTimeout(stPv.t); stPv.t = setTimeout(stPv, 200); });
+  }
+  if (window.DiscoPawsDance) {
+    const dpv = $("preview-danceparty");
+    const dpPv = () => { try { window.DiscoPawsDance.drawPreview(dpv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(dpPv);
+    window.addEventListener("resize", () => { clearTimeout(dpPv.t); dpPv.t = setTimeout(dpPv, 200); });
   }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");

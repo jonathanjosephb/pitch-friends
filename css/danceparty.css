@@ -1,0 +1,32 @@
+/* ===== Disco Paws Dance Party (42nd mode): big 12-dancer interactive dance hall (js/danceparty.js) ===== */
+.screen.danceparty {
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0;
+  background: #140b2e; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.screen.danceparty.active { display: block; }
+.dp-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.danceparty-exit {
+  color: #fff2b8; background: rgba(28, 14, 62, 0.86);
+  border: 2px solid rgba(255, 198, 92, 0.78); opacity: 0.96;
+  box-shadow: 0 4px 14px rgba(10, 4, 28, 0.55);
+}
+
+.mode-card.mode-danceparty {
+  position: relative; color: #fff6e8;
+  border: 3px solid #ff70c8; border-radius: 22px;
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255, 222, 92, 0.34), transparent 44%),
+    radial-gradient(circle at 82% 24%, rgba(108, 228, 255, 0.32), transparent 48%),
+    linear-gradient(165deg, #351463 0%, #24104d 55%, #160a34 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 180, 232, 0.32), 0 10px 26px rgba(18, 6, 44, 0.48);
+}
+.mode-danceparty .mode-title {
+  color: #ffe88a; text-shadow: 0 2px 8px rgba(255, 76, 178, 0.55);
+}
+.mode-danceparty .mode-letters { color: #f1e4ff; }
+.danceparty-preview {
+  display: block; height: 84px; background: rgba(18, 8, 44, 0.78);
+  border-radius: 12px; overflow: hidden; border: 1.5px solid rgba(255, 138, 214, 0.6);
+}
+.danceparty-preview canvas { display: block; width: 100%; height: 100%; }
