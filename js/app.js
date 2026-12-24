@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8m";
+  const APP_VERSION = "8o";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -3181,6 +3181,7 @@
   const MV_PANELS = MV_SCENES.length + 2;
   const MV_PAN_MS = 950;
   const MV_REVEAL_MS = 640;
+  const MV_TELL_PAUSE_MS = 450;
   const MV_GAP_MS = 240;
   const MV_IDLE_MS = 9000;
   const MV_SCALE_MS = 560;
@@ -3207,6 +3208,7 @@
   let mvTimers = [];
   let mvIdleTimer = 0;
   let mvLastLine = "open-1";
+  let mvTellStep = -1;     /* scene whose reveal line is being told while still on that page (-1 = none) */
   let mvW = 0;
   let mvActiveChord = null;
 
@@ -3616,6 +3618,7 @@
     mvStep = step;
     mvWaiting = false;
     mvRevealing = false;
+    mvTellStep = -1;
     mvUpdateNav();
     const panel = step + 1;
     document.querySelectorAll("#mv-mid .mv-panel.waiting").forEach((p) => p.classList.remove("waiting"));
@@ -3670,8 +3673,16 @@
       if (hero) hero.classList.add("gone");
       if (mvFound.indexOf(step) < 0) mvFound.push(step);
       $("mv-train").innerHTML = mvTrainHtml(true);
-      mvSay(sc.say);
-      mvGo(step + 1);
+      /* Stay on this page while the friend talks, so the reveal text is shown on the
+         slide it belongs to; pan on to the next page only after the line has finished. */
+      mvTellStep = step;
+      mvSay({ key: sc.say, after: () => {
+        mvLater(MV_TELL_PAUSE_MS, () => {
+          if (!mvRunning || mvStep !== step || mvTellStep !== step) return;
+          mvTellStep = -1;
+          mvGo(step + 1);
+        });
+      } });
     });
   }
   function mvEnding() {
@@ -3742,6 +3753,9 @@
     if (mvEnded) { mvRestart(); return; }
     if (mvStep < 0) { mvQueue = []; mvStopSpeech(false); mvBubble(null); mvGo(0); return; }
     if (mvWaiting) { mvReveal(); return; }
+    if (mvTellStep >= 0 && mvTellStep === mvStep) { /* skip the friend's line: go straight to the next page */
+      mvTellStep = -1; mvClearAll(); mvQueue = []; mvStopSpeech(false); mvBubble(null); mvGo(mvStep + 1); return;
+    }
     if (mvStep < MV_SCENES.length && !mvRevealing) { mvWaiting = true; mvReveal(); return; }
     if (mvStep >= MV_SCENES.length) {
       mvClearAll(); mvQueue = []; mvStopSpeech(false); mvBubble(null); mvCurtainClose();
@@ -3798,6 +3812,7 @@
     mvStep = -1;
     mvWaiting = false;
     mvRevealing = false;
+    mvTellStep = -1;
     mvEnded = false;
     mvFound = [];
     const st = $("mv-stage");
