@@ -308,3 +308,168 @@
   .mv-bubble { top: calc(var(--val) + 8px); font-size: clamp(1rem, 5vh, 1.4rem); }
   .mv-title { top: 46%; }
 }
+
+/* ===== 20-page expansion: 8 new sky palettes, compact page nav, harmony pill, props ===== */
+.mv-sky.coral    { background: linear-gradient(180deg, #5cc6cf 0%, #9ee2dc 55%, #f3ecd4 100%); }
+.mv-sky.bamboo   { background: linear-gradient(180deg, #8ec4a8 0%, #cce5cf 56%, #f1eed8 100%); }
+.mv-sky.desert   { background: linear-gradient(180deg, #e89c6b 0%, #f5c690 56%, #f7e6c4 100%); }
+.mv-sky.arctic   { background: linear-gradient(180deg, #2d4c7a 0%, #5294a8 52%, #bfe5eb 100%); }
+.mv-sky.tropics  { background: linear-gradient(180deg, #58b896 0%, #9fe0a6 56%, #f2ecc9 100%); }
+.mv-sky.rain     { background: linear-gradient(180deg, #7e96b8 0%, #b3c7dc 58%, #e2ebf0 100%); }
+.mv-sky.cloud    { background: linear-gradient(180deg, #b8a8de 0%, #f2c8d8 55%, #fff2dc 100%); }
+.mv-sky.twilight { background: linear-gradient(180deg, #2b235c 0%, #6b4585 55%, #c77b8a 100%); }
+
+.mv-stage[data-sky="coral"] .mv-sky.coral,
+.mv-stage[data-sky="bamboo"] .mv-sky.bamboo,
+.mv-stage[data-sky="desert"] .mv-sky.desert,
+.mv-stage[data-sky="arctic"] .mv-sky.arctic,
+.mv-stage[data-sky="tropics"] .mv-sky.tropics,
+.mv-stage[data-sky="rain"] .mv-sky.rain,
+.mv-stage[data-sky="cloud"] .mv-sky.cloud,
+.mv-stage[data-sky="twilight"] .mv-sky.twilight { opacity: 1; }
+.mv-stage[data-sky="twilight"] .mv-sky.night,
+.mv-stage[data-sky="arctic"] .mv-sky.night { opacity: 0.45; }
+.mv-stage[data-sky="twilight"] .mv-sun,
+.mv-stage[data-sky="arctic"] .mv-sun,
+.mv-stage[data-sky="rain"] .mv-sun { opacity: 0.25; }
+.mv-stage[data-sky="twilight"] .mv-tint { opacity: 0.34; }
+.mv-stage[data-sky="arctic"] .mv-tint { opacity: 0.14; }
+.mv-stage[data-sky="rain"] .mv-tint { opacity: 0.08; }
+
+/* compact page counter + prev/next + slim progress bar (clean on 390px iPhone) */
+.mv-nav {
+  position: absolute;
+  top: calc(var(--val) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.mv-stage.open .mv-nav { opacity: 1; }
+.mv-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff9eb;
+  color: #3a2622;
+  border: 2.5px solid #8a5a3c;
+  border-radius: 999px;
+  padding: 2px 5px;
+  box-shadow: 2px 3px 0 rgba(64, 34, 14, 0.3);
+  pointer-events: auto;
+}
+.mv-nav-btn {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: #f2dfb8;
+  color: #3a2622;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+.mv-nav-btn:active { transform: scale(0.92); background: #e8c98a; }
+.mv-nav-btn:disabled { opacity: 0.35; pointer-events: none; }
+.mv-page-num {
+  min-width: 58px;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #3a2622;
+  white-space: nowrap;
+}
+.mv-prog {
+  width: 140px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(58, 38, 34, 0.22);
+  overflow: hidden;
+  border: 1px solid rgba(255, 249, 235, 0.7);
+}
+.mv-prog-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #e8743b, #f2c230, #5fa35a);
+  transition: width 0.35s ease;
+}
+
+/* push speech bubble just below the compact nav pill */
+.mv-bubble { top: calc(var(--val) + 56px); }
+
+/* harmony chord ticket pill (tappable to replay the chord) */
+.mv-chord-pill {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--lip) + var(--cw) * 1.18 + 10px);
+  transform: translateX(-50%) translateY(10px) scale(0.92);
+  z-index: 13;
+  background: #fff6dc;
+  color: #3a2622;
+  border: 2.5px solid #c98628;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: clamp(0.8rem, 3.2vw, 0.96rem);
+  font-weight: 800;
+  box-shadow: 3px 4px 0 rgba(64, 34, 14, 0.28);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.3, 1.4, 0.5, 1);
+  white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mv-chord-pill.on {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.mv-chord-pill:active { transform: translateX(-50%) scale(0.95); }
+
+/* interactive secondary props inside sets */
+.mv-prop {
+  cursor: pointer;
+  pointer-events: auto;
+  transform-origin: center;
+  transition: transform 0.2s ease;
+}
+.mv-prop.chime { animation: mvpropchime 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes mvpropchime {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.22) rotate(-8deg); }
+  70% { transform: scale(0.96) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* wider ensemble puppets (3- and 4-animal harmony choirs) */
+.mv-hero.mv-ensemble { aspect-ratio: 1.6 / 1; }
+.mv-car.mv-chord-car { width: calc(var(--cw) * 1.15); }
+.mv-train-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: #fff6dc;
+  color: #3a2622;
+  border: 2px solid #8a5a3c;
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 rgba(64, 34, 14, 0.28);
+  align-self: center;
+  white-space: nowrap;
+}

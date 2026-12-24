@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8j";
+  const APP_VERSION = "8m";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -3109,22 +3109,42 @@
 
 
   /* ---------- Pip's Paper Parade: an interactive cut-paper puppet movie ----------
-     Ninth mode. Pip rides a little paper train across a toy-theater diorama. Seven scenes,
-     one per natural note in order C D E F G A B, plus an opening and an ending. In each scene
-     Pip (a kid voice) sets up the moment, the child taps (anywhere counts), jj's note plays at
-     once, the friend pops out, hops into its own train car, says a short line, and the camera
-     pans straight on to the next scene. Friends riding the train always play their note when
-     tapped. Dialogue never sounds over a note: a note cuts the line and the line is said again
-     after the note rings out. Lines live in audio/movie/<key>.m4a|mp3 (swap in real recordings
-     with the same file names). */
+     Ninth mode (expanded to 27 interactive pages + opening + finale = 29 panels).
+     Keeps all 7 original pages intact, plus 20 brand-new animal & harmony pages covering
+     all 12 chromatic notes (jj's real C4..B4 recordings through a shared DynamicsCompressorNode),
+     8 multi-animal chord/harmony ensemble pages, tappable secondary props, compact 27-page
+     navigation, and Clover's Peek-a-Boo Meadow voice (en-US-AnaNeural) with speechSynthesis fallback. */
   const MV_SCENES = [
-    { id: "C4", ask: "c-ask", say: "c-bear", sky: "day", hx: "31%", hb: "0%", hw: "38%" },
-    { id: "D4", ask: "d-ask", say: "d-duck", sky: "day", hx: "33%", hb: "4%", hw: "34%" },
-    { id: "E4", ask: "e-ask", say: "e-owl", sky: "day", hx: "38%", hb: "22%", hw: "25%" },
-    { id: "F4", ask: "f-ask", say: "f-butterfly", sky: "gold", hx: "33%", hb: "58%", hw: "34%" },
-    { id: "G4", ask: "g-ask", say: "g-mouse", sky: "gold", hx: "36%", hb: "0%", hw: "28%" },
-    { id: "A4", ask: "a-ask", say: "a-whale", sky: "dusk", hx: "20%", hb: "6%", hw: "58%" },
-    { id: "B4", ask: "b-ask", say: "b-star", sky: "night", hx: "33%", hb: "58%", hw: "34%" }
+    /* Original 7 pages (kept 100% intact) */
+    { id: "C4",  hero: "bear",      set: "cave",   ask: "c-ask",   say: "c-bear",      sky: "day",      hx: "31%", hb: "0%",  hw: "38%", chord: ["C4", "E4", "G4"],             chordLabel: "C Major · C–E–G (1–3–5)" },
+    { id: "D4",  hero: "duck",      set: "pond",   ask: "d-ask",   say: "d-duck",      sky: "day",      hx: "33%", hb: "4%",  hw: "34%", chord: ["D4", "F4", "A4"],             chordLabel: "D Minor · D–F–A (1–♭3–5)" },
+    { id: "E4",  hero: "owl",       set: "tree",   ask: "e-ask",   say: "e-owl",       sky: "day",      hx: "38%", hb: "22%", hw: "25%", chord: ["E4", "G4", "B4"],             chordLabel: "E Minor · E–G–B (1–♭3–5)" },
+    { id: "F4",  hero: "butterfly", set: "flower", ask: "f-ask",   say: "f-butterfly", sky: "gold",     hx: "33%", hb: "58%", hw: "34%", chord: ["F4", "A4", "C4"],             chordLabel: "F Major · F–A–C (1–3–5)" },
+    { id: "G4",  hero: "mouse",     set: "house",   ask: "g-ask",   say: "g-mouse",     sky: "gold",     hx: "36%", hb: "0%",  hw: "28%", chord: ["G4", "B4", "D4"],             chordLabel: "G Major · G–B–D (1–3–5)" },
+    { id: "A4",  hero: "whale",     set: "sea",    ask: "a-ask",   say: "a-whale",     sky: "dusk",     hx: "20%", hb: "6%",  hw: "58%", chord: ["A4", "C4", "E4"],             chordLabel: "A Minor · A–C–E (1–♭3–5)" },
+    { id: "B4",  hero: "star",      set: "sky",    ask: "b-ask",   say: "b-star",      sky: "night",    hx: "33%", hb: "58%", hw: "34%", chord: ["G4", "B4", "D4", "F4"],       chordLabel: "G7 · G–B–D–F (1–3–5–♭7)" },
+
+    /* 20 Brand-New Pages (Pages 8–27): all 12 chromatic notes, 30+ new animals, 8 harmony ensembles */
+    { id: "Cs4", hero: "octopus",         set: "shell",        ask: "p08-ask", say: "p08-say", sky: "coral",    hx: "31%", hb: "16%", hw: "38%", chord: ["Cs4", "F4", "Gs4"],           chordLabel: "D♭ Major · D♭–F–A♭ (1–3–5)" },
+    { id: "Ds4", hero: "redpanda",        set: "bamboo",       ask: "p09-ask", say: "p09-say", sky: "bamboo",   hx: "32%", hb: "14%", hw: "36%", chord: ["Ds4", "G4", "As4"],           chordLabel: "E♭ Major · E♭–G–B♭ (1–3–5)" },
+    { id: "C4",  hero: "trio_birds",      set: "bananaleaf",   ask: "p10-ask", say: "p10-say", sky: "tropics",  hx: "18%", hb: "18%", hw: "64%", chord: ["C4", "E4", "G4"],             chordLabel: "C Major · C–E–G (1–3–5)",      isHarmony: true },
+    { id: "Fs4", hero: "narwhal",         set: "iceberg",      ask: "p11-ask", say: "p11-say", sky: "arctic",   hx: "27%", hb: "12%", hw: "46%", chord: ["Fs4", "As4", "Cs4"],          chordLabel: "G♭ Major · G♭–B♭–D♭ (1–3–5)" },
+    { id: "Gs4", hero: "chameleon",       set: "cactus",       ask: "p12-ask", say: "p12-say", sky: "desert",   hx: "31%", hb: "24%", hw: "38%", chord: ["Gs4", "C4", "Ds4"],           chordLabel: "A♭ Major · A♭–C–E♭ (1–3–5)" },
+    { id: "A4",  hero: "trio_arctic",     set: "snowdrift",    ask: "p13-ask", say: "p13-say", sky: "arctic",   hx: "18%", hb: "16%", hw: "64%", chord: ["A4", "C4", "E4"],             chordLabel: "A Minor · A–C–E (1–♭3–5)",     isHarmony: true },
+    { id: "As4", hero: "capybara",        set: "lilypad",      ask: "p14-ask", say: "p14-say", sky: "day",      hx: "30%", hb: "14%", hw: "40%", chord: ["As4", "D4", "F4"],            chordLabel: "B♭ Major · B♭–D–F (1–3–5)" },
+    { id: "C4",  hero: "hedgehog",        set: "umbrella",     ask: "p15-ask", say: "p15-say", sky: "rain",     hx: "32%", hb: "6%",  hw: "36%", chord: ["C4", "E4", "G4"],             chordLabel: "C Major · C–E–G (1–3–5)" },
+    { id: "F4",  hero: "quartet_birds",   set: "lantern",      ask: "p16-ask", say: "p16-say", sky: "gold",     hx: "14%", hb: "22%", hw: "72%", chord: ["F4", "A4", "C4", "E4"],       chordLabel: "F Maj7 · F–A–C–E (1–3–5–7)",   isHarmony: true },
+    { id: "D4",  hero: "alpaca",          set: "canyon",       ask: "p17-ask", say: "p17-say", sky: "desert",   hx: "32%", hb: "10%", hw: "36%", chord: ["D4", "F4", "A4"],             chordLabel: "D Minor · D–F–A (1–♭3–5)" },
+    { id: "E4",  hero: "sloth",           set: "vines",        ask: "p18-ask", say: "p18-say", sky: "tropics",  hx: "31%", hb: "34%", hw: "38%", chord: ["E4", "G4", "B4"],             chordLabel: "E Minor · E–G–B (1–♭3–5)" },
+    { id: "Ds4", hero: "trio_oz",         set: "hollowlog",    ask: "p19-ask", say: "p19-say", sky: "bamboo",   hx: "18%", hb: "16%", hw: "64%", chord: ["Ds4", "G4", "As4"],           chordLabel: "E♭ Major · E♭–G–B♭ (1–3–5)",   isHarmony: true },
+    { id: "F4",  hero: "snowyowl",        set: "snowpine",     ask: "p20-ask", say: "p20-say", sky: "arctic",   hx: "32%", hb: "26%", hw: "36%", chord: ["F4", "A4", "C4"],             chordLabel: "F Major · F–A–C (1–3–5)" },
+    { id: "G4",  hero: "pangolin",        set: "toadstool",    ask: "p21-ask", say: "p21-say", sky: "gold",     hx: "30%", hb: "8%",  hw: "40%", chord: ["G4", "B4", "D4"],             chordLabel: "G Major · G–B–D (1–3–5)" },
+    { id: "G4",  hero: "quartet_savanna", set: "chest",        ask: "p22-ask", say: "p22-say", sky: "dusk",     hx: "14%", hb: "22%", hw: "72%", chord: ["G4", "B4", "D4", "F4"],       chordLabel: "G7 · G–B–D–F (1–3–5–♭7)",      isHarmony: true },
+    { id: "A4",  hero: "fox",             set: "bridge",       ask: "p23-ask", say: "p23-say", sky: "dusk",     hx: "32%", hb: "12%", hw: "36%", chord: ["A4", "C4", "E4"],             chordLabel: "A Minor · A–C–E (1–♭3–5)" },
+    { id: "D4",  hero: "trio_pond",       set: "sunflower",    ask: "p24-ask", say: "p24-say", sky: "rain",     hx: "18%", hb: "22%", hw: "64%", chord: ["D4", "F4", "A4"],             chordLabel: "D Minor · D–F–A (1–♭3–5)",     isHarmony: true },
+    { id: "B4",  hero: "monarch",         set: "rainbowcloud", ask: "p25-ask", say: "p25-say", sky: "cloud",    hx: "31%", hb: "26%", hw: "38%", chord: ["G4", "B4", "D4", "F4"],       chordLabel: "G7 · G–B–D–F (1–3–5–♭7)" },
+    { id: "Cs4", hero: "trio_night",      set: "fireflyjar",   ask: "p26-ask", say: "p26-say", sky: "twilight", hx: "18%", hb: "20%", hw: "64%", chord: ["Cs4", "F4", "Gs4"],           chordLabel: "D♭ Major · D♭–F–A♭ (1–3–5)",   isHarmony: true },
+    { id: "As4", hero: "quartet_sea",     set: "curtain",      ask: "p27-ask", say: "p27-say", sky: "night",    hx: "13%", hb: "18%", hw: "74%", chord: ["As4", "D4", "F4", "A4"],      chordLabel: "B♭ Maj7 · B♭–D–F–A (1–3–5–7)", isHarmony: true }
   ];
   const MV_LINES = {
     "open-1": "Hi! I'm Pip!", "open-2": "Let's find our music friends!",
@@ -3135,25 +3155,48 @@
     "g-ask": "Knock on the door! Tap!", "g-mouse": "Squeak! Hi, Pip!",
     "a-ask": "What's in the sea? Tap!", "a-whale": "Splash! I am Whale!",
     "b-ask": "Tap the little star!", "b-star": "Twinkle! I am Star!",
+    "p08-ask": "What's in the seashell? Tap!", "p08-say": "Wiggle, wiggle! I am Octopus!",
+    "p09-ask": "Who's in the bamboo? Tap!", "p09-say": "Peek-a-boo! I am Red Panda!",
+    "p10-ask": "Three birds are hiding in the leaves! Tap!", "p10-say": "Squawk, chirp, sing! That's a sunny C major chord!",
+    "p11-ask": "Who's behind the iceberg? Tap!", "p11-say": "Splash! I am Narwhal with my shiny horn!",
+    "p12-ask": "Who's hiding by the cactus? Tap!", "p12-say": "Ta-da! I am Chameleon!",
+    "p13-ask": "Who's under the snowdrift? Tap!", "p13-say": "Whee! Otter, Penguin, and Seal sing a gentle A minor chord!",
+    "p14-ask": "Who's under the lily pad? Tap!", "p14-say": "Hello, friend! I am Capybara!",
+    "p15-ask": "Who's under the umbrella? Tap!", "p15-say": "Sniff, sniff! I am Hedgehog!",
+    "p16-ask": "Who's glowing by the lantern? Tap!", "p16-say": "Ooh! Four fancy birds sing a dreamy F major seven chord!",
+    "p17-ask": "Who's behind the canyon rock? Tap!", "p17-say": "Hum, hum! I am fluffy Alpaca!",
+    "p18-ask": "Who's napping in the vines? Tap!", "p18-say": "Yawn... hi, Pip! I am Sloth!",
+    "p19-ask": "Who's peeking from the hollow log? Tap!", "p19-say": "G'day! Koala, Kangaroo, and Wombat sing E flat major!",
+    "p20-ask": "Who's in the snowy pine? Tap!", "p20-say": "Whoo! I am Snowy Owl!",
+    "p21-ask": "Who's curled by the mushroom? Tap!", "p21-say": "Roll, roll! I am Pangolin!",
+    "p22-ask": "Who's behind the golden chest? Tap!", "p22-say": "Trumpet and roar! Four big friends play a jazzy G seven chord!",
+    "p23-ask": "Who's under the mossy bridge? Tap!", "p23-say": "Yip, yip! I am clever Fox!",
+    "p24-ask": "Who's hiding in the sunflowers? Tap!", "p24-say": "Ribbit and buzz! A cozy D minor chord!",
+    "p25-ask": "Who's behind the rainbow cloud? Tap!", "p25-say": "Soar up high! I am Monarch!",
+    "p26-ask": "What's twinkling in the jar? Tap!", "p26-say": "Glow and chirp! A sparkling D flat major chord!",
+    "p27-ask": "Pull back the curtain for the grand choir! Tap!", "p27-say": "Hooray! Everyone sings together in lush B flat major seven!",
     "end-1": "We found everyone!", "end-2": "Let's sing!", "end-3": "Good night!"
   };
-  const MV_PANELS = 9;
+  const MV_PANELS = MV_SCENES.length + 2;
   const MV_PAN_MS = 950;
-  const MV_REVEAL_MS = 560;
+  const MV_REVEAL_MS = 640;
   const MV_GAP_MS = 240;
   const MV_IDLE_MS = 9000;
-  const MV_SCALE_MS = 780;
+  const MV_SCALE_MS = 560;
   const MV_VOICE_GAIN = 0.85;
+  const MV_MAX_VISIBLE_CARS = 6;
   const BEAT_MOVIE = { level: 0.13, duck: 0.04 };
 
   const mvVoices = {};
   let mvLoading = null;
+  let mvBus = null;
+  let mvChordVoices = [];
   let mvRunning = false;
-  let mvStep = -1;          /* -1 opening, 0..6 scenes, 7 ending */
+  let mvStep = -1;          /* -1 opening, 0..26 scenes, 27 ending */
   let mvWaiting = false;    /* waiting for the scene's tap */
   let mvRevealing = false;  /* friend found, about to pan on */
   let mvEnded = false;
-  let mvFound = [];
+  let mvFound = [];         /* array of scene indices found */
   let mvLog = [];
   let mvSaid = [];
   let mvQueue = [];
@@ -3164,8 +3207,33 @@
   let mvIdleTimer = 0;
   let mvLastLine = "open-1";
   let mvW = 0;
+  let mvActiveChord = null;
 
   function mvArt() { return window.MovieArt || null; }
+  function mvOut() {
+    if (mvBus && mvBus.context === audioCtx) return mvBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      mvBus = comp;
+    } catch (e) { mvBus = masterGain; }
+    return mvBus;
+  }
+  function mvStopChords() {
+    if (!audioCtx) { mvChordVoices = []; return; }
+    const t = audioCtx.currentTime;
+    mvChordVoices.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+        v.src.stop(t + 0.07);
+      } catch (e) { /* ignore */ }
+    });
+    mvChordVoices = [];
+  }
   function mvLater(ms, fn) {
     const id = setTimeout(() => { mvTimers = mvTimers.filter((x) => x !== id); fn(); }, ms);
     mvTimers.push(id);
@@ -3179,25 +3247,73 @@
   function mvNoteMs(id) { const b = buffers[id]; return b && b.duration ? Math.round(b.duration * 1000) : 1500; }
   function mvWho(key) {
     if (!key || /^(open|end)-|-ask$/.test(key)) return "pip";
-    const sc = MV_SCENES.find((s) => s.say === key);
-    return sc ? sc.id : "pip";
+    const idx = MV_SCENES.findIndex((s) => s.say === key);
+    return idx >= 0 ? String(idx) : "pip";
+  }
+
+  async function loadMovieNotes() {
+    await loadConfig();
+    const allIds = MODE_NOTES.chromatic;
+    await Promise.all(allIds.map(async (id) => {
+      if (buffers[id]) return;
+      buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+    }));
   }
 
   function loadMovieVoices() {
     if (mvLoading) return mvLoading;
     mvLoading = Promise.all(Object.keys(MV_LINES).map(async (k) => {
-      try { mvVoices[k] = await decodeFromUrls(["audio/movie/" + k + ".m4a", "audio/movie/" + k + ".mp3"]); } catch (e) { /* the bubble still shows */ }
+      try { mvVoices[k] = await decodeFromUrls(["audio/movie/" + k + ".m4a", "audio/movie/" + k + ".mp3"]); } catch (e) { /* fallback to speechSynthesis */ }
     }));
     return mvLoading;
   }
 
-  /* ----- dialogue: one line at a time, never over a note ----- */
+  function mvShowChordPill(sc) {
+    const pill = $("mv-chord-pill");
+    if (!pill) return;
+    if (!sc || !sc.chord || !sc.chordLabel) {
+      mvActiveChord = null;
+      pill.classList.remove("on");
+      return;
+    }
+    mvActiveChord = sc;
+    pill.textContent = "♫ " + sc.chordLabel;
+    pill.classList.add("on");
+  }
+
+  function mvUpdateNav() {
+    const numEl = $("mv-page-num");
+    const fillEl = $("mv-prog-fill");
+    const prevBtn = $("mv-prev");
+    const nextBtn = $("mv-next");
+    if (!numEl) return;
+    const total = MV_SCENES.length;
+    if (mvStep < 0) {
+      numEl.textContent = "Cover";
+      if (fillEl) fillEl.style.width = "0%";
+      if (prevBtn) prevBtn.disabled = true;
+      if (nextBtn) nextBtn.disabled = false;
+    } else if (mvStep >= total) {
+      numEl.textContent = "Finale";
+      if (fillEl) fillEl.style.width = "100%";
+      if (prevBtn) prevBtn.disabled = false;
+      if (nextBtn) nextBtn.disabled = mvEnded;
+    } else {
+      numEl.textContent = (mvStep + 1) + " / " + total;
+      if (fillEl) fillEl.style.width = (((mvStep + 1) / total) * 100).toFixed(1) + "%";
+      if (prevBtn) prevBtn.disabled = (mvStep <= 0);
+      if (nextBtn) nextBtn.disabled = false;
+    }
+  }
+
   function mvBubble(key) {
     const b = $("mv-bubble");
     if (!key) { b.classList.remove("on"); return; }
     $("mv-bubble-text").textContent = MV_LINES[key] || "";
     const who = mvWho(key);
-    const el = who === "pip" ? document.querySelector("#mv-train .mv-pip") : document.querySelector('#mv-train .mv-car[data-id="' + who + '"]');
+    const el = who === "pip"
+      ? document.querySelector("#mv-train .mv-pip")
+      : document.querySelector('#mv-train .mv-car[data-idx="' + who + '"]');
     let tail = 50;
     if (el) {
       const st = $("mv-stage").getBoundingClientRect();
@@ -3212,10 +3328,13 @@
   }
   function mvTalking(key, on) {
     const who = mvWho(key);
-    const el = who === "pip" ? document.querySelector("#mv-train .mv-pip") : document.querySelector('#mv-train .mv-car[data-id="' + who + '"] .mv-rider');
+    const el = who === "pip"
+      ? document.querySelector("#mv-train .mv-pip")
+      : document.querySelector('#mv-train .mv-car[data-idx="' + who + '"] .mv-rider');
     if (el) el.classList.toggle("talking", !!on);
   }
   function mvStopSpeech(requeue) {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
     if (!mvSpeaking) return;
     const s = mvSpeaking;
     mvSpeaking = null;
@@ -3250,9 +3369,19 @@
     };
     if (!buf || !audioCtx) {
       mvBubble(item.key);
-      mvSpeaking = { src: { stop() {}, onended: null }, item };
-      const t = setTimeout(() => { if (mvSpeaking && mvSpeaking.item === item) { mvSpeaking = null; finish(); } }, 1400);
-      mvSpeaking.src.stop = () => clearTimeout(t);
+      mvTalking(item.key, true);
+      let done = false;
+      const doneOnce = () => { if (done) return; done = true; if (mvSpeaking && mvSpeaking.item === item) { mvSpeaking = null; finish(); } };
+      const t = setTimeout(doneOnce, 1800);
+      mvSpeaking = { src: { stop() { clearTimeout(t); try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} }, onended: null }, item };
+      try {
+        if (window.speechSynthesis && MV_LINES[item.key]) {
+          const u = new SpeechSynthesisUtterance(MV_LINES[item.key]);
+          u.rate = 0.95; u.pitch = 1.1;
+          u.onend = () => { clearTimeout(t); doneOnce(); };
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) { /* timer handles fallback */ }
       return;
     }
     try {
@@ -3275,13 +3404,74 @@
     } catch (e) { mvSpeaking = null; finish(); }
   }
 
-  /* A note always plays at once; any line in progress stops and is said again afterwards. */
+  /* Play a single jj note recording through the shared DynamicsCompressorNode */
   function mvNote(id) {
     mvStopSpeech(true);
     mvBubble(null);
+    mvStopChords();
     mvLog.push(id);
-    playCardNote(id, 1);
+    const buf = buffers[id];
+    if (buf && audioCtx) {
+      stopSound();
+      try {
+        const when = audioCtx.currentTime + 0.004;
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, when);
+        gain.gain.linearRampToValueAtTime(0.92, when + 0.008);
+        src.connect(gain);
+        gain.connect(mvOut());
+        const v = { src, gain, id };
+        mvChordVoices.push(v);
+        src.onended = () => { mvChordVoices = mvChordVoices.filter((x) => x !== v); };
+        src.start(when);
+        beat.duck(buf.duration * 920);
+      } catch (e) { playCardNote(id, 1); }
+    } else {
+      playCardNote(id, 1);
+    }
     mvNoteUntil = performance.now() + mvNoteMs(id) * 0.92;
+    mvPump();
+  }
+
+  /* Play a multi-note harmony chord using jj's real C4..B4 recordings through mvOut() compressor */
+  function mvChord(ids, sc) {
+    if (!ids || !ids.length) return;
+    mvStopSpeech(true);
+    mvBubble(null);
+    mvStopChords();
+    stopSound();
+    mvLog.push({ chord: ids.slice(), label: sc ? sc.chordLabel : "" });
+    if (sc) mvShowChordPill(sc);
+    if (!audioCtx) return;
+    const valid = ids.filter((id) => buffers[id]);
+    if (!valid.length) return;
+    const n = valid.length;
+    const perVol = n === 1 ? 0.85 : n === 2 ? 0.56 : n === 3 ? 0.42 : 0.34;
+    const when = audioCtx.currentTime + 0.005;
+    let maxDur = 1.4;
+    valid.forEach((id, k) => {
+      const buf = buffers[id];
+      if (!buf) return;
+      if (buf.duration > maxDur) maxDur = buf.duration;
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const gain = audioCtx.createGain();
+        const t0 = when + k * 0.025; /* tiny warm strum so every voice blooms cleanly */
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(perVol, t0 + 0.014);
+        src.connect(gain);
+        gain.connect(mvOut());
+        const v = { src, gain, id };
+        mvChordVoices.push(v);
+        src.onended = () => { mvChordVoices = mvChordVoices.filter((x) => x !== v); };
+        src.start(t0);
+      } catch (e) { /* ignore */ }
+    });
+    beat.duck(maxDur * 920);
+    mvNoteUntil = performance.now() + Math.round(maxDur * 900);
     mvPump();
   }
 
@@ -3303,14 +3493,15 @@
     const gH = Math.round(H * 0.34);
     let mid = '<div style="position:absolute;left:0;bottom:0;width:' + midW + 'px;height:' + gH + 'px">' + art.ground(midW, gH, 10) + "</div>";
     mid += '<div class="mv-tint" style="width:' + midW + 'px"></div>';
-    const sets = ["home"].concat(MV_SCENES.map((s) => art.PALS[s.id].set)).concat(["moon"]);
+    const sets = ["home"].concat(MV_SCENES.map((s) => s.set)).concat(["moon"]);
     sets.forEach((name, i) => {
-      const sc = i >= 1 && i <= 7 ? MV_SCENES[i - 1] : null;
+      const sc = i >= 1 && i <= MV_SCENES.length ? MV_SCENES[i - 1] : null;
       let inner = mvSetHtml(name);
       let vars = "";
       if (sc) {
         vars = "--hx:" + sc.hx + ";--hb:" + sc.hb + ";--hw:" + sc.hw;
-        const hero = '<div class="mv-hero" data-id="' + sc.id + '">' + art.hero(art.PALS[sc.id].hero) + "</div>";
+        const heroCls = sc.isHarmony ? "mv-hero mv-ensemble" : "mv-hero";
+        const hero = '<div class="' + heroCls + '" data-id="' + sc.id + '" data-idx="' + (i - 1) + '">' + art.hero(sc.hero) + "</div>";
         const s = art.set(name);
         inner = s.back + hero + (s.front || "") + '<div class="mv-ring"></div>';
       }
@@ -3324,15 +3515,25 @@
     $("mv-near").innerHTML = art.near(nearW, nH);
     $("mv-stars").innerHTML = art.nightStars(Math.round(W), Math.round(H));
   }
-  function mvTrainHtml() {
+  function mvCarHtml(sceneIdx, fresh) {
+    const art = mvArt();
+    const sc = MV_SCENES[sceneIdx];
+    if (!sc) return "";
+    const cls = "mv-car" + (fresh ? " in" : "") + (sc.isHarmony ? " mv-chord-car" : "");
+    return '<div class="' + cls + '" data-id="' + sc.id + '" data-idx="' + sceneIdx + '"><div class="mv-rider">' + art.hero(sc.hero) + "</div>" + art.car(sc.id, !!sc.isHarmony) + "</div>";
+  }
+  function mvTrainHtml(freshLast) {
     const art = mvArt();
     let h = '<div class="mv-engine"><div class="mv-pip">' + art.hero("pip") + "</div>" + art.engine() + "</div>";
-    mvFound.forEach((id) => { h += mvCarHtml(id, false); });
+    const total = mvFound.length;
+    const visible = mvFound.slice(-MV_MAX_VISIBLE_CARS);
+    visible.forEach((idx, k) => {
+      h += mvCarHtml(idx, !!(freshLast && k === visible.length - 1));
+    });
+    if (total > MV_MAX_VISIBLE_CARS) {
+      h += '<span class="mv-train-more" aria-label="' + total + ' friends riding">+' + (total - MV_MAX_VISIBLE_CARS) + "</span>";
+    }
     return h;
-  }
-  function mvCarHtml(id, fresh) {
-    const art = mvArt();
-    return '<div class="mv-car' + (fresh ? " in" : "") + '" data-id="' + id + '"><div class="mv-rider">' + art.hero(art.PALS[id].hero) + "</div>" + art.car(id) + "</div>";
   }
   function mvCamera(panel, instant) {
     const layers = [["mv-far", 0.3], ["mv-mid", 1], ["mv-near", 1.3]];
@@ -3405,26 +3606,36 @@
     mvIdleTimer = setTimeout(() => {
       mvIdleTimer = 0;
       if (!mvRunning || !mvWaiting || mvSpeaking || mvQueue.length) { if (mvRunning && mvWaiting) mvArmIdle(); return; }
-      mvSay(MV_SCENES[mvStep].ask);
+      if (mvStep >= 0 && mvStep < MV_SCENES.length) mvSay(MV_SCENES[mvStep].ask);
       mvArmIdle();
     }, MV_IDLE_MS);
   }
-  function mvGo(step) {
+  function mvGo(step, instant) {
     if (!mvRunning) return;
     mvStep = step;
     mvWaiting = false;
+    mvRevealing = false;
+    mvUpdateNav();
     const panel = step + 1;
     document.querySelectorAll("#mv-mid .mv-panel.waiting").forEach((p) => p.classList.remove("waiting"));
-    mvCamera(panel, false);
-    if (step >= MV_SCENES.length) { mvEnding(); return; }
+    mvCamera(panel, !!instant);
+    if (step >= MV_SCENES.length) { mvShowChordPill(null); mvEnding(); return; }
     const sc = MV_SCENES[step];
     $("mv-stage").dataset.sky = sc.sky;
+    mvShowChordPill(sc.isHarmony ? sc : null);
     mvLastLine = sc.ask;
     mvSay(sc.ask);
-    mvLater(Math.round(MV_PAN_MS * 0.55), () => {
+    const delay = instant ? 60 : Math.round(MV_PAN_MS * 0.55);
+    mvLater(delay, () => {
       if (!mvRunning || mvStep !== step) return;
       mvWaiting = true;
-      $("mv-panel-" + panel).classList.add("waiting");
+      const pEl = $("mv-panel-" + panel);
+      if (pEl) {
+        pEl.classList.remove("open");
+        const h = pEl.querySelector(".mv-hero");
+        if (h) h.classList.remove("gone");
+        pEl.classList.add("waiting");
+      }
       mvArmIdle();
     });
   }
@@ -3435,11 +3646,14 @@
     mvWaiting = false;
     mvRevealing = true;
     if (mvIdleTimer) { clearTimeout(mvIdleTimer); mvIdleTimer = 0; }
-    /* anything still waiting to be said (this scene's question, an earlier friend's line)
-       is stale once the friend is found: the story keeps pace with the taps */
     mvStopSpeech(false);
     mvQueue = [];
-    mvNote(sc.id);
+    if (sc.isHarmony) {
+      mvChord(sc.chord, sc);
+    } else {
+      mvNote(sc.id);
+      mvShowChordPill(sc);
+    }
     const panel = $("mv-panel-" + (step + 1));
     panel.classList.remove("waiting");
     panel.classList.add("open");
@@ -3448,16 +3662,13 @@
     void w.offsetWidth;
     w.classList.add("punch");
     const hero = panel.querySelector(".mv-hero");
-    mvLater(120, () => { if (hero) { const c = mvCenterOf(hero); mvBurst(c.x, c.y, 18); } });
+    mvLater(120, () => { if (hero) { const c = mvCenterOf(hero); mvBurst(c.x, c.y, sc.isHarmony ? 26 : 18); } });
     mvLater(MV_REVEAL_MS, () => {
       mvRevealing = false;
       if (!mvRunning || mvStep !== step) return;
       if (hero) hero.classList.add("gone");
-      mvFound.push(sc.id);
-      const eng = document.querySelector("#mv-train .mv-engine");
-      const tr = $("mv-train");
-      tr.insertAdjacentHTML("beforeend", mvCarHtml(sc.id, true));
-      if (!eng) tr.innerHTML = mvTrainHtml();
+      if (mvFound.indexOf(step) < 0) mvFound.push(step);
+      $("mv-train").innerHTML = mvTrainHtml(true);
       mvSay(sc.say);
       mvGo(step + 1);
     });
@@ -3465,19 +3676,24 @@
   function mvEnding() {
     $("mv-stage").dataset.sky = "night";
     mvLastLine = "end-1";
-    const ids = MV_SCENES.map((s) => s.id);
-    mvSay(["end-1", { key: "end-2", after: () => mvScale(ids) }]);
+    const chromIds = MODE_NOTES.chromatic.slice();
+    mvSay(["end-1", { key: "end-2", after: () => mvScale(chromIds) }]);
   }
   function mvScale(ids) {
     ids.forEach((id, i) => {
       mvLater(i * MV_SCALE_MS, () => {
         if (!mvRunning) return;
         mvNote(id);
-        const car = document.querySelector('#mv-train .mv-car[data-id="' + id + '"] .mv-rider');
-        if (car) { car.classList.remove("sing"); void car.offsetWidth; car.classList.add("sing"); const c = mvCenterOf(car); mvBurst(c.x, c.y, 8); }
+        const cars = document.querySelectorAll("#mv-train .mv-car .mv-rider");
+        const car = cars.length ? cars[i % cars.length] : null;
+        if (car) { car.classList.remove("sing"); void car.offsetWidth; car.classList.add("sing"); const c = mvCenterOf(car); mvBurst(c.x, c.y, 10); }
       });
     });
-    mvLater(ids.length * MV_SCALE_MS - MV_SCALE_MS + 80, () => {
+    mvLater(ids.length * MV_SCALE_MS + 120, () => {
+      if (!mvRunning) return;
+      mvChord(["C4", "E4", "G4", "B4"], { chord: ["C4", "E4", "G4", "B4"], chordLabel: "C Maj7 · Grand Parade Finale!" });
+    });
+    mvLater(ids.length * MV_SCALE_MS + 1200, () => {
       if (!mvRunning) return;
       mvSay({ key: "end-3", after: () => mvCurtainClose() });
     });
@@ -3486,11 +3702,39 @@
     if (!mvRunning) return;
     mvEnded = true;
     mvStep = MV_SCENES.length + 1;
+    mvUpdateNav();
+    mvShowChordPill(null);
     $("mv-title-text").textContent = "The End";
     const st = $("mv-stage");
     st.classList.add("ended");
     st.classList.remove("open");
     leaveBeat(false);
+  }
+  function mvJumpTo(step) {
+    if (!mvRunning) return;
+    mvClearAll();
+    mvQueue = [];
+    mvStopSpeech(false);
+    mvBubble(null);
+    if (mvEnded) {
+      mvEnded = false;
+      $("mv-stage").classList.remove("ended");
+      $("mv-stage").classList.add("open");
+      startBeat(BEAT_MOVIE);
+    }
+    const clamped = Math.max(0, Math.min(MV_SCENES.length, step));
+    mvGo(clamped, false);
+  }
+  function mvPrev() {
+    if (!mvRunning) return;
+    if (mvStep <= 0) return;
+    mvJumpTo(mvStep - 1);
+  }
+  function mvNext() {
+    if (!mvRunning) return;
+    if (mvEnded) { mvRestart(); return; }
+    if (mvStep < 0) { mvJumpTo(0); return; }
+    mvJumpTo(Math.min(MV_SCENES.length, mvStep + 1));
   }
   function mvSkip() {
     if (!mvRunning) return;
@@ -3504,7 +3748,7 @@
   }
   function mvReplay() {
     if (!mvRunning || mvEnded) return;
-    const key = mvWaiting ? MV_SCENES[mvStep].ask : mvLastLine;
+    const key = (mvWaiting && mvStep >= 0 && mvStep < MV_SCENES.length) ? MV_SCENES[mvStep].ask : mvLastLine;
     if (mvSpeaking && mvSpeaking.item.key === key) return;
     mvStopSpeech(false);
     mvQueue = mvQueue.filter((it) => it.key !== key || it.after);
@@ -3514,10 +3758,24 @@
   function mvTap(e) {
     if (!mvRunning) return;
     const t = e.target;
-    const car = t.closest && t.closest("#mv-train .mv-car[data-id]");
+    /* Secondary interactive props in the diorama set chime the scene's harmony chord! */
+    const prop = t.closest && t.closest(".mv-prop");
+    if (prop && mvStep >= 0 && mvStep < MV_SCENES.length) {
+      const sc = MV_SCENES[mvStep];
+      prop.classList.remove("chime");
+      void prop.offsetWidth;
+      prop.classList.add("chime");
+      const c = mvCenterOf(prop);
+      mvBurst(c.x, c.y, 12);
+      if (sc && sc.chord) mvChord(sc.chord, sc);
+      return;
+    }
+    const car = t.closest && t.closest("#mv-train .mv-car[data-idx]");
     if (car) {
-      const id = car.getAttribute("data-id");
-      mvNote(id);
+      const idx = Number(car.getAttribute("data-idx"));
+      const sc = MV_SCENES[idx];
+      if (sc && sc.isHarmony) mvChord(sc.chord, sc);
+      else if (sc) mvNote(sc.id);
       const r = car.querySelector(".mv-rider");
       if (r) { r.classList.remove("sing"); void r.offsetWidth; r.classList.add("sing"); }
       return;
@@ -3531,6 +3789,7 @@
 
   function mvReset() {
     mvClearAll();
+    mvStopChords();
     mvQueue = [];
     mvStopSpeech(false);
     mvSpeaking = null;
@@ -3546,8 +3805,10 @@
     $("mv-title-text").textContent = "Pip's Paper Parade";
     $("mv-fx").innerHTML = "";
     mvBubble(null);
+    mvShowChordPill(null);
+    mvUpdateNav();
     mvBuild();
-    $("mv-train").innerHTML = mvTrainHtml();
+    $("mv-train").innerHTML = mvTrainHtml(false);
     $("mv-train").classList.remove("moving");
     mvCamera(0, true);
   }
@@ -3576,7 +3837,7 @@
     picks.forEach((el) => { el.disabled = true; });
     try {
       await unlockAudio();
-      await Promise.all([loadAllAudio(), loadMovieVoices()]);
+      await Promise.all([loadAllAudio(), loadMovieNotes(), loadMovieVoices()]);
     } catch (err) {
       picks.forEach((el) => { el.disabled = false; });
       console.error(err);
@@ -3602,9 +3863,11 @@
     guardMenuClicks();
     mvRunning = false;
     mvClearAll();
+    mvStopChords();
     mvQueue = [];
     mvStopSpeech(false);
     mvBubble(null);
+    mvShowChordPill(null);
     leaveBeat(false);
     stopSound();
     $("mv-fx").innerHTML = "";
@@ -3617,13 +3880,19 @@
   (function wireMovie() {
     $("mode-movie").addEventListener("click", () => startMovie());
     $("screen-movie").addEventListener("pointerdown", (e) => {
-      if (e.target.closest && e.target.closest("#movie-exit, .mv-btn, #mv-again")) return;
+      if (e.target.closest && e.target.closest("#movie-exit, .mv-btn, #mv-again, .mv-nav-row, #mv-chord-pill")) return;
       e.preventDefault();
       mvTap(e);
     });
     $("mv-speak").addEventListener("click", (e) => { e.stopPropagation(); mvReplay(); });
     $("mv-skip").addEventListener("click", (e) => { e.stopPropagation(); mvSkip(); });
     $("mv-again").addEventListener("click", (e) => { e.stopPropagation(); if (mvRunning && mvEnded) mvRestart(); });
+    if ($("mv-prev")) $("mv-prev").addEventListener("click", (e) => { e.stopPropagation(); mvPrev(); });
+    if ($("mv-next")) $("mv-next").addEventListener("click", (e) => { e.stopPropagation(); mvNext(); });
+    if ($("mv-chord-pill")) $("mv-chord-pill").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (mvActiveChord && mvActiveChord.chord) mvChord(mvActiveChord.chord, mvActiveChord);
+    });
     let rsz = 0;
     window.addEventListener("resize", () => {
       if (!mvRunning) return;
@@ -3632,9 +3901,8 @@
         if (!mvRunning) return;
         const open = mvFound.slice();
         mvBuild();
-        open.forEach((id) => {
-          const i = MV_SCENES.findIndex((s) => s.id === id);
-          const p = $("mv-panel-" + (i + 1));
+        open.forEach((idx) => {
+          const p = $("mv-panel-" + (idx + 1));
           if (p) { p.classList.add("open"); const h = p.querySelector(".mv-hero"); if (h) h.classList.add("gone"); }
         });
         if (mvWaiting && mvStep >= 0 && mvStep < MV_SCENES.length) $("mv-panel-" + (mvStep + 1)).classList.add("waiting");
@@ -3663,6 +3931,8 @@
     document.addEventListener("keydown", (e) => {
       if (currentScreen !== "movie") return;
       if (e.key === "Escape") exitMovie();
+      else if (e.key === "ArrowLeft") { e.preventDefault(); mvPrev(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); mvNext(); }
       else if ((e.key === " " || e.key === "Enter") && document.activeElement === document.body) {
         e.preventDefault();
         if (mvWaiting) mvReveal(); else mvSkip();
