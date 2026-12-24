@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8q";
+  const APP_VERSION = "8r";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -125,7 +125,8 @@
     tinkergears: $("screen-tinkergears"),
     snowglobe: $("screen-snowglobe"),
     startrain: $("screen-startrain"),
-    danceparty: $("screen-danceparty")
+    danceparty: $("screen-danceparty"),
+    bathband: $("screen-bathband")
   };
 
   function later(ms, fn) {
@@ -1839,7 +1840,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -9346,6 +9347,198 @@
     });
   })();
 
+  /* ===== Mode 43: Bubble Bath Band =====
+     7 Pixar 3D looping video bath friends across C4..B4 (scale degrees 1..7) with live
+     multi-video Bath Choir harmony builder + 4 brand-new public-domain songs (full melody
+     + harmony chords + Play/Stop). Only jj's real C4..B4 recordings through DynamicsCompressorNode.
+     AnaNeural voices in audio/bathband/. No audible drum beat (SONG_BEAT_SCREENS). */
+  const BB_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let bbRunning = false;
+  let bbGame = null;
+  let bbBus = null;
+  let bbSoloV = [];
+  let bbChordV = [];
+  let bbVoices = {};
+  let bbVoicesLoading = null;
+  let bbSpeakingSrc = null;
+
+  function bbOut() {
+    if (bbBus && bbBus.context === audioCtx) return bbBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      bbBus = comp;
+    } catch (e) { bbBus = masterGain; }
+    return bbBus;
+  }
+  function loadBathBandVoices() {
+    if (bbVoicesLoading) return bbVoicesLoading;
+    const keys = (window.BubbleBathBand && window.BubbleBathBand.VOICE_KEYS) || [];
+    bbVoicesLoading = Promise.all(keys.map(async (k) => {
+      try { bbVoices[k] = await decodeFromUrls(["audio/bathband/" + k + ".m4a", "audio/bathband/" + k + ".mp3"]); } catch (e) { /* fallback */ }
+    }));
+    return bbVoicesLoading;
+  }
+  function bbFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* stopped */ }
+    });
+  }
+  function bbStopSpeak() {
+    if (bbSpeakingSrc) {
+      try { bbSpeakingSrc.onended = null; bbSpeakingSrc.stop(); } catch (e) { /* ignore */ }
+      bbSpeakingSrc = null;
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function bbStopAll() {
+    bbStopSpeak();
+    if (!audioCtx) { bbSoloV = []; bbChordV = []; return; }
+    const t = audioCtx.currentTime;
+    bbFadeList(bbSoloV, t); bbSoloV = [];
+    bbFadeList(bbChordV, t); bbChordV = [];
+  }
+  function bbStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(bbOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") bbSoloV = bbSoloV.filter((x) => x !== v);
+        else bbChordV = bbChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") bbSoloV.push(v);
+      else bbChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function bbOnSolo(idx) {
+    if (!bbRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < BB_NOTES.length)) return;
+    const when = audioCtx.currentTime + 0.005;
+    bbFadeList(bbSoloV, when); bbSoloV = [];
+    bbStartVoice(BB_NOTES[idx], when, 0.86, "solo");
+  }
+  function bbOnChord(indices) {
+    if (!bbRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    bbFadeList(bbChordV, when); bbChordV = [];
+    const list = indices.filter((d) => d >= 0 && d < BB_NOTES.length);
+    const n = list.length;
+    const perVol = n === 1 ? 0.72 : n === 2 ? 0.5 : n === 3 ? 0.36 : 0.28;
+    list.forEach((d) => bbStartVoice(BB_NOTES[d], when, perVol, "chord"));
+  }
+  function bbOnSpeak(key, text) {
+    if (!bbRunning) return;
+    bbStopSpeak();
+    const buf = bbVoices[key];
+    if (buf && audioCtx) {
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const g = audioCtx.createGain();
+        g.gain.value = 0.92;
+        src.connect(g);
+        g.connect(masterGain);
+        bbSpeakingSrc = src;
+        src.onended = () => { if (bbSpeakingSrc === src) bbSpeakingSrc = null; };
+        src.start(0);
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    try {
+      if (window.speechSynthesis && text) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.95; u.pitch = 1.1;
+        window.speechSynthesis.speak(u);
+      }
+    } catch (e) { /* ignore */ }
+  }
+  async function startBathBand() {
+    if (!window.BubbleBathBand) { console.error("BubbleBathBand missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadBathBandVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    bbStopAll();
+    bbRunning = true;
+    showScreen("bathband");
+    if (bbGame) { bbGame.destroy(); bbGame = null; }
+    bbGame = window.BubbleBathBand.create($("bb-canvas"), {
+      onSolo: bbOnSolo,
+      onChord: bbOnChord,
+      onSpeak: bbOnSpeak,
+      onStopAll: bbStopAll
+    });
+    window.__bbGame = bbGame;
+  }
+  function exitBathBand() {
+    if (!bbRunning) return;
+    guardMenuClicks();
+    bbRunning = false;
+    if (bbGame) { bbGame.destroy(); bbGame = null; }
+    bbStopAll();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+  (function wireBathBand() {
+    $("mode-bathband").addEventListener("click", () => startBathBand());
+    const btn = $("bathband-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitBathBand(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "bathband" || !bbGame || e.repeat) return;
+      if (e.key === "Escape") exitBathBand();
+      else if (e.key >= "1" && e.key <= "7") bbGame.tapFriend(parseInt(e.key, 10) - 1);
+      else if (e.key === " ") { e.preventDefault(); bbGame.harmonySplash(); }
+    });
+  })();
+
   let stRunning = false;
   let stGame = null;
   let stBus = null;
@@ -11108,6 +11301,12 @@
     const dpPv = () => { try { window.DiscoPawsDance.drawPreview(dpv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(dpPv);
     window.addEventListener("resize", () => { clearTimeout(dpPv.t); dpPv.t = setTimeout(dpPv, 200); });
+  }
+  if (window.BubbleBathBand) {
+    const bbv = $("preview-bathband");
+    const bbPv = () => { try { window.BubbleBathBand.drawPreview(bbv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(bbPv);
+    window.addEventListener("resize", () => { clearTimeout(bbPv.t); bbPv.t = setTimeout(bbPv, 200); });
   }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");
