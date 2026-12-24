@@ -1,20 +1,410 @@
-/* ===== Disco Paws Dance Party (42nd mode): big 12-dancer interactive dance hall (js/danceparty.js) ===== */
+/* ===== Disco Paws Dance Party (Mode 42): Pixar-Style Video Dancers (js/danceparty.js) ===== */
 .screen.danceparty {
-  position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; padding: 0;
-  background: #140b2e; overflow: hidden;
-  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background:
+    radial-gradient(circle at 50% 44%, #2b145c 0%, #170a3b 48%, #0b041f 100%);
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.screen.danceparty.active { display: block; }
-.dp-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-.danceparty-exit {
-  color: #fff2b8; background: rgba(28, 14, 62, 0.86);
-  border: 2px solid rgba(255, 198, 92, 0.78); opacity: 0.96;
-  box-shadow: 0 4px 14px rgba(10, 4, 28, 0.55);
+.screen.danceparty.active {
+  display: block;
 }
 
+/* Ambient stage glow that shifts to current dancer's color */
+.dp-stage-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  z-index: 5;
+  --dp-glow: #FF6B9D;
+  --dp-accent: #FFD6E7;
+}
+.dp-stage-root::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 48%, color-mix(in srgb, var(--dp-glow) 28%, transparent) 0%, transparent 62%);
+  pointer-events: none;
+  transition: background 0.4s ease;
+  z-index: 0;
+}
+
+/* Particle sparkle overlay canvas (above videos, below buttons) */
+.dp-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: block;
+  z-index: 20;
+}
+
+.danceparty-exit {
+  z-index: 35;
+  color: #fff2b8;
+  background: rgba(28, 14, 62, 0.88);
+  border: 2px solid rgba(255, 198, 92, 0.82);
+  opacity: 0.96;
+  box-shadow: 0 4px 16px rgba(10, 4, 28, 0.6);
+}
+
+/* Top title & note/chord pill */
+.dp-header {
+  position: relative;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  margin-top: 2px;
+  max-width: calc(100vw - 120px);
+}
+.dp-title-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 20px 8px 10px;
+  border-radius: 999px;
+  background: rgba(20, 9, 48, 0.82);
+  border: 2px solid color-mix(in srgb, var(--dp-glow) 75%, #ffffff);
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.45),
+    0 0 22px color-mix(in srgb, var(--dp-glow) 35%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.dp-note-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--dp-glow);
+  color: #160830;
+  font-weight: 900;
+  font-size: clamp(14px, 2.2vw, 18px);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--dp-glow) 55%, transparent);
+}
+.dp-title-text {
+  color: #fff8ea;
+  font-weight: 800;
+  font-size: clamp(16px, 2.6vw, 24px);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+/* Main interactive stage area (tap anywhere to dance & sing) */
+.dp-stage-arena {
+  position: relative;
+  z-index: 10;
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* ===== Solo Hero Video Frame ===== */
+.dp-solo-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(68vh, 80vw, 560px);
+  height: min(68vh, 80vw, 560px);
+  border-radius: 38px;
+  overflow: hidden;
+  background: #140b2e;
+  border: 3px solid color-mix(in srgb, var(--dp-glow) 80%, #fff4c2);
+  box-shadow:
+    0 18px 54px rgba(0, 0, 0, 0.62),
+    0 0 48px color-mix(in srgb, var(--dp-glow) 48%, transparent),
+    inset 0 0 24px rgba(255, 255, 255, 0.14);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease, transform 0.2s ease;
+  will-change: transform;
+}
+.dp-solo-wrap.dp-hidden {
+  display: none;
+}
+.dp-solo-wrap video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #140b2e;
+  pointer-events: none;
+}
+.dp-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 50% 48%,
+    transparent 58%,
+    rgba(16, 7, 42, 0.38) 84%,
+    rgba(12, 5, 34, 0.78) 100%
+  );
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.14);
+}
+
+/* Punchy elastic bounce & spotlight pulse on tap */
+@keyframes dpTapBounce {
+  0%   { transform: scale(1); }
+  26%  { transform: scale(1.052) translateY(-6px); }
+  58%  { transform: scale(0.982) translateY(2px); }
+  80%  { transform: scale(1.016) translateY(-1px); }
+  100% { transform: scale(1); }
+}
+.dp-pulse {
+  animation: dpTapBounce 0.52s cubic-bezier(0.22, 1.35, 0.36, 1);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.65),
+    0 0 74px color-mix(in srgb, var(--dp-glow) 85%, #ffe88a),
+    inset 0 0 32px rgba(255, 240, 180, 0.32) !important;
+}
+
+/* ===== Dance Together (3-Dancer Harmony Trio) ===== */
+.dp-trio-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.4vw, 28px);
+  width: min(94vw, 1140px);
+  padding: 0 56px;
+  box-sizing: border-box;
+}
+.dp-trio-wrap.dp-hidden {
+  display: none;
+}
+.dp-trio-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+  width: min(27vw, 46vh, 330px);
+  height: min(27vw, 46vh, 330px);
+  border-radius: 30px;
+  overflow: hidden;
+  background: #140b2e;
+  border: 3px solid color-mix(in srgb, var(--slot-glow, #FF6B9D) 82%, #fff6d0);
+  box-shadow:
+    0 14px 38px rgba(0, 0, 0, 0.58),
+    0 0 36px color-mix(in srgb, var(--slot-glow, #FF6B9D) 44%, transparent);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform;
+}
+.dp-trio-slot.dp-center-slot {
+  transform: translateY(-10px) scale(1.04);
+}
+.dp-trio-slot.dp-center-slot.dp-pulse {
+  animation: dpTapBounceCenter 0.52s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+@keyframes dpTapBounceCenter {
+  0%   { transform: translateY(-10px) scale(1.04); }
+  28%  { transform: translateY(-18px) scale(1.095); }
+  62%  { transform: translateY(-8px) scale(1.02); }
+  100% { transform: translateY(-10px) scale(1.04); }
+}
+.dp-trio-slot video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #140b2e;
+  pointer-events: none;
+}
+.dp-slot-label {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(16, 7, 40, 0.84);
+  border: 1.5px solid color-mix(in srgb, var(--slot-glow, #FF6B9D) 80%, #fff);
+  color: #fff8ea;
+  font-weight: 800;
+  font-size: clamp(12px, 1.4vw, 15px);
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+.dp-slot-deg {
+  color: #ffe88a;
+  font-weight: 900;
+}
+
+/* Big friendly < / > arrows */
+.dp-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 224, 130, 0.82);
+  background: rgba(24, 11, 56, 0.82);
+  color: #fff4c6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  transition: transform 0.14s ease, background 0.18s ease, box-shadow 0.18s ease;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.dp-arrow svg {
+  width: 30px;
+  height: 30px;
+  display: block;
+}
+.dp-arrow:active {
+  transform: translateY(-50%) scale(0.9);
+  background: rgba(48, 22, 108, 0.94);
+}
+.dp-arrow-prev { left: 18px; }
+.dp-arrow-next { right: 18px; }
+
+/* Bottom Dance Together toggle button */
+.dp-footer {
+  position: relative;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 4px;
+}
+.dp-together-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 248px;
+  height: 58px;
+  padding: 0 28px;
+  border-radius: 999px;
+  border: 2.5px solid #ffd86b;
+  background: linear-gradient(135deg, #ff5fb2 0%, #9b4dff 52%, #38bdf8 100%);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 20px;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 6px rgba(18, 6, 44, 0.55);
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.52),
+    0 0 24px rgba(255, 112, 200, 0.45);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+.dp-together-btn:active {
+  transform: scale(0.94);
+}
+.dp-together-btn.is-together {
+  border-color: #fff3b0;
+  background: linear-gradient(135deg, #ff9f43 0%, #ff5f9e 55%, #a855f7 100%);
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.55),
+    0 0 32px rgba(255, 210, 90, 0.6);
+}
+
+/* ===== Mobile Portrait Polish (<= 679px) ===== */
+@media (max-width: 679px) {
+  .dp-stage-root {
+    padding: max(12px, env(safe-area-inset-top)) 10px max(18px, env(safe-area-inset-bottom));
+  }
+  .dp-header {
+    max-width: calc(100vw - 128px);
+    margin-top: 4px;
+  }
+  .dp-title-pill {
+    padding: 6px 14px 6px 8px;
+    gap: 8px;
+  }
+  .dp-solo-wrap {
+    width: min(60vh, 88vw);
+    height: min(60vh, 88vw);
+    border-radius: 30px;
+  }
+  .dp-arrow {
+    width: 48px;
+    height: 48px;
+  }
+  .dp-arrow svg {
+    width: 24px;
+    height: 24px;
+  }
+  .dp-arrow-prev { left: 8px; }
+  .dp-arrow-next { right: 8px; }
+
+  /* Clean 2-top + 1-bottom pyramid on mobile portrait so all 3 dancers stay HUGE */
+  .dp-trio-wrap {
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 384px;
+    padding: 0 12px;
+    gap: 12px;
+  }
+  .dp-trio-slot {
+    width: min(42vw, 26vh, 166px);
+    height: min(42vw, 26vh, 166px);
+    border-radius: 24px;
+  }
+  .dp-trio-slot.dp-center-slot {
+    transform: none;
+  }
+  .dp-trio-slot.dp-center-slot.dp-pulse {
+    animation: dpTapBounce 0.52s cubic-bezier(0.22, 1.35, 0.36, 1);
+  }
+  .dp-slot-label {
+    bottom: 6px;
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+  .dp-together-btn {
+    min-width: 224px;
+    height: 54px;
+    font-size: 18px;
+  }
+}
+
+/* ===== Menu Card Styling ===== */
 .mode-card.mode-danceparty {
-  position: relative; color: #fff6e8;
-  border: 3px solid #ff70c8; border-radius: 22px;
+  position: relative;
+  color: #fff6e8;
+  border: 3px solid #ff70c8;
+  border-radius: 22px;
   background:
     radial-gradient(circle at 22% 18%, rgba(255, 222, 92, 0.34), transparent 44%),
     radial-gradient(circle at 82% 24%, rgba(108, 228, 255, 0.32), transparent 48%),
@@ -22,11 +412,20 @@
   box-shadow: inset 0 0 0 2px rgba(255, 180, 232, 0.32), 0 10px 26px rgba(18, 6, 44, 0.48);
 }
 .mode-danceparty .mode-title {
-  color: #ffe88a; text-shadow: 0 2px 8px rgba(255, 76, 178, 0.55);
+  color: #ffe88a;
+  text-shadow: 0 2px 8px rgba(255, 76, 178, 0.55);
 }
 .mode-danceparty .mode-letters { color: #f1e4ff; }
 .danceparty-preview {
-  display: block; height: 84px; background: rgba(18, 8, 44, 0.78);
-  border-radius: 12px; overflow: hidden; border: 1.5px solid rgba(255, 138, 214, 0.6);
+  display: block;
+  height: 84px;
+  background: rgba(18, 8, 44, 0.78);
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 138, 214, 0.6);
 }
-.danceparty-preview canvas { display: block; width: 100%; height: 100%; }
+.danceparty-preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
