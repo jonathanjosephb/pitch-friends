@@ -1,0 +1,399 @@
+/* ===== Mode 44: Baby Dino Duet — Pixar 3D Looping Video Duet & Triad Harmony ===== */
+.screen.dinoduet {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  padding: 0;
+  background:
+    radial-gradient(ellipse at 50% 15%, rgba(255, 232, 150, 0.55) 0%, rgba(255, 232, 150, 0) 58%),
+    linear-gradient(180deg, #1b5e43 0%, #2b7a52 38%, #1e5638 76%, #133925 100%);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, sans-serif;
+}
+
+.dd-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.dd-root {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  gap: 8px;
+}
+
+/* Top harmony badge */
+.dd-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+  padding-right: 54px; /* clear top-right exit button */
+  padding-left: 54px;
+  max-width: 100%;
+}
+
+.dd-harmony-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 3px solid rgba(255, 241, 180, 0.85);
+  background: linear-gradient(180deg, rgba(255, 252, 235, 0.96), rgba(255, 239, 194, 0.94));
+  color: #1f4029;
+  font-weight: 900;
+  font-size: clamp(16px, 2.6vw, 24px);
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 24px rgba(10, 38, 22, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+  max-width: 92vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dd-harmony-pill:active,
+.dd-harmony-pill.dd-pulse {
+  transform: scale(1.07);
+  box-shadow: 0 0 28px rgba(255, 222, 89, 0.9), 0 10px 26px rgba(10, 38, 22, 0.35);
+}
+
+.dd-harmony-deg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #236c45;
+  color: #fffbe6;
+  font-size: 0.86em;
+  font-weight: 900;
+}
+
+/* Main Duet / Triad stage */
+.dd-stage {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 1120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2.8vw, 34px);
+  min-height: 0;
+}
+
+/* Glowing musical bridge arc behind dinos */
+.dd-bridge {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  top: 44%;
+  height: 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 220, 102, 0.3), rgba(255, 248, 196, 0.85), rgba(255, 220, 102, 0.3));
+  box-shadow: 0 0 24px rgba(255, 225, 110, 0.55);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+  transition: opacity 0.25s, transform 0.25s, box-shadow 0.25s;
+}
+.dd-bridge.dd-glow {
+  opacity: 1;
+  transform: scaleY(1.65);
+  box-shadow: 0 0 42px rgba(255, 236, 128, 1), 0 0 80px rgba(120, 255, 190, 0.7);
+}
+
+/* Individual Dino Slot */
+.dd-slot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s;
+}
+
+.dd-slot-mid {
+  display: none;
+}
+.dd-stage.dd-triad .dd-slot-mid {
+  display: flex;
+  animation: ddPopIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes ddPopIn {
+  0% { transform: scale(0.35) translateY(30px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+/* HUGE hero video circle/medallion */
+.dd-hero-btn {
+  position: relative;
+  width: min(41vw, 48vh, 390px);
+  height: min(41vw, 48vh, 390px);
+  padding: 0;
+  border-radius: 34px;
+  border: 6px solid var(--dino-color, #F59E0B);
+  background: #173e29;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow:
+    0 16px 40px rgba(8, 30, 17, 0.48),
+    0 0 0 5px rgba(255, 248, 220, 0.75),
+    inset 0 0 18px rgba(255, 255, 255, 0.25);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s, border-color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dd-stage.dd-triad .dd-hero-btn {
+  width: min(29vw, 44vh, 320px);
+  height: min(29vw, 44vh, 320px);
+  border-radius: 28px;
+}
+
+.dd-hero-btn:active {
+  transform: scale(0.95);
+}
+
+.dd-hero-btn.dd-singing {
+  transform: scale(1.06) translateY(-6px);
+  box-shadow:
+    0 20px 50px rgba(8, 30, 17, 0.55),
+    0 0 0 7px #fff7c2,
+    0 0 42px var(--dino-color, #F59E0B);
+}
+
+.dd-hero-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+/* Note + Scale Degree badge on top-left of hero */
+.dd-note-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--dino-color, #F59E0B);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: clamp(16px, 2.5vw, 24px);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.dd-name-tag {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: rgba(16, 48, 30, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #fffbe8;
+  font-weight: 900;
+  font-size: clamp(15px, 2.2vw, 21px);
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+/* Big obvious toddler arrow row under each dino */
+.dd-arrows {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dd-arrow-btn {
+  width: clamp(54px, 9vw, 68px);
+  height: clamp(46px, 7vh, 56px);
+  border-radius: 999px;
+  border: 3px solid rgba(255, 248, 214, 0.9);
+  background: linear-gradient(180deg, #fffdf0 0%, #ffe699 100%);
+  color: #1f4d31;
+  font-size: clamp(22px, 3.2vw, 28px);
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(10, 38, 22, 0.34);
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.dd-arrow-btn:active {
+  transform: scale(0.9);
+}
+
+/* Bottom Action Dock — 3 giant uncluttered buttons */
+.dd-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2.4vw, 20px);
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 780px;
+  padding-bottom: 2px;
+}
+
+.dd-action-btn {
+  flex: 1 1 0;
+  min-height: clamp(56px, 8.2vh, 70px);
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 4px solid rgba(255, 255, 255, 0.9);
+  font-family: inherit;
+  font-weight: 900;
+  font-size: clamp(15px, 2.3vw, 21px);
+  color: #ffffff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 8px 22px rgba(8, 32, 18, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  white-space: nowrap;
+}
+.dd-action-btn:active {
+  transform: scale(0.94);
+}
+
+.dd-btn-sing {
+  background: linear-gradient(180deg, #ff9f1c 0%, #f06a00 100%);
+}
+.dd-btn-triad {
+  background: linear-gradient(180deg, #ec4899 0%, #be185d 100%);
+}
+.dd-btn-triad.dd-active {
+  background: linear-gradient(180deg, #a855f7 0%, #6d28d9 100%);
+  box-shadow: 0 0 26px rgba(192, 132, 252, 0.85), 0 8px 22px rgba(8, 32, 18, 0.4);
+}
+.dd-btn-parade {
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+}
+.dd-btn-parade.dd-playing {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  box-shadow: 0 0 26px rgba(248, 113, 113, 0.85), 0 8px 22px rgba(8, 32, 18, 0.4);
+}
+
+/* Exit button z-index above stage */
+.dinoduet-exit {
+  z-index: 20;
+}
+
+/* Menu card accent */
+.mode-card.mode-dinoduet {
+  background: linear-gradient(135deg, #e7f9ee 0%, #fef3c7 100%);
+  border-color: #2e8b57;
+}
+.dinoduet-preview {
+  display: block;
+  width: 100%;
+  height: 112px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1b5e43, #133925);
+}
+.dinoduet-preview canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Portrait phone layout */
+@media (max-width: 680px) and (orientation: portrait) {
+  .dd-root {
+    padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  .dd-header {
+    padding-left: 10px;
+    padding-right: 54px;
+  }
+  .dd-harmony-pill {
+    padding: 8px 14px;
+    font-size: 15px;
+    gap: 6px;
+  }
+  .dd-stage {
+    gap: 10px;
+  }
+  .dd-hero-btn {
+    width: min(44vw, 35vh);
+    height: min(44vw, 35vh);
+    border-radius: 24px;
+    border-width: 4px;
+  }
+  .dd-stage.dd-triad {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 10px;
+  }
+  .dd-stage.dd-triad .dd-hero-btn {
+    width: min(40vw, 25vh);
+    height: min(40vw, 25vh);
+    border-radius: 22px;
+  }
+  .dd-stage.dd-triad .dd-slot-mid {
+    order: 3;
+  }
+  .dd-note-badge {
+    top: 6px;
+    left: 6px;
+    padding: 4px 9px;
+    font-size: 14px;
+  }
+  .dd-name-tag {
+    bottom: 6px;
+    padding: 3px 11px;
+    font-size: 13px;
+  }
+  .dd-arrow-btn {
+    width: 52px;
+    height: 44px;
+    font-size: 20px;
+  }
+  .dd-dock {
+    gap: 8px;
+  }
+  .dd-action-btn {
+    min-height: 54px;
+    padding: 8px 8px;
+    font-size: 14px;
+    border-width: 3px;
+    gap: 4px;
+  }
+}

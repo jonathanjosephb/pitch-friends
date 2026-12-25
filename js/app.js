@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8r";
+  const APP_VERSION = "8s";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -126,7 +126,8 @@
     snowglobe: $("screen-snowglobe"),
     startrain: $("screen-startrain"),
     danceparty: $("screen-danceparty"),
-    bathband: $("screen-bathband")
+    bathband: $("screen-bathband"),
+    dinoduet: $("screen-dinoduet")
   };
 
   function later(ms, fn) {
@@ -1840,7 +1841,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -9539,6 +9540,201 @@
     });
   })();
 
+
+  /* ===== Mode 44: Baby Dino Duet =====
+     7 Pixar 3D looping video baby dinosaurs across C4..B4 (scale degrees 1..7) on a
+     side-by-side Dual-Hero Video Duet Stage with Call-and-Response harmony, all 21 intervals,
+     pop-in 3rd dino Triad mode, and automated 4-chord Dino Parade. Only jj's real C4..B4
+     recordings through DynamicsCompressorNode. AnaNeural voices in audio/dinoduet/. */
+  const DD_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let ddRunning = false;
+  let ddGame = null;
+  let ddBus = null;
+  let ddSoloV = [];
+  let ddChordV = [];
+  let ddVoices = {};
+  let ddVoicesLoading = null;
+  let ddSpeakingSrc = null;
+
+  function ddOut() {
+    if (ddBus && ddBus.context === audioCtx) return ddBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      ddBus = comp;
+    } catch (e) { ddBus = masterGain; }
+    return ddBus;
+  }
+  function loadDinoDuetVoices() {
+    if (ddVoicesLoading) return ddVoicesLoading;
+    const keys = (window.BabyDinoDuet && window.BabyDinoDuet.VOICE_KEYS) || [];
+    ddVoicesLoading = Promise.all(keys.map(async (k) => {
+      try { ddVoices[k] = await decodeFromUrls(["audio/dinoduet/" + k + ".m4a", "audio/dinoduet/" + k + ".mp3"]); } catch (e) { /* fallback */ }
+    }));
+    return ddVoicesLoading;
+  }
+  function ddFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* stopped */ }
+    });
+  }
+  function ddStopSpeak() {
+    if (ddSpeakingSrc) {
+      try { ddSpeakingSrc.onended = null; ddSpeakingSrc.stop(); } catch (e) { /* ignore */ }
+      ddSpeakingSrc = null;
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function ddStopAll() {
+    ddStopSpeak();
+    if (!audioCtx) { ddSoloV = []; ddChordV = []; return; }
+    const t = audioCtx.currentTime;
+    ddFadeList(ddSoloV, t); ddSoloV = [];
+    ddFadeList(ddChordV, t); ddChordV = [];
+  }
+  function ddStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(ddOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") ddSoloV = ddSoloV.filter((x) => x !== v);
+        else ddChordV = ddChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") ddSoloV.push(v);
+      else ddChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function ddOnSolo(idx) {
+    if (!ddRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < DD_NOTES.length)) return;
+    const when = audioCtx.currentTime + 0.005;
+    ddFadeList(ddSoloV, when); ddSoloV = [];
+    ddStartVoice(DD_NOTES[idx], when, 0.86, "solo");
+  }
+  function ddOnChord(indices) {
+    if (!ddRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    ddFadeList(ddChordV, when); ddChordV = [];
+    const list = indices.filter((d) => d >= 0 && d < DD_NOTES.length);
+    const n = list.length;
+    const perVol = n === 1 ? 0.72 : n === 2 ? 0.52 : n === 3 ? 0.37 : 0.28;
+    list.forEach((d) => ddStartVoice(DD_NOTES[d], when, perVol, "chord"));
+  }
+  function ddOnSpeak(key, text) {
+    if (!ddRunning) return;
+    ddStopSpeak();
+    const buf = ddVoices[key];
+    if (buf && audioCtx) {
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const g = audioCtx.createGain();
+        g.gain.value = 0.92;
+        src.connect(g);
+        g.connect(masterGain);
+        ddSpeakingSrc = src;
+        src.onended = () => { if (ddSpeakingSrc === src) ddSpeakingSrc = null; };
+        src.start(0);
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    try {
+      if (window.speechSynthesis && text) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.95; u.pitch = 1.1;
+        window.speechSynthesis.speak(u);
+      }
+    } catch (e) { /* ignore */ }
+  }
+  async function startDinoDuet() {
+    if (!window.BabyDinoDuet) { console.error("BabyDinoDuet missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadDinoDuetVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ddStopAll();
+    ddRunning = true;
+    showScreen("dinoduet");
+    if (ddGame) { ddGame.destroy(); ddGame = null; }
+    ddGame = window.BabyDinoDuet.create($("dd-canvas"), {
+      onSolo: ddOnSolo,
+      onChord: ddOnChord,
+      onSpeak: ddOnSpeak,
+      onStopAll: ddStopAll
+    });
+    window.__ddGame = ddGame;
+  }
+  function exitDinoDuet() {
+    if (!ddRunning) return;
+    guardMenuClicks();
+    ddRunning = false;
+    if (ddGame) { ddGame.destroy(); ddGame = null; }
+    ddStopAll();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+  (function wireDinoDuet() {
+    $("mode-dinoduet").addEventListener("click", () => startDinoDuet());
+    const btn = $("dinoduet-exit");
+    let holdTimer = 0;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.type === "keydown" && e.repeat) return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitDinoDuet(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "dinoduet" || !ddGame || e.repeat) return;
+      if (e.key === "Escape") exitDinoDuet();
+      else if (e.key === "ArrowLeft") ddGame.swapLeft(-1);
+      else if (e.key === "ArrowRight") ddGame.swapRight(1);
+      else if (e.key === " ") { e.preventDefault(); ddGame.singTogether(); }
+      else if (e.key === "t" || e.key === "T") ddGame.toggleTriad();
+    });
+  })();
+
   let stRunning = false;
   let stGame = null;
   let stBus = null;
@@ -11307,6 +11503,12 @@
     const bbPv = () => { try { window.BubbleBathBand.drawPreview(bbv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(bbPv);
     window.addEventListener("resize", () => { clearTimeout(bbPv.t); bbPv.t = setTimeout(bbPv, 200); });
+  }
+  if (window.BabyDinoDuet) {
+    const ddv = $("preview-dinoduet");
+    const ddPv = () => { try { window.BabyDinoDuet.drawPreview(ddv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(ddPv);
+    window.addEventListener("resize", () => { clearTimeout(ddPv.t); ddPv.t = setTimeout(ddPv, 200); });
   }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");
