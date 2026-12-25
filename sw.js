@@ -1,6 +1,6 @@
 /* Pitch Friends service worker — network-first for the app shell so iPhone
    updates reliably; cache-first for audio and icons. Offline fallback. */
-const VERSION = 'pitch-friends-v8s';
+const VERSION = 'pitch-friends-v8t';
 const ASSETS = [
   './',
   './index.html',
@@ -389,7 +389,7 @@ const ASSETS = [
   './audio/bathband/s_polly.m4a',
   './audio/bathband/s_polly.mp3',
   './css/dinoduet.css',
-  './css/dinoduet.css?v=8s',
+  './css/dinoduet.css?v=8t',
   './js/dinoduet.js',
   './js/dinoduet.js?v=8s',
   './video/dinoduet/d0.jpg',
