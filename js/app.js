@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8v";
+  const APP_VERSION = "8w";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -128,7 +128,8 @@
     danceparty: $("screen-danceparty"),
     bathband: $("screen-bathband"),
     dinoduet: $("screen-dinoduet"),
-    toybox: $("screen-toybox")
+    toybox: $("screen-toybox"),
+    singingforest: $("screen-singingforest")
   };
 
   function later(ms, fn) {
@@ -1842,7 +1843,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -9944,6 +9945,210 @@
       tbGame.onKey(e.key);
     });
   })();
+
+  /* =========================================================================
+     Mode 46: Luna's Singing Forest — Full-bleed auto-progressing Disney
+     interactive storybook with 6 hand-painted animated scenes, AnaNeural
+     narration in audio/singingforest/, and jj's real C4..B4 recordings
+     routed through a shared DynamicsCompressorNode. No drum beat (SONG_BEAT_SCREENS).
+     ========================================================================= */
+  const SF_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let sfRunning = false;
+  let sfGame = null;
+  let sfBus = null;
+  let sfVoicesV = [];
+  let sfNarration = {};
+  let sfNarrationLoading = null;
+  let sfSpeakingSrc = null;
+
+  function sfOut() {
+    if (sfBus && sfBus.context === audioCtx) return sfBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      sfBus = comp;
+    } catch (e) { sfBus = masterGain; }
+    return sfBus;
+  }
+  function loadSingingForestVoices() {
+    if (sfNarrationLoading) return sfNarrationLoading;
+    const keys = (window.SingingForest && window.SingingForest.VOICE_KEYS) || [];
+    sfNarrationLoading = Promise.all(keys.map(async (k) => {
+      try { sfNarration[k] = await decodeFromUrls(["audio/singingforest/" + k + ".m4a", "audio/singingforest/" + k + ".mp3"]); } catch (e) { /* fallback */ }
+    }));
+    return sfNarrationLoading;
+  }
+  function sfFadeAll(t, fade) {
+    const f = fade || 0.06;
+    sfVoicesV.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* stopped */ }
+    });
+    sfVoicesV = [];
+  }
+  function sfStopSpeak() {
+    if (sfSpeakingSrc) {
+      try { sfSpeakingSrc.onended = null; sfSpeakingSrc.stop(); } catch (e) { /* ignore */ }
+      sfSpeakingSrc = null;
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function sfStopAll() {
+    sfStopSpeak();
+    if (!audioCtx) { sfVoicesV = []; return; }
+    sfFadeAll(audioCtx.currentTime, 0.06);
+  }
+  function sfStartNote(id, when, vol) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.01);
+      src.connect(gain);
+      gain.connect(sfOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { sfVoicesV = sfVoicesV.filter((x) => x !== v); };
+      src.start(when);
+      sfVoicesV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function sfOnArpeggio(indices, stepMs, vol) {
+    if (!sfRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.01;
+    const step = (stepMs || 220) / 1000;
+    const v = vol || 0.54;
+    indices.forEach((idx, i) => {
+      if (idx >= 0 && idx < SF_NOTES.length) {
+        sfStartNote(SF_NOTES[idx], when + i * step, v);
+      }
+    });
+  }
+  function sfOnChord(indices) {
+    if (!sfRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.01;
+    sfFadeAll(when, 0.07);
+    const vol = indices.length >= 4 ? 0.36 : 0.44;
+    indices.forEach((idx, i) => {
+      if (idx >= 0 && idx < SF_NOTES.length) {
+        sfStartNote(SF_NOTES[idx], when + i * 0.022, vol);
+      }
+    });
+  }
+  function sfOnMelody(indices, stepMs, vol) {
+    if (!sfRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.01;
+    const step = (stepMs || 210) / 1000;
+    const v = vol || 0.72;
+    indices.forEach((idx, i) => {
+      if (idx >= 0 && idx < SF_NOTES.length) {
+        sfStartNote(SF_NOTES[idx], when + i * step, v);
+      }
+    });
+  }
+  function sfOnSpeak(key) {
+    if (!sfRunning || !audioCtx) return 0;
+    sfStopSpeak();
+    const buf = sfNarration[key];
+    if (!buf) return 0;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.9;
+      src.connect(g);
+      g.connect(sfOut());
+      sfSpeakingSrc = src;
+      src.onended = () => { if (sfSpeakingSrc === src) sfSpeakingSrc = null; };
+      src.start();
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  async function startSingingForest() {
+    if (!window.SingingForest) { console.error("SingingForest missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadSingingForestVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    sfStopAll();
+    if (!sfGame) {
+      sfGame = window.SingingForest.create($("screen-singingforest"), $("sf-canvas"), {
+        onArpeggio: sfOnArpeggio,
+        onChord: sfOnChord,
+        onMelody: sfOnMelody,
+        onSpeak: sfOnSpeak,
+        onStop: sfStopAll
+      });
+    }
+    sfRunning = true;
+    showScreen("singingforest");
+    sfGame.start();
+    window.__sfGame = sfGame;
+  }
+  function exitSingingForest() {
+    if (!sfRunning) return;
+    guardMenuClicks();
+    sfRunning = false;
+    sfStopAll();
+    if (sfGame) sfGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+  (function wireSingingForest() {
+    const onResize = () => { if (sfRunning && sfGame) sfGame.resize(); };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", () => setTimeout(onResize, 200));
+    $("mode-singingforest").addEventListener("click", () => startSingingForest());
+    const btn = $("singingforest-exit");
+    if (btn) {
+      let holdTimer = 0;
+      const cancel = () => {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+        btn.classList.remove("holding");
+      };
+      const begin = (e) => {
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        if (e.type === "keydown" && e.repeat) return;
+        cancel();
+        btn.classList.add("holding");
+        holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitSingingForest(); }, testMode ? 30 : EXIT_HOLD_MS);
+      };
+      btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+      btn.addEventListener("keydown", begin);
+      btn.addEventListener("keyup", cancel);
+      btn.addEventListener("blur", cancel);
+      btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "singingforest" || !sfGame || e.repeat) return;
+      if (e.key === "Escape") { exitSingingForest(); return; }
+      sfGame.onKey(e.key);
+    });
+  })();
+
 
   let stRunning = false;
   let stGame = null;
