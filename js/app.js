@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8z";
+  const APP_VERSION = "9a";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -10171,13 +10171,8 @@
     });
     bdVoicesV = [];
   }
-  function bdStopSpeak() {
-    if (bdSpeakingSrc) {
-      try { bdSpeakingSrc.onended = null; bdSpeakingSrc.stop(); } catch (e) { /* ignore */ }
-      bdSpeakingSrc = null;
-    }
-    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-  }
+  // bdStopSpeak is defined with the v9a speech-completion promise below.
+
   function bdStopAll() {
     bdStopSpeak();
     if (!audioCtx) { bdVoicesV = []; return; }
@@ -10208,11 +10203,47 @@
     bdFadeAll(when, 0.05);
     bdStartNote(BD_NOTES[idx], when + 0.06, vol || 0.84);
   }
+  let bdSpeakResolve = null;
+  function bdFinishSpeak(src) {
+    if (src && bdSpeakingSrc === src) bdSpeakingSrc = null;
+    const r = bdSpeakResolve;
+    bdSpeakResolve = null;
+    if (r) r();
+  }
+  function bdStopSpeak() {
+    if (bdSpeakingSrc) {
+      const src = bdSpeakingSrc;
+      try { src.onended = null; src.stop(); } catch (e) { /* ignore */ }
+      bdSpeakingSrc = null;
+      bdFinishSpeak(src);
+    } else {
+      bdFinishSpeak(null);
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  // v9a: resolves only when this clip's real ended event fires. A safety fallback
+  // is always longer than the clip (duration + 2.5s) so it can never cut speech short.
+  // Does not stop a clip that is still speaking; the story waits for it to finish.
   function bdOnSpeak(key) {
-    if (!bdRunning || !audioCtx) return 0;
-    bdStopSpeak();
+    if (!bdRunning || !audioCtx) return Promise.resolve();
+    if (bdSpeakingSrc) {
+      // A clip is still speaking: never cut it off and never drop this line.
+      // Wait for the current clip to finish, then speak this one.
+      const prev = bdSpeakingSrc;
+      return new Promise((resolve) => {
+        const wait = () => {
+          if (!bdRunning) { resolve(); return; }
+          if (bdSpeakingSrc && bdSpeakingSrc !== prev) {
+            // another clip started; keep waiting until the voice is free
+          }
+          if (bdSpeakingSrc) { setTimeout(wait, 40); return; }
+          bdOnSpeak(key).then(resolve, resolve);
+        };
+        setTimeout(wait, 40);
+      });
+    }
     const buf = bdNarration[key];
-    if (!buf) return 0;
+    if (!buf) return Promise.resolve();
     try {
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
@@ -10221,10 +10252,14 @@
       src.connect(g);
       g.connect(bdOut());
       bdSpeakingSrc = src;
-      src.onended = () => { if (bdSpeakingSrc === src) bdSpeakingSrc = null; };
-      src.start();
-      return Math.round(buf.duration * 1000);
-    } catch (e) { return 0; }
+      return new Promise((resolve) => {
+        bdSpeakResolve = resolve;
+        src.onended = () => bdFinishSpeak(src);
+        src.start();
+        const safety = Math.round((buf.duration || 8) * 1000 + 2500);
+        setTimeout(() => { if (bdSpeakResolve === resolve) bdFinishSpeak(src); }, safety);
+      });
+    } catch (e) { return Promise.resolve(); }
   }
   async function startBluesDance() {
     if (!window.BluesDance) { console.error("BluesDance missing"); return; }

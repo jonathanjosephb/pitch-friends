@@ -147,6 +147,10 @@
     function makeLayer(cls) {
       const wrap = document.createElement("div");
       wrap.className = "bd-layer " + cls;
+      const ambient = document.createElement("img");
+      ambient.className = "bd-ambient";
+      ambient.alt = "";
+      ambient.decoding = "async";
       const poster = document.createElement("img");
       poster.className = "bd-poster";
       poster.alt = "";
@@ -159,9 +163,10 @@
       vid.setAttribute("playsinline", "");
       vid.setAttribute("webkit-playsinline", "");
       vid.preload = "auto";
+      wrap.appendChild(ambient);
       wrap.appendChild(poster);
       wrap.appendChild(vid);
-      return { wrap, poster, vid };
+      return { wrap, ambient, poster, vid };
     }
 
     const layerA = makeLayer("bd-layer-a");
@@ -245,6 +250,9 @@
     let activeLayer = 0; // 0 = A, 1 = B
     let timers = [];
     let rafId = 0;
+    let seq = 0;            // invalidates pending speech continuations on scene change / stop
+    let speechActive = false;
+    let speechDone = Promise.resolve();
     let vw = window.innerWidth;
     let vh = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -311,11 +319,13 @@
     updatePauseIcon();
 
     // Project an image-space (imgX, imgY) coordinate onto screen pixels matching object-fit: cover + object-position
+    // v9a: foreground uses object-fit: contain, so map image coords onto the
+    // fully visible 4:3 rectangle (letterboxed/pillarboxed over the ambient backdrop).
     function projectTarget(sc) {
-      const scale = Math.max(vw / IMG_W, vh / IMG_H);
+      const scale = Math.min(vw / IMG_W, vh / IMG_H);
       const drawW = IMG_W * scale;
       const drawH = IMG_H * scale;
-      const offsetX = (vw - drawW) * (sc.focusX || 0.5);
+      const offsetX = (vw - drawW) * 0.5;
       const offsetY = (vh - drawH) * 0.5;
       let sx = offsetX + sc.targetX * drawW;
       let sy = offsetY + sc.targetY * drawH;
@@ -349,9 +359,7 @@
     }
 
     function loadIntoLayer(layer, sc) {
-      const objPos = Math.round((sc.focusX || 0.5) * 100) + "% 50%";
-      layer.poster.style.objectPosition = objPos;
-      layer.vid.style.objectPosition = objPos;
+      layer.ambient.src = sc.jpg;
       layer.poster.src = sc.jpg;
       if (layer.vid.dataset.sceneId !== sc.id) {
         layer.vid.dataset.sceneId = sc.id;
@@ -363,9 +371,34 @@
       if (p && typeof p.catch === "function") p.catch(() => {});
     }
 
+    function speak(key) {
+      const my = seq;
+      speechActive = true;
+      let ret = 0;
+      try { ret = cb.onSpeak ? cb.onSpeak(key) : 0; } catch (e) { ret = 0; }
+      const p = (ret && typeof ret.then === "function") ? ret : Promise.resolve();
+      speechDone = p.then(() => {
+        if (my === seq) speechActive = false;
+      }, () => {
+        if (my === seq) speechActive = false;
+      });
+      return speechDone;
+    }
+
+    function whenSpeechDone() {
+      return speechActive ? speechDone : Promise.resolve();
+    }
+
+    function alive(my) {
+      return running && !paused && my === seq;
+    }
+
     function enterScene(idx) {
       if (!running) return;
       clearTimers();
+      seq++;
+      speechActive = false;
+      speechDone = Promise.resolve();
       if (cb.onStop) cb.onStop();
 
       sceneIdx = idx;
@@ -401,16 +434,18 @@
         if (cb.onNote) cb.onNote(sc.noteIdx, 0.8);
       });
 
-      // Ana starts the story beat immediately
-      let introMs = 6000;
+      // Ana starts the story beat immediately. The follow-up prompt waits for the
+      // intro's real ended event + ~1.8s, and only if Blue still hasn't tapped.
+      const my = seq;
       after(200, () => {
         if (paused) return;
-        const durMs = cb.onSpeak ? cb.onSpeak(sc.introKey) : 0;
-        introMs = durMs || 6000;
-        // Follow-up prompt only if she still hasn't tapped ~2s after the intro ends
-        after(introMs + 2000, () => {
-          if (paused || phase !== "waiting") return;
-          if (cb.onSpeak) cb.onSpeak(sc.promptKey);
+        speak(sc.introKey).then(() => {
+          if (!alive(my)) return;
+          after(1800, () => {
+            if (!alive(my) || phase !== "waiting") return;
+            if (speechActive) return;
+            speak(sc.promptKey);
+          });
         });
       });
 
@@ -436,12 +471,18 @@
     }
 
     function scheduleNudge() {
+      const my = seq;
       after(6500, () => {
-        if (!running || paused || phase !== "waiting") return;
+        if (!alive(my) || phase !== "waiting") return;
+        // Never start a nudge while Ana is still speaking.
+        if (speechActive) {
+          scheduleNudge();
+          return;
+        }
         const sc = SCENES[sceneIdx];
         const pt = projectTarget(sc);
         spawnBurst(pt.x, pt.y, sc.sparkleCols, 14);
-        if (cb.onSpeak) cb.onSpeak("nudge");
+        speak("nudge");
         scheduleNudge();
       });
     }
@@ -466,32 +507,42 @@
       // Ring the single note immediately (jj's real recording)
       if (cb.onNote) cb.onNote(sc.noteIdx, 0.88);
 
-      // Ana's joyful reaction shortly after the tap
-      after(400, () => {
-        const durMs = cb.onSpeak ? cb.onSpeak(sc.joyKey) : 0;
-        const joyMs = durMs || 2100;
-        if (sc.isFinale) {
-          // After celebrating A, play C D E F G A one-by-one (~550ms per note), then Watch Again
-          after(joyMs + 300, () => {
-            chordRibbon.textContent = "C · D · E · F · G · A";
-            for (let i = 0; i < 6; i++) {
-              after(i * 550, () => {
-                spawnBurst(vw * (0.3 + 0.08 * i), vh * 0.36, sc.sparkleCols, 26);
-                if (cb.onNote) cb.onNote(i, 0.82);
+      // If Ana is still speaking (intro or prompt), let that sentence finish.
+      // Then play the joy clip ~200ms later, and advance only after joy's real ended event.
+      const my = seq;
+      const gap = speechActive ? 200 : 400;
+      whenSpeechDone().then(() => {
+        if (!alive(my) || phase !== "payoff") return;
+        after(gap, () => {
+          if (!alive(my) || phase !== "payoff") return;
+          speak(sc.joyKey).then(() => {
+            if (!alive(my) || phase !== "payoff") return;
+            if (sc.isFinale) {
+              // After celebrating A, wait ~350ms, then C D E F G A one-by-one (~550ms), then Watch Again
+              after(350, () => {
+                if (!alive(my) || phase !== "payoff") return;
+                chordRibbon.textContent = "C · D · E · F · G · A";
+                for (let i = 0; i < 6; i++) {
+                  after(i * 550, () => {
+                    spawnBurst(vw * (0.3 + 0.08 * i), vh * 0.36, sc.sparkleCols, 26);
+                    if (cb.onNote) cb.onNote(i, 0.82);
+                  });
+                }
+                after(6 * 550 + 450, () => {
+                  if (!alive(my)) return;
+                  phase = "finale_done";
+                  chordRibbon.classList.remove("is-visible");
+                  replayBtn.classList.add("is-visible");
+                });
+              });
+            } else {
+              after(350, () => {
+                if (!alive(my) || phase !== "payoff") return;
+                enterScene(sceneIdx + 1);
               });
             }
-            after(6 * 550 + 450, () => {
-              phase = "finale_done";
-              chordRibbon.classList.remove("is-visible");
-              replayBtn.classList.add("is-visible");
-            });
           });
-        } else {
-          // Auto-crossfade to the next scene shortly after the joy clip ends
-          after(joyMs + 350, () => {
-            if (!paused && running) enterScene(sceneIdx + 1);
-          });
-        }
+        });
       });
     }
 
@@ -523,6 +574,8 @@
       const curLayer = activeLayer === 0 ? layerA : layerB;
       if (paused) {
         clearTimers();
+        seq++;
+        speechActive = false;
         if (cb.onStop) cb.onStop();
         try { curLayer.vid.pause(); } catch (err) { /* ignore */ }
       } else {
@@ -542,8 +595,14 @@
       e.stopPropagation();
       if (!running) return;
       replayBtn.classList.remove("is-visible");
-      if (cb.onSpeak) cb.onSpeak("again");
-      after(500, () => enterScene(0));
+      const my = seq;
+      speak("again").then(() => {
+        if (!running || my !== seq) return;
+        after(200, () => {
+          if (!running || my !== seq) return;
+          enterScene(0);
+        });
+      });
     });
 
     function drawStar(x, y, r, alpha, col) {
@@ -643,6 +702,8 @@
       running = false;
       paused = false;
       phase = "idle";
+      seq++;
+      speechActive = false;
       clearTimers();
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       hotspot.classList.remove("is-visible");

@@ -39,15 +39,40 @@
   z-index: 2;
 }
 
+/* v9a: soft full-bleed ambient backdrop of the same scene, so the uncropped
+   4:3 foreground never sits on black letterbox bars. */
+.bd-ambient {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  pointer-events: none;
+  transform: scale(1.15);
+  filter: blur(28px) saturate(1.15) brightness(0.72);
+  z-index: 0;
+}
+
+/* v9a: foreground shows 100% of the 4:3 artwork (object-fit: contain) and its
+   outer ~2% is feathered so it melts into the matching ambient backdrop. */
 .bd-poster,
 .bd-video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: 50% 50%;
   pointer-events: none;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, #000 2%, #000 98%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 2%, #000 98%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, #000 2%, #000 98%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 2%, #000 98%, transparent 100%);
+  mask-composite: intersect;
 }
 .bd-poster {
   z-index: 1;
