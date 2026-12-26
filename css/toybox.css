@@ -1,0 +1,519 @@
+/* ===== Mode 45: Peek-a-Boo Toybox (css/toybox.css) ===== */
+.screen.toybox {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  background:
+    radial-gradient(circle at 18% 14%, rgba(255, 250, 224, 0.92), transparent 46%),
+    radial-gradient(circle at 84% 18%, rgba(255, 222, 238, 0.72), transparent 48%),
+    radial-gradient(circle at 50% 88%, rgba(255, 226, 174, 0.85), transparent 58%),
+    linear-gradient(180deg, #fff8eb 0%, #ffeed9 48%, #f8d8b5 82%, #e8be92 100%);
+  font-family: "Fredoka", "Nunito", system-ui, -apple-system, sans-serif;
+}
+
+.tb-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.toybox-exit {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 40;
+  color: #6b4423;
+  background: rgba(255, 252, 245, 0.88);
+  box-shadow: 0 6px 18px rgba(107, 68, 35, 0.18);
+}
+
+.tb-root {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  gap: 10px;
+}
+
+/* Top Harmony Plaque */
+.tb-header {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-right: 54px;
+  padding-left: 54px;
+  box-sizing: border-box;
+  min-height: 48px;
+}
+
+.tb-banner {
+  background: rgba(255, 253, 247, 0.94);
+  border: 3px solid #f2c47d;
+  border-radius: 999px;
+  padding: 8px 22px;
+  color: #5b3719;
+  font-size: clamp(16px, 2.5vw, 24px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 24px rgba(139, 84, 34, 0.16), inset 0 2px 0 #fff;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(92vw, 720px);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s;
+}
+.tb-banner.pop {
+  transform: scale(1.06);
+  border-color: #ff8c42;
+}
+
+/* Stage with 3 Huge Magic Toyboxes */
+.tb-stage {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 1120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.6vw, 34px);
+  min-height: 0;
+  position: relative;
+}
+
+/* Wooden nursery shelf subtle accent */
+.tb-stage::after {
+  content: "";
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 4%;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(185, 128, 72, 0.32), rgba(145, 92, 46, 0.45));
+  filter: blur(4px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Individual Magic Toybox Card */
+.tb-box {
+  position: relative;
+  z-index: 1;
+  width: clamp(168px, 28vw, 326px);
+  aspect-ratio: 1 / 1;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  perspective: 900px;
+  outline: none;
+  flex-shrink: 0;
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.tb-box:active {
+  transform: scale(0.95);
+}
+
+/* Closed wobbling animation */
+.tb-box.closed {
+  animation: tb-wobble 2.6s ease-in-out infinite;
+}
+.tb-box.closed:nth-child(2) { animation-delay: 0.45s; }
+.tb-box.closed:nth-child(3) { animation-delay: 0.9s; }
+
+@keyframes tb-wobble {
+  0%, 72%, 100% { transform: rotate(0deg) translateY(0); }
+  78% { transform: rotate(-2.8deg) translateY(-5px); }
+  84% { transform: rotate(2.8deg) translateY(-7px); }
+  90% { transform: rotate(-1.6deg) translateY(-3px); }
+  95% { transform: rotate(1.2deg) translateY(0); }
+}
+
+.tb-box.bounce {
+  animation: tb-pop-bounce 0.46s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes tb-pop-bounce {
+  0% { transform: scale(0.88); }
+  45% { transform: scale(1.09) translateY(-10px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+.tb-box.melody-glow .tb-portal {
+  box-shadow:
+    0 0 0 6px #ffd43b,
+    0 0 36px 10px rgba(255, 200, 40, 0.78),
+    0 16px 34px rgba(107, 68, 35, 0.28);
+  transform: scale(1.05);
+}
+
+/* Open Video Portal */
+.tb-portal {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 34px;
+  overflow: hidden;
+  border: 6px solid var(--tb-col, #ff6b6b);
+  background: var(--tb-bg, #fff4e6);
+  box-shadow:
+    0 16px 36px rgba(110, 68, 30, 0.26),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.72);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, border-color 0.25s;
+}
+
+.tb-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.02);
+  pointer-events: none;
+}
+
+/* Bottom Name + Degree Pill inside Open Portal */
+.tb-tag {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  background: rgba(255, 253, 248, 0.92);
+  border: 2.5px solid var(--tb-col, #ff6b6b);
+  border-radius: 999px;
+  padding: 5px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #4b2c12;
+  font-weight: 800;
+  font-size: clamp(13px, 1.6vw, 18px);
+  box-shadow: 0 4px 12px rgba(75, 44, 18, 0.18);
+  pointer-events: none;
+}
+
+.tb-tag-deg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--tb-col, #ff6b6b);
+  color: #fff;
+  font-size: clamp(12px, 1.4vw, 15px);
+  font-weight: 900;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+/* Closed Gift-Box Cover Overlay (flips open on tap!) */
+.tb-lid-wrap {
+  position: absolute;
+  inset: 0;
+  border-radius: 34px;
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.42), transparent 52%),
+    linear-gradient(155deg, var(--tb-col, #ff6b6b) 0%, var(--tb-dark, #e04848) 100%);
+  border: 6px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 16px 34px rgba(102, 58, 22, 0.28),
+    inset 0 4px 10px rgba(255, 255, 255, 0.42),
+    inset 0 -8px 14px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transform-origin: top center;
+  transition: transform 0.44s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.34s ease;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Satin cross-ribbon on closed box */
+.tb-lid-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 42%, rgba(255, 248, 210, 0.72) 42%, rgba(255, 248, 210, 0.72) 58%, transparent 58%),
+    linear-gradient(0deg, transparent 42%, rgba(255, 248, 210, 0.72) 42%, rgba(255, 248, 210, 0.72) 58%, transparent 58%);
+  pointer-events: none;
+}
+
+.tb-box.open .tb-lid-wrap {
+  transform: translateY(-28%) rotateX(82deg) scale(0.84);
+  opacity: 0;
+}
+
+.tb-closed-badge {
+  position: relative;
+  z-index: 2;
+  width: clamp(68px, 9.5vw, 98px);
+  height: clamp(68px, 9.5vw, 98px);
+  border-radius: 50%;
+  background: #fffdf8;
+  border: 5px solid #ffd43b;
+  box-shadow: 0 8px 20px rgba(70, 35, 10, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #4f2d12;
+  line-height: 1.05;
+}
+.tb-closed-num {
+  font-size: clamp(28px, 4.2vw, 42px);
+  font-weight: 900;
+  color: var(--tb-dark, #d9480f);
+}
+.tb-closed-note {
+  font-size: clamp(12px, 1.5vw, 15px);
+  font-weight: 800;
+  color: #7b5535;
+}
+
+.tb-closed-hint {
+  position: relative;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.94);
+  color: #5b3719;
+  font-weight: 900;
+  font-size: clamp(13px, 1.6vw, 17px);
+  padding: 5px 14px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+/* Bottom Ultra-Simple Toddler Dock */
+.tb-dock {
+  width: 100%;
+  max-width: 940px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 10;
+}
+
+.tb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.tb-btn {
+  border: 3px solid #fff;
+  border-radius: 999px;
+  padding: 11px 22px;
+  font-family: inherit;
+  font-size: clamp(15px, 2vw, 19px);
+  font-weight: 800;
+  cursor: pointer;
+  color: #fff;
+  box-shadow: 0 7px 18px rgba(107, 68, 35, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+}
+
+.tb-btn:active {
+  transform: scale(0.94);
+}
+
+.tb-mode-btn {
+  background: rgba(255, 252, 245, 0.92);
+  color: #6b4423;
+  border-color: #e9c28b;
+  padding: 9px 20px;
+  min-height: 44px;
+  font-size: clamp(14px, 1.8vw, 17px);
+}
+.tb-mode-btn.active {
+  background: linear-gradient(180deg, #ff922b, #f76707);
+  color: #fff;
+  border-color: #fff;
+  box-shadow: 0 6px 18px rgba(247, 103, 7, 0.34);
+}
+
+.tb-btn-pop {
+  background: linear-gradient(180deg, #ff6b6b, #e03131);
+}
+.tb-btn-next {
+  background: linear-gradient(180deg, #4dabf7, #1c7ed6);
+}
+.tb-btn-mix {
+  background: linear-gradient(180deg, #b197fc, #7950f2);
+}
+
+.tb-song-btn {
+  background: rgba(255, 253, 248, 0.95);
+  color: #5b3719;
+  border-color: #f0c078;
+  padding: 9px 15px;
+  font-size: clamp(13px, 1.7vw, 16px);
+  min-height: 44px;
+}
+.tb-song-btn.active {
+  background: linear-gradient(180deg, #ffd43b, #fab005);
+  color: #4b2808;
+  border-color: #fff;
+  box-shadow: 0 6px 16px rgba(250, 176, 5, 0.38);
+}
+
+.tb-btn-play {
+  background: linear-gradient(180deg, #40c057, #2b8a3e);
+  min-width: 148px;
+}
+.tb-btn-play.playing {
+  background: linear-gradient(180deg, #ff6b6b, #c92a2a);
+}
+
+/* Portrait Mobile Layout (iPhone 390x844 etc.) */
+@media (max-width: 700px) and (orientation: portrait) {
+  .tb-root {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    padding-left: 10px;
+    padding-right: 10px;
+    gap: 8px;
+  }
+  .tb-header {
+    padding-left: 8px;
+    padding-right: 56px;
+    justify-content: flex-start;
+  }
+  .tb-banner {
+    font-size: 15px;
+    padding: 7px 14px;
+    max-width: calc(100vw - 78px);
+  }
+  .tb-stage {
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    gap: 12px 14px;
+  }
+  .tb-stage::after {
+    display: none;
+  }
+  .tb-box {
+    width: min(44vw, 174px);
+  }
+  .tb-portal, .tb-lid-wrap {
+    border-radius: 26px;
+    border-width: 5px;
+  }
+  .tb-tag {
+    bottom: 6px;
+    left: 6px;
+    right: 6px;
+    padding: 3px 8px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .tb-tag-deg {
+    min-width: 21px;
+    height: 21px;
+    font-size: 11px;
+  }
+  .tb-closed-badge {
+    width: 62px;
+    height: 62px;
+    border-width: 4px;
+  }
+  .tb-closed-num {
+    font-size: 26px;
+  }
+  .tb-closed-note {
+    font-size: 11px;
+  }
+  .tb-closed-hint {
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+  .tb-dock {
+    gap: 8px;
+  }
+  .tb-row {
+    gap: 7px;
+  }
+  .tb-btn {
+    padding: 9px 14px;
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .tb-mode-btn {
+    padding: 8px 14px;
+    font-size: 14px;
+    min-height: 40px;
+  }
+  .tb-song-btn {
+    padding: 7px 11px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .tb-btn-play {
+    min-width: 132px;
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .tb-box {
+    width: min(26vw, 48vh);
+  }
+  .tb-btn {
+    padding: 7px 14px;
+    min-height: 38px;
+    font-size: 14px;
+  }
+}
+
+/* Menu Card Preview Styling */
+.mode-toybox {
+  background: linear-gradient(135deg, #fff5e1 0%, #ffe0c8 50%, #ffd6eb 100%) !important;
+  border-color: #ff922b !important;
+}
+.toybox-preview {
+  display: block;
+  width: 100%;
+  height: 76px;
+  margin-top: 8px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.toybox-preview canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}

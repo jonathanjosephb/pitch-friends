@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8s";
+  const APP_VERSION = "8u";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -127,7 +127,8 @@
     startrain: $("screen-startrain"),
     danceparty: $("screen-danceparty"),
     bathband: $("screen-bathband"),
-    dinoduet: $("screen-dinoduet")
+    dinoduet: $("screen-dinoduet"),
+    toybox: $("screen-toybox")
   };
 
   function later(ms, fn) {
@@ -1841,7 +1842,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -9733,6 +9734,199 @@
       else if (e.key === " ") { e.preventDefault(); ddGame.singTogether(); }
       else if (e.key === "t" || e.key === "T") ddGame.toggleTriad();
     });
+
+  /* ---------- Peek-a-Boo Toybox (45th mode) ----------
+     3 giant wobbling surprise toyboxes starring 7 Pixar 3D plush toy friends across C4..B4
+     (scale degrees 1..7), live 1->2->3 harmony building, and 4 brand-new public-domain songs
+     (A-Tisket A-Tasket, Ring Around the Rosie, Oranges and Lemons, Fais Dodo) with melody +
+     chords and Play/Stop. Only jj's real C4..B4 recordings through DynamicsCompressorNode.
+     AnaNeural voices in audio/toybox/. No audible drum beat (SONG_BEAT_SCREENS). */
+  const TB_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let tbRunning = false;
+  let tbGame = null;
+  let tbBus = null;
+  let tbSoloV = [];
+  let tbChordV = [];
+  let tbVoices = {};
+  let tbVoicesLoading = null;
+  let tbSpeakingSrc = null;
+
+  function tbOut() {
+    if (tbBus && tbBus.context === audioCtx) return tbBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      tbBus = comp;
+    } catch (e) { tbBus = masterGain; }
+    return tbBus;
+  }
+  function loadToyboxVoices() {
+    if (tbVoicesLoading) return tbVoicesLoading;
+    const keys = (window.PeekABooToybox && window.PeekABooToybox.VOICE_KEYS) || [];
+    tbVoicesLoading = Promise.all(keys.map(async (k) => {
+      try { tbVoices[k] = await decodeFromUrls(["audio/toybox/" + k + ".m4a", "audio/toybox/" + k + ".mp3"]); } catch (e) { /* fallback */ }
+    }));
+    return tbVoicesLoading;
+  }
+  function tbFadeList(list, t, fade) {
+    const f = fade || 0.05;
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* stopped */ }
+    });
+  }
+  function tbStopSpeak() {
+    if (tbSpeakingSrc) {
+      try { tbSpeakingSrc.onended = null; tbSpeakingSrc.stop(); } catch (e) { /* ignore */ }
+      tbSpeakingSrc = null;
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function tbStopAll() {
+    tbStopSpeak();
+    if (!audioCtx) { tbSoloV = []; tbChordV = []; return; }
+    const t = audioCtx.currentTime;
+    tbFadeList(tbSoloV, t); tbSoloV = [];
+    tbFadeList(tbChordV, t); tbChordV = [];
+  }
+  function tbStartVoice(id, when, vol, bucket) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+      src.connect(gain);
+      gain.connect(tbOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => {
+        if (bucket === "solo") tbSoloV = tbSoloV.filter((x) => x !== v);
+        else tbChordV = tbChordV.filter((x) => x !== v);
+      };
+      src.start(when);
+      if (bucket === "solo") tbSoloV.push(v);
+      else tbChordV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function tbOnSolo(idx) {
+    if (!tbRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < TB_NOTES.length)) return;
+    const when = audioCtx.currentTime + 0.005;
+    tbFadeList(tbSoloV, when); tbSoloV = [];
+    tbStartVoice(TB_NOTES[idx], when, 0.86, "solo");
+  }
+  function tbOnChord(indices) {
+    if (!tbRunning || !audioCtx || !indices || !indices.length) return;
+    const when = audioCtx.currentTime + 0.005;
+    tbFadeList(tbChordV, when); tbChordV = [];
+    const vol = indices.length <= 2 ? 0.56 : 0.44;
+    indices.forEach((idx, i) => {
+      if (idx >= 0 && idx < TB_NOTES.length) {
+        tbStartVoice(TB_NOTES[idx], when + i * 0.018, vol, "chord");
+      }
+    });
+  }
+  function tbOnSongStep(melIdx, chordIndices) {
+    if (!tbRunning || !audioCtx) return;
+    const when = audioCtx.currentTime + 0.005;
+    if (melIdx >= 0 && melIdx < TB_NOTES.length) {
+      tbFadeList(tbSoloV, when, 0.035); tbSoloV = [];
+      tbStartVoice(TB_NOTES[melIdx], when, 0.82, "solo");
+    }
+    if (chordIndices && chordIndices.length) {
+      tbFadeList(tbChordV, when, 0.06); tbChordV = [];
+      chordIndices.forEach((idx, i) => {
+        if (idx >= 0 && idx < TB_NOTES.length) {
+          tbStartVoice(TB_NOTES[idx], when + 0.012 + i * 0.014, 0.34, "chord");
+        }
+      });
+    }
+  }
+  function tbOnSpeak(key) {
+    if (!tbRunning || !audioCtx) return;
+    tbStopSpeak();
+    const buf = tbVoices[key];
+    if (!buf) return;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.88;
+      src.connect(g);
+      g.connect(tbOut());
+      tbSpeakingSrc = src;
+      src.onended = () => { if (tbSpeakingSrc === src) tbSpeakingSrc = null; };
+      src.start();
+    } catch (e) { /* ignore */ }
+  }
+  async function startToybox() {
+    if (!window.PeekABooToybox) { console.error("Peek-a-Boo Toybox missing"); return; }
+    ensureAudio();
+    if (audioCtx && audioCtx.state === "suspended") { try { await audioCtx.resume(); } catch (e) {} }
+    await Promise.all([loadAllAudio(), loadToyboxVoices()]);
+    if (!tbGame) {
+      tbGame = window.PeekABooToybox.create($("screen-toybox"), $("tb-canvas"), {
+        onSolo: tbOnSolo,
+        onChord: tbOnChord,
+        onSongStep: tbOnSongStep,
+        onSpeak: tbOnSpeak,
+        onStop: tbStopAll
+      });
+    }
+    tbRunning = true;
+    showScreen("toybox");
+    tbGame.start();
+  }
+  function stopToybox() {
+    tbRunning = false;
+    tbStopAll();
+    if (tbGame) tbGame.stop();
+  }
+  (() => {
+    const onResize = () => { if (tbRunning && tbGame) tbGame.resize(); };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", () => setTimeout(onResize, 200));
+  })();
+  $("mode-toybox").addEventListener("click", () => startToybox());
+  (() => {
+    const btn = $("toybox-exit");
+    if (!btn) return;
+    let holdTimer = null;
+    const cancel = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      btn.classList.remove("holding");
+    };
+    const begin = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => {
+        holdTimer = null;
+        btn.classList.remove("holding");
+        stopToybox();
+        showScreen("modes");
+      }, 900);
+    };
+    btn.addEventListener("pointerdown", begin);
+    btn.addEventListener("pointerup", cancel);
+    btn.addEventListener("pointercancel", cancel);
+    btn.addEventListener("pointerleave", cancel);
+  })();
+  window.addEventListener("keydown", (e) => {
+    if (currentScreen !== "toybox" || !tbGame || e.repeat) return;
+    if (e.key === "Escape") { stopToybox(); showScreen("modes"); return; }
+    tbGame.onKey(e.key);
+  });
   })();
 
   let stRunning = false;
@@ -11509,6 +11703,12 @@
     const ddPv = () => { try { window.BabyDinoDuet.drawPreview(ddv); } catch (e) { /* preview only */ } };
     requestAnimationFrame(ddPv);
     window.addEventListener("resize", () => { clearTimeout(ddPv.t); ddPv.t = setTimeout(ddPv, 200); });
+  }
+  if (window.PeekABooToybox) {
+    const tbv = $("preview-toybox");
+    const tbPv = () => { try { window.PeekABooToybox.drawPreview(tbv); } catch (e) { /* preview only */ } };
+    requestAnimationFrame(tbPv);
+    window.addEventListener("resize", () => { clearTimeout(tbPv.t); tbPv.t = setTimeout(tbPv, 200); });
   }
   if (window.MirrorLake) {
     const slv = $("preview-swanlake");
