@@ -56,6 +56,8 @@
 
 /* v9a: foreground shows 100% of the 4:3 artwork (object-fit: contain) and its
    outer ~2% is feathered so it melts into the matching ambient backdrop. */
+/* v9b: native 9:16 portrait art. Landscape keeps the full frame (contain)
+   over the blurred matching backdrop. Portrait fills the screen (cover). */
 .bd-poster,
 .bd-video {
   position: absolute;
@@ -65,14 +67,17 @@
   object-fit: contain;
   object-position: 50% 50%;
   pointer-events: none;
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0%, #000 2%, #000 98%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 2%, #000 98%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent 0%, #000 2%, #000 98%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 2%, #000 98%, transparent 100%);
-  mask-composite: intersect;
+}
+
+@media (orientation: portrait) {
+  .bd-poster,
+  .bd-video {
+    object-fit: cover;
+    object-position: 50% 50%;
+  }
+  .bd-ambient {
+    display: none;
+  }
 }
 .bd-poster {
   z-index: 1;
@@ -201,6 +206,7 @@
 .bd-chord-ribbon {
   position: absolute;
   left: 50%;
+  max-width: calc(100vw - 24px);
   bottom: max(28px, env(safe-area-inset-bottom, 24px));
   transform: translateX(-50%) translateY(14px);
   z-index: 7;
@@ -235,8 +241,8 @@
   z-index: 8;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 14px;
+  gap: 6px;
+  padding: 6px 10px;
   border-radius: 999px;
   background: rgba(12, 18, 30, 0.32);
   backdrop-filter: blur(8px);
@@ -244,8 +250,8 @@
   border: 1px solid rgba(255, 244, 210, 0.22);
 }
 .bd-dot {
-  width: 10px;
-  height: 10px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   border: 0;
   padding: 0;

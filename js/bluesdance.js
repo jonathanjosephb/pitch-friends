@@ -1,12 +1,12 @@
 /* Mode 47: Blue's Perfect Pitch Dance (js/bluesdance.js)
    An auto-progressing full-bleed classic 1950s Disney interactive storybook film
    starring Blue and her dancing animal friends, explaining what perfect pitch is
-   with single notes (C, D, E, F, G, A) from jj's real C4..B4 recordings and v8y snappy pacing. */
+   across all 12 chromatic notes (C, D♭, D, E♭, E, F, G♭, G, A♭, A, B♭, B) from jj's real C4..B4 recordings, with v9a unclipped narration. */
 (function () {
   "use strict";
 
-  const IMG_W = 768;
-  const IMG_H = 576;
+  const IMG_W = 540;
+  const IMG_H = 960;
 
   const SCENES = [
     {
@@ -16,8 +16,8 @@
       jpg: "video/bluesdance/s1.jpg",
       focusX: 0.50,
       targetX: 0.62,
-      targetY: 0.34,
-      noteIdx: 0,             // single note C4 (jj's real recording)
+      targetY: 0.46,
+      noteIdx: 0,
       noteLetter: "C",
       introKey: "s1_intro",
       promptKey: "s1_prompt",
@@ -30,17 +30,36 @@
     },
     {
       id: "s2",
-      title: "Bunny's Wildflower Meadow",
+      title: "Squirrel's Golden Acorn Clearing",
       vid: "video/bluesdance/s2.mp4",
       jpg: "video/bluesdance/s2.jpg",
       focusX: 0.50,
-      targetX: 0.64,
-      targetY: 0.34,
-      noteIdx: 1,             // single note D4 (jj's real recording)
-      noteLetter: "D",
+      targetX: 0.62,
+      targetY: 0.46,
+      noteIdx: 1,
+      noteLetter: "D♭",
       introKey: "s2_intro",
       promptKey: "s2_prompt",
       joyKey: "s2_joy",
+      glowCore: "rgba(255, 214, 170, 0.36)",
+      glowMid: "rgba(232, 150, 78, 0.18)",
+      ringCol: "rgba(255, 226, 190, 0.92)",
+      ringGlow: "rgba(240, 160, 90, 0.8)",
+      sparkleCols: ["#ffe0b8", "#f0a05a", "#fff5c2", "#ffffff"]
+    },
+    {
+      id: "s3",
+      title: "Bunny's Wildflower Meadow",
+      vid: "video/bluesdance/s3.mp4",
+      jpg: "video/bluesdance/s3.jpg",
+      focusX: 0.50,
+      targetX: 0.64,
+      targetY: 0.46,
+      noteIdx: 2,
+      noteLetter: "D",
+      introKey: "s3_intro",
+      promptKey: "s3_prompt",
+      joyKey: "s3_joy",
       glowCore: "rgba(186, 250, 255, 0.36)",
       glowMid: "rgba(116, 226, 255, 0.18)",
       ringCol: "rgba(214, 252, 255, 0.92)",
@@ -48,18 +67,37 @@
       sparkleCols: ["#d6fcff", "#7de8ff", "#fff5c2", "#ffffff"]
     },
     {
-      id: "s3",
-      title: "Red Fox's Firefly Waltz",
-      vid: "video/bluesdance/s3.mp4",
-      jpg: "video/bluesdance/s3.jpg",
+      id: "s4",
+      title: "Baby Fawn's Birch Grove",
+      vid: "video/bluesdance/s4.mp4",
+      jpg: "video/bluesdance/s4.jpg",
       focusX: 0.50,
       targetX: 0.62,
-      targetY: 0.34,
-      noteIdx: 2,             // single note E4 (jj's real recording)
+      targetY: 0.46,
+      noteIdx: 3,
+      noteLetter: "E♭",
+      introKey: "s4_intro",
+      promptKey: "s4_prompt",
+      joyKey: "s4_joy",
+      glowCore: "rgba(198, 255, 206, 0.36)",
+      glowMid: "rgba(120, 220, 140, 0.18)",
+      ringCol: "rgba(214, 255, 220, 0.92)",
+      ringGlow: "rgba(120, 224, 146, 0.8)",
+      sparkleCols: ["#d8ffd8", "#8ce89e", "#fff5c2", "#ffffff"]
+    },
+    {
+      id: "s5",
+      title: "Red Fox's Firefly Waltz",
+      vid: "video/bluesdance/s5.mp4",
+      jpg: "video/bluesdance/s5.jpg",
+      focusX: 0.50,
+      targetX: 0.62,
+      targetY: 0.46,
+      noteIdx: 4,
       noteLetter: "E",
-      introKey: "s3_intro",
-      promptKey: "s3_prompt",
-      joyKey: "s3_joy",
+      introKey: "s5_intro",
+      promptKey: "s5_prompt",
+      joyKey: "s5_joy",
       glowCore: "rgba(255, 238, 160, 0.38)",
       glowMid: "rgba(255, 196, 72, 0.2)",
       ringCol: "rgba(255, 240, 175, 0.92)",
@@ -67,18 +105,18 @@
       sparkleCols: ["#fff2a6", "#ffbe4f", "#9be7ff", "#ffffff"]
     },
     {
-      id: "s4",
+      id: "s6",
       title: "Duckling's Sparkling Pond",
-      vid: "video/bluesdance/s4.mp4",
-      jpg: "video/bluesdance/s4.jpg",
+      vid: "video/bluesdance/s6.mp4",
+      jpg: "video/bluesdance/s6.jpg",
       focusX: 0.50,
-      targetX: 0.66,
-      targetY: 0.36,
-      noteIdx: 3,             // single note F4 (jj's real recording)
+      targetX: 0.64,
+      targetY: 0.48,
+      noteIdx: 5,
       noteLetter: "F",
-      introKey: "s4_intro",
-      promptKey: "s4_prompt",
-      joyKey: "s4_joy",
+      introKey: "s6_intro",
+      promptKey: "s6_prompt",
+      joyKey: "s6_joy",
       glowCore: "rgba(232, 198, 255, 0.36)",
       glowMid: "rgba(182, 134, 255, 0.2)",
       ringCol: "rgba(242, 220, 255, 0.92)",
@@ -86,18 +124,37 @@
       sparkleCols: ["#f0d6ff", "#c792ff", "#ffe99e", "#ffffff"]
     },
     {
-      id: "s5",
-      title: "Owl's Twilight Lanterns",
-      vid: "video/bluesdance/s5.mp4",
-      jpg: "video/bluesdance/s5.jpg",
+      id: "s7",
+      title: "Hedgehog's Apple Orchard",
+      vid: "video/bluesdance/s7.mp4",
+      jpg: "video/bluesdance/s7.jpg",
       focusX: 0.50,
-      targetX: 0.66,
-      targetY: 0.32,
-      noteIdx: 4,             // single note G4 (jj's real recording)
+      targetX: 0.64,
+      targetY: 0.48,
+      noteIdx: 6,
+      noteLetter: "G♭",
+      introKey: "s7_intro",
+      promptKey: "s7_prompt",
+      joyKey: "s7_joy",
+      glowCore: "rgba(255, 206, 226, 0.36)",
+      glowMid: "rgba(255, 140, 186, 0.2)",
+      ringCol: "rgba(255, 220, 234, 0.92)",
+      ringGlow: "rgba(255, 150, 196, 0.82)",
+      sparkleCols: ["#ffd6e8", "#ff9ec8", "#fff5c2", "#ffffff"]
+    },
+    {
+      id: "s8",
+      title: "Owl's Twilight Lanterns",
+      vid: "video/bluesdance/s8.mp4",
+      jpg: "video/bluesdance/s8.jpg",
+      focusX: 0.50,
+      targetX: 0.64,
+      targetY: 0.46,
+      noteIdx: 7,
       noteLetter: "G",
-      introKey: "s5_intro",
-      promptKey: "s5_prompt",
-      joyKey: "s5_joy",
+      introKey: "s8_intro",
+      promptKey: "s8_prompt",
+      joyKey: "s8_joy",
       glowCore: "rgba(255, 240, 178, 0.38)",
       glowMid: "rgba(255, 206, 102, 0.2)",
       ringCol: "rgba(255, 246, 198, 0.94)",
@@ -105,19 +162,76 @@
       sparkleCols: ["#fff6c2", "#ffd26a", "#b8dcff", "#ffffff"]
     },
     {
-      id: "s6",
-      title: "Starlit Perfect Pitch Finale",
-      vid: "video/bluesdance/s6.mp4",
-      jpg: "video/bluesdance/s6.jpg",
+      id: "s9",
+      title: "Frog's Moonlit Lily-Pad Stream",
+      vid: "video/bluesdance/s9.mp4",
+      jpg: "video/bluesdance/s9.jpg",
       focusX: 0.50,
-      targetX: 0.52,
-      targetY: 0.24,
-      noteIdx: 5,             // single note A4 (jj's real recording)
+      targetX: 0.66,
+      targetY: 0.5,
+      noteIdx: 8,
+      noteLetter: "A♭",
+      introKey: "s9_intro",
+      promptKey: "s9_prompt",
+      joyKey: "s9_joy",
+      glowCore: "rgba(186, 220, 255, 0.36)",
+      glowMid: "rgba(110, 160, 255, 0.2)",
+      ringCol: "rgba(214, 232, 255, 0.92)",
+      ringGlow: "rgba(130, 176, 255, 0.82)",
+      sparkleCols: ["#d6e8ff", "#8cb4ff", "#fff5c2", "#ffffff"]
+    },
+    {
+      id: "s10",
+      title: "Robin's Sunset Rainbow Meadow",
+      vid: "video/bluesdance/s10.mp4",
+      jpg: "video/bluesdance/s10.jpg",
+      focusX: 0.50,
+      targetX: 0.66,
+      targetY: 0.46,
+      noteIdx: 9,
       noteLetter: "A",
+      introKey: "s10_intro",
+      promptKey: "s10_prompt",
+      joyKey: "s10_joy",
+      glowCore: "rgba(255, 214, 170, 0.38)",
+      glowMid: "rgba(255, 150, 110, 0.2)",
+      ringCol: "rgba(255, 226, 196, 0.94)",
+      ringGlow: "rgba(255, 160, 110, 0.85)",
+      sparkleCols: ["#ffd8b0", "#ff9e78", "#ffe99e", "#ffffff"]
+    },
+    {
+      id: "s11",
+      title: "Baby Otter's Misty Brook",
+      vid: "video/bluesdance/s11.mp4",
+      jpg: "video/bluesdance/s11.jpg",
+      focusX: 0.50,
+      targetX: 0.66,
+      targetY: 0.48,
+      noteIdx: 10,
+      noteLetter: "B♭",
+      introKey: "s11_intro",
+      promptKey: "s11_prompt",
+      joyKey: "s11_joy",
+      glowCore: "rgba(210, 236, 255, 0.36)",
+      glowMid: "rgba(140, 190, 230, 0.2)",
+      ringCol: "rgba(226, 242, 255, 0.92)",
+      ringGlow: "rgba(150, 200, 240, 0.82)",
+      sparkleCols: ["#e0f2ff", "#9cccf0", "#ffe8a3", "#ffffff"]
+    },
+    {
+      id: "s12",
+      title: "Starlit Perfect Pitch Finale",
+      vid: "video/bluesdance/s12.mp4",
+      jpg: "video/bluesdance/s12.jpg",
+      focusX: 0.50,
+      targetX: 0.5,
+      targetY: 0.4,
+      noteIdx: 11,
+      noteLetter: "B",
       isFinale: true,
-      introKey: "s6_intro",
-      promptKey: "s6_prompt",
-      joyKey: "s6_joy",
+      introKey: "s12_intro",
+      promptKey: "s12_prompt",
+      joyKey: "s12_joy",
       glowCore: "rgba(255, 242, 196, 0.4)",
       glowMid: "rgba(255, 190, 232, 0.22)",
       ringCol: "rgba(255, 248, 214, 0.95)",
@@ -127,13 +241,7 @@
   ];
 
   const VOICE_KEYS = [
-    "s1_intro", "s1_prompt", "s1_joy",
-    "s2_intro", "s2_prompt", "s2_joy",
-    "s3_intro", "s3_prompt", "s3_joy",
-    "s4_intro", "s4_prompt", "s4_joy",
-    "s5_intro", "s5_prompt", "s5_joy",
-    "s6_intro", "s6_prompt", "s6_joy",
-    "nudge", "again"
+    "s1_intro", "s1_prompt", "s1_joy", "s2_intro", "s2_prompt", "s2_joy", "s3_intro", "s3_prompt", "s3_joy", "s4_intro", "s4_prompt", "s4_joy", "s5_intro", "s5_prompt", "s5_joy", "s6_intro", "s6_prompt", "s6_joy", "s7_intro", "s7_prompt", "s7_joy", "s8_intro", "s8_prompt", "s8_joy", "s9_intro", "s9_prompt", "s9_joy", "s10_intro", "s10_prompt", "s10_joy", "s11_intro", "s11_prompt", "s11_joy", "s12_intro", "s12_prompt", "s12_joy", "nudge", "again"
   ];
 
   function create(sectionEl, canvasEl, callbacks) {
@@ -321,16 +429,21 @@
     // Project an image-space (imgX, imgY) coordinate onto screen pixels matching object-fit: cover + object-position
     // v9a: foreground uses object-fit: contain, so map image coords onto the
     // fully visible 4:3 rectangle (letterboxed/pillarboxed over the ambient backdrop).
+    // v9b: portrait videos are native 9:16. On upright screens they fill the
+    // viewport with object-fit: cover (no top/bottom bars). On landscape they
+    // use object-fit: contain over the blurred matching backdrop.
     function projectTarget(sc) {
-      const scale = Math.min(vw / IMG_W, vh / IMG_H);
+      const portrait = vh >= vw;
+      const scale = portrait
+        ? Math.max(vw / IMG_W, vh / IMG_H)
+        : Math.min(vw / IMG_W, vh / IMG_H);
       const drawW = IMG_W * scale;
       const drawH = IMG_H * scale;
       const offsetX = (vw - drawW) * 0.5;
       const offsetY = (vh - drawH) * 0.5;
       let sx = offsetX + sc.targetX * drawW;
       let sy = offsetY + sc.targetY * drawH;
-      // Keep comfortably inside safe viewport edges on narrow phones
-      const padX = Math.min(82, vw * 0.22);
+      const padX = Math.min(78, vw * 0.20);
       const padTop = 86;
       const padBot = 104;
       sx = Math.max(padX, Math.min(vw - padX, sx));
@@ -521,14 +634,14 @@
               // After celebrating A, wait ~350ms, then C D E F G A one-by-one (~550ms), then Watch Again
               after(350, () => {
                 if (!alive(my) || phase !== "payoff") return;
-                chordRibbon.textContent = "C · D · E · F · G · A";
-                for (let i = 0; i < 6; i++) {
-                  after(i * 550, () => {
-                    spawnBurst(vw * (0.3 + 0.08 * i), vh * 0.36, sc.sparkleCols, 26);
+                chordRibbon.textContent = "C · D♭ · D · E♭ · E · F · G♭ · G · A♭ · A · B♭ · B";
+                for (let i = 0; i < 12; i++) {
+                  after(i * 420, () => {
+                    spawnBurst(vw * (0.16 + 0.06 * i), vh * 0.36, sc.sparkleCols, 22);
                     if (cb.onNote) cb.onNote(i, 0.82);
                   });
                 }
-                after(6 * 550 + 450, () => {
+                after(12 * 420 + 450, () => {
                   if (!alive(my)) return;
                   phase = "finale_done";
                   chordRibbon.classList.remove("is-visible");

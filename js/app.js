@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "9a";
+  const APP_VERSION = "9b";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -10131,7 +10131,7 @@
      audio/bluesdance/ and jj's real C4..B4 single-note recordings routed
      through a shared DynamicsCompressorNode. No drum beat (SONG_BEAT_SCREENS).
      ========================================================================= */
-  const BD_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  const BD_NOTES = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
   let bdRunning = false;
   let bdGame = null;
   let bdBus = null;
@@ -10150,6 +10150,13 @@
       bdBus = comp;
     } catch (e) { bdBus = masterGain; }
     return bdBus;
+  }
+  function loadBluesDanceNotes() {
+    // Always load all 12 chromatic recordings, even if the menu is set to naturals.
+    return Promise.all(BD_NOTES.map(async (id) => {
+      if (buffers[id]) return;
+      try { buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]); } catch (e) { /* missing */ }
+    }));
   }
   function loadBluesDanceVoices() {
     if (bdNarrationLoading) return bdNarrationLoading;
@@ -10267,7 +10274,7 @@
     picks.forEach((el) => { el.disabled = true; });
     try {
       await unlockAudio();
-      await Promise.all([loadAllAudio(), loadBluesDanceVoices()]);
+      await Promise.all([loadAllAudio(), loadBluesDanceVoices(), loadBluesDanceNotes()]);
     } catch (err) {
       picks.forEach((el) => { el.disabled = false; });
       console.error(err);
