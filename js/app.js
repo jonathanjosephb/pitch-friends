@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8y";
+  const APP_VERSION = "8z";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -129,7 +129,8 @@
     bathband: $("screen-bathband"),
     dinoduet: $("screen-dinoduet"),
     toybox: $("screen-toybox"),
-    singingforest: $("screen-singingforest")
+    singingforest: $("screen-singingforest"),
+    bluesdance: $("screen-bluesdance")
   };
 
   function later(ms, fn) {
@@ -1843,7 +1844,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -10122,6 +10123,183 @@
       sfGame.onKey(e.key);
     });
   })();
+
+  /* =========================================================================
+     Mode 47: Blue's Perfect Pitch Dance — Full-bleed auto-progressing classic
+     1950s Disney interactive storybook starring Blue and her dancing animal
+     friends, explaining what perfect pitch is with AnaNeural narration in
+     audio/bluesdance/ and jj's real C4..B4 single-note recordings routed
+     through a shared DynamicsCompressorNode. No drum beat (SONG_BEAT_SCREENS).
+     ========================================================================= */
+  const BD_NOTES = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+  let bdRunning = false;
+  let bdGame = null;
+  let bdBus = null;
+  let bdVoicesV = [];
+  let bdNarration = {};
+  let bdNarrationLoading = null;
+  let bdSpeakingSrc = null;
+
+  function bdOut() {
+    if (bdBus && bdBus.context === audioCtx) return bdBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      bdBus = comp;
+    } catch (e) { bdBus = masterGain; }
+    return bdBus;
+  }
+  function loadBluesDanceVoices() {
+    if (bdNarrationLoading) return bdNarrationLoading;
+    const keys = (window.BluesDance && window.BluesDance.VOICE_KEYS) || [];
+    bdNarrationLoading = Promise.all(keys.map(async (k) => {
+      try { bdNarration[k] = await decodeFromUrls(["audio/bluesdance/" + k + ".m4a", "audio/bluesdance/" + k + ".mp3"]); } catch (e) { /* fallback */ }
+    }));
+    return bdNarrationLoading;
+  }
+  function bdFadeAll(t, fade) {
+    const f = fade || 0.06;
+    bdVoicesV.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* stopped */ }
+    });
+    bdVoicesV = [];
+  }
+  function bdStopSpeak() {
+    if (bdSpeakingSrc) {
+      try { bdSpeakingSrc.onended = null; bdSpeakingSrc.stop(); } catch (e) { /* ignore */ }
+      bdSpeakingSrc = null;
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function bdStopAll() {
+    bdStopSpeak();
+    if (!audioCtx) { bdVoicesV = []; return; }
+    bdFadeAll(audioCtx.currentTime, 0.06);
+  }
+  function bdStartNote(id, when, vol) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.01);
+      src.connect(gain);
+      gain.connect(bdOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { bdVoicesV = bdVoicesV.filter((x) => x !== v); };
+      src.start(when);
+      bdVoicesV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function bdOnNote(idx, vol) {
+    if (!bdRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < BD_NOTES.length)) return;
+    const when = audioCtx.currentTime + 0.01;
+    bdFadeAll(when, 0.05);
+    bdStartNote(BD_NOTES[idx], when + 0.06, vol || 0.84);
+  }
+  function bdOnSpeak(key) {
+    if (!bdRunning || !audioCtx) return 0;
+    bdStopSpeak();
+    const buf = bdNarration[key];
+    if (!buf) return 0;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.9;
+      src.connect(g);
+      g.connect(bdOut());
+      bdSpeakingSrc = src;
+      src.onended = () => { if (bdSpeakingSrc === src) bdSpeakingSrc = null; };
+      src.start();
+      return Math.round(buf.duration * 1000);
+    } catch (e) { return 0; }
+  }
+  async function startBluesDance() {
+    if (!window.BluesDance) { console.error("BluesDance missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadBluesDanceVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    bdStopAll();
+    if (!bdGame) {
+      bdGame = window.BluesDance.create($("screen-bluesdance"), $("bd-canvas"), {
+        onNote: bdOnNote,
+        onSpeak: bdOnSpeak,
+        onStop: bdStopAll
+      });
+    }
+    bdRunning = true;
+    showScreen("bluesdance");
+    bdGame.start();
+    window.__bdGame = bdGame;
+  }
+  function exitBluesDance() {
+    if (!bdRunning) return;
+    guardMenuClicks();
+    bdRunning = false;
+    bdStopAll();
+    if (bdGame) bdGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+  (function wireBluesDance() {
+    const onResize = () => { if (bdRunning && bdGame) bdGame.resize(); };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", () => setTimeout(onResize, 200));
+    $("mode-bluesdance").addEventListener("click", () => startBluesDance());
+    const btn = $("bluesdance-exit");
+    if (btn) {
+      let holdTimer = 0;
+      const cancel = () => {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+        btn.classList.remove("holding");
+      };
+      const begin = (e) => {
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        if (e.type === "keydown" && e.repeat) return;
+        cancel();
+        btn.classList.add("holding");
+        holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitBluesDance(); }, testMode ? 30 : EXIT_HOLD_MS);
+      };
+      btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+      btn.addEventListener("keydown", begin);
+      btn.addEventListener("keyup", cancel);
+      btn.addEventListener("blur", cancel);
+      btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "bluesdance" || !bdGame || e.repeat) return;
+      if (e.key === "Escape") { exitBluesDance(); return; }
+      bdGame.onKey(e.key);
+    });
+  })();
+
 
 
   let stRunning = false;

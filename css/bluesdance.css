@@ -1,0 +1,343 @@
+/* Mode 47: Blue's Perfect Pitch Dance — Full-bleed Disney Interactive Storybook */
+#screen-bluesdance.screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  background: #0b1320;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  font-family: "Nunito", "Quicksand", "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.bd-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* Two stacked full-bleed cinema layers for seamless zero-flash crossfades */
+.bd-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s ease-in-out;
+  will-change: opacity;
+  z-index: 1;
+}
+.bd-layer.is-active {
+  opacity: 1;
+  z-index: 2;
+}
+
+.bd-poster,
+.bd-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  pointer-events: none;
+}
+.bd-poster {
+  z-index: 1;
+}
+.bd-video {
+  z-index: 2;
+}
+
+/* Soft theatrical vignette so UI and edges feel like a painted storybook film */
+.bd-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    rgba(0, 0, 0, 0) 56%,
+    rgba(8, 12, 24, 0.28) 100%
+  );
+}
+
+/* Ambient fireflies + tap payoff stardust canvas */
+.bd-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Diegetic luminous storybook tap target right over the magical object */
+.bd-hotspot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 176px;
+  height: 176px;
+  transform: translate(-50%, -50%) scale(0.72);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 6;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.bd-hotspot.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+.bd-hotspot:active {
+  transform: translate(-50%, -50%) scale(1.12);
+}
+
+.bd-aura-outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--bd-glow-core, rgba(255, 242, 175, 0.32)) 0%,
+    var(--bd-glow-mid, rgba(255, 214, 102, 0.16)) 46%,
+    rgba(255, 214, 102, 0) 74%
+  );
+  animation: bdBreathe 2.3s ease-in-out infinite;
+}
+
+.bd-aura-ring {
+  position: absolute;
+  inset: 22px;
+  border-radius: 50%;
+  border: 2.5px solid var(--bd-ring-col, rgba(255, 244, 194, 0.85));
+  box-shadow:
+    0 0 22px var(--bd-ring-glow, rgba(255, 216, 110, 0.75)),
+    inset 0 0 18px var(--bd-ring-glow, rgba(255, 216, 110, 0.45));
+  animation: bdRingPulse 2.3s ease-in-out infinite;
+}
+
+.bd-aura-ripple {
+  position: absolute;
+  inset: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--bd-ring-col, rgba(255, 244, 194, 0.7));
+  animation: bdRipple 2.4s ease-out infinite;
+}
+
+/* Soft floating scale-degree emblem tucked below the glowing aura */
+.bd-deg-pill {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(18, 22, 36, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 238, 178, 0.65);
+  color: #fff9e6;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), 0 0 14px var(--bd-ring-glow, rgba(255, 216, 110, 0.45));
+}
+
+@keyframes bdBreathe {
+  0%, 100% { transform: scale(0.94); opacity: 0.82; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes bdRingPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.85; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@keyframes bdRipple {
+  0% { transform: scale(0.92); opacity: 0.75; }
+  100% { transform: scale(1.48); opacity: 0; }
+}
+
+/* Floating golden harmony banner during payoff only */
+.bd-chord-ribbon {
+  position: absolute;
+  left: 50%;
+  bottom: max(28px, env(safe-area-inset-bottom, 24px));
+  transform: translateX(-50%) translateY(14px);
+  z-index: 7;
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: rgba(16, 22, 38, 0.54);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(255, 236, 175, 0.62);
+  color: #fffaf0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3), 0 0 22px rgba(255, 216, 115, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: nowrap;
+}
+.bd-chord-ribbon.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Subtle top chrome: story pearls center, quiet pause right */
+.bd-dots {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top, 14px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(12, 18, 30, 0.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 244, 210, 0.22);
+}
+.bd-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: rgba(255, 245, 214, 0.36);
+  transition: transform 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+}
+.bd-dot.is-done {
+  background: rgba(255, 224, 130, 0.78);
+}
+.bd-dot.is-current {
+  background: #fff4c2;
+  transform: scale(1.38);
+  box-shadow: 0 0 12px rgba(255, 224, 130, 0.95);
+}
+
+.bd-pause-btn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 12px));
+  right: max(14px, env(safe-area-inset-right, 14px));
+  z-index: 8;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 244, 210, 0.3);
+  background: rgba(12, 18, 30, 0.36);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(255, 250, 235, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+.bd-pause-btn:active {
+  transform: scale(0.92);
+}
+.bd-pause-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+/* Soft storybook exit button override so it blends subtly into top-left */
+#screen-bluesdance .bluesdance-exit {
+  top: max(12px, env(safe-area-inset-top, 12px));
+  left: max(14px, env(safe-area-inset-left, 14px));
+  right: auto;
+  z-index: 9;
+  background: rgba(12, 18, 30, 0.36);
+  border: 1px solid rgba(255, 244, 210, 0.3);
+  color: rgba(255, 250, 235, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Warm glowing "Watch Again" emblem after finale */
+.bd-replay-btn {
+  position: absolute;
+  left: 50%;
+  bottom: max(42px, env(safe-area-inset-bottom, 36px));
+  translate: -50% 0;
+  transform: scale(0.86);
+  z-index: 8;
+  padding: 15px 34px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 242, 186, 0.85);
+  background: linear-gradient(135deg, rgba(255, 206, 98, 0.88), rgba(255, 166, 78, 0.88));
+  color: #2b1806;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.38), 0 0 28px rgba(255, 218, 118, 0.72);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: nowrap;
+}
+.bd-replay-btn.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  translate: -50% 0;
+  transform: scale(1);
+  animation: bdBreathe 2.6s ease-in-out infinite;
+}
+
+@media (max-width: 560px) {
+  .bd-hotspot {
+    width: 156px;
+    height: 156px;
+  }
+  .bd-deg-pill {
+    font-size: 14px;
+    padding: 4px 12px;
+  }
+  .bd-chord-ribbon {
+    font-size: 17px;
+    padding: 9px 20px;
+  }
+  .bd-replay-btn {
+    font-size: 19px;
+    padding: 13px 28px;
+  }
+}
+
+/* Menu card styling for Mode 47 */
+.mode-card.mode-bluesdance {
+  background: linear-gradient(135deg, #214569 0%, #37668f 48%, #63497d 100%);
+  border-color: rgba(255, 226, 138, 0.65);
+  color: #fffaf0;
+}
+.mode-card.mode-bluesdance .mode-title {
+  color: #ffe89e;
+}
+.mode-card.mode-bluesdance .mode-letters {
+  color: rgba(255, 250, 236, 0.9);
+}
