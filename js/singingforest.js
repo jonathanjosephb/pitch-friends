@@ -4,9 +4,10 @@
      that crossfade smoothly with zero black flash and zero boxed-in video frames.
    - Flows automatically like a movie: gentle musical motif + Ana narrates -> luminous diegetic
      storybook glow blooms over the magical object -> waits patiently for Blue's tap ->
-     immediate joyous chromatic chord + melody payoff (jj's real C4..B4 recordings via
+     immediate joyous single-note payoff (jj's real C4..B4 recordings via
      DynamicsCompressorNode) + stardust burst + Ana's reaction -> auto-progresses to next scene!
-   - Scale-degree labels only (1, 3, 5, 7 — never solfege). No background drum beat. */
+   - v8x: single notes only (C, D, E, F, G, A — one clear note per scene, never chords).
+     No background drum beat. */
 (function () {
   "use strict";
 
@@ -23,10 +24,8 @@
       // Coordinates of the glowing magical object inside the 4:3 image (0..1)
       targetX: 0.60,
       targetY: 0.27,
-      chordName: "C Major",
-      degText: "1 · 3 · 5",
-      chord: [0, 2, 4],           // C4, E4, G4
-      melody: [0, 2, 4, 2, 4],    // C-E-G-E-G
+      noteIdx: 0,             // single note C4 (jj's real recording)
+      noteLetter: "C",
       introKey: "s1_intro",
       promptKey: "s1_prompt",
       joyKey: "s1_joy",
@@ -44,10 +43,8 @@
       focusX: 0.52,
       targetX: 0.62,
       targetY: 0.64,
-      chordName: "F Major",
-      degText: "4 · 6 · 1",
-      chord: [3, 5, 0],           // F4, A4, C4
-      melody: [3, 5, 0, 5, 3],    // F-A-C-A-F
+      noteIdx: 1,             // single note D4 (jj's real recording)
+      noteLetter: "D",
       introKey: "s2_intro",
       promptKey: "s2_prompt",
       joyKey: "s2_joy",
@@ -65,10 +62,8 @@
       focusX: 0.52,
       targetX: 0.60,
       targetY: 0.30,
-      chordName: "G Major",
-      degText: "5 · 7 · 2",
-      chord: [4, 6, 1],           // G4, B4, D4
-      melody: [4, 6, 1, 6, 4],    // G-B-D-B-G
+      noteIdx: 2,             // single note E4 (jj's real recording)
+      noteLetter: "E",
       introKey: "s3_intro",
       promptKey: "s3_prompt",
       joyKey: "s3_joy",
@@ -86,10 +81,8 @@
       focusX: 0.55,
       targetX: 0.67,
       targetY: 0.58,
-      chordName: "A Minor",
-      degText: "6 · 1 · 3",
-      chord: [5, 0, 2],           // A4, C4, E4
-      melody: [5, 0, 2, 0, 5],    // A-C-E-C-A
+      noteIdx: 3,             // single note F4 (jj's real recording)
+      noteLetter: "F",
       introKey: "s4_intro",
       promptKey: "s4_prompt",
       joyKey: "s4_joy",
@@ -107,10 +100,8 @@
       focusX: 0.52,
       targetX: 0.61,
       targetY: 0.28,
-      chordName: "D Minor",
-      degText: "2 · 4 · 6",
-      chord: [1, 3, 5],           // D4, F4, A4
-      melody: [1, 3, 5, 3, 1],    // D-F-A-F-D
+      noteIdx: 4,             // single note G4 (jj's real recording)
+      noteLetter: "G",
       introKey: "s5_intro",
       promptKey: "s5_prompt",
       joyKey: "s5_joy",
@@ -128,10 +119,8 @@
       focusX: 0.50,
       targetX: 0.52,
       targetY: 0.34,
-      chordName: "C Major 7",
-      degText: "1 · 3 · 5 · 7",
-      chord: [0, 2, 4, 6],        // C4, E4, G4, B4
-      melody: [0, 2, 4, 6, 4, 2, 0],
+      noteIdx: 5,             // single note A4 (jj's real recording)
+      noteLetter: "A",
       isFinale: true,
       introKey: "s6_intro",
       promptKey: "s6_prompt",
@@ -195,7 +184,7 @@
       '<span class="sf-aura-outer"></span>' +
       '<span class="sf-aura-ripple"></span>' +
       '<span class="sf-aura-ring"></span>' +
-      '<span class="sf-deg-pill">1 · 3 · 5</span>';
+      '<span class="sf-deg-pill">C</span>';
     const degPill = hotspot.querySelector(".sf-deg-pill");
 
     const chordRibbon = document.createElement("div");
@@ -356,7 +345,7 @@
       hotspot.style.setProperty("--sf-glow-mid", sc.glowMid);
       hotspot.style.setProperty("--sf-ring-col", sc.ringCol);
       hotspot.style.setProperty("--sf-ring-glow", sc.ringGlow);
-      degPill.textContent = sc.degText;
+      degPill.textContent = sc.noteLetter;
     }
 
     function updateDots() {
@@ -413,10 +402,10 @@
 
       positionHotspot();
 
-      // Gentle welcoming arpeggio from jj's chromatic recordings
+      // One clear single note from jj's chromatic recordings (never a chord)
       after(350, () => {
         if (paused) return;
-        if (cb.onArpeggio) cb.onArpeggio(sc.chord, 220, 0.56);
+        if (cb.onNote) cb.onNote(sc.noteIdx, 0.8);
       });
 
       // Ana narrates the story beat
@@ -471,42 +460,36 @@
       const pt = projectTarget(sc);
       spawnBurst(pt.x, pt.y, sc.sparkleCols, sc.isFinale ? 72 : 48);
 
-      // Show gentle golden harmony ribbon
-      chordRibbon.textContent = sc.chordName + "  ·  " + sc.degText;
+      // Show the single note letter
+      chordRibbon.textContent = "Note " + sc.noteLetter;
       chordRibbon.classList.add("is-visible");
 
+      // Two gentle rings of the exact same single note (one at a time, never stacked)
+      if (cb.onNote) cb.onNote(sc.noteIdx, 0.88);
+      after(1500, () => { if (cb.onNote) cb.onNote(sc.noteIdx, 0.8); });
+
       if (sc.isFinale) {
-        // Grand 4-chord finale progression using jj's real C4..B4 recordings!
-        if (cb.onChord) cb.onChord([0, 2, 4]);
-        after(650, () => {
-          spawnBurst(vw * 0.35, vh * 0.38, sc.sparkleCols, 32);
-          if (cb.onChord) cb.onChord([3, 5, 0]);
-        });
-        after(1300, () => {
-          spawnBurst(vw * 0.65, vh * 0.36, sc.sparkleCols, 32);
-          if (cb.onChord) cb.onChord([4, 6, 1]);
-        });
-        after(1950, () => {
-          spawnBurst(vw * 0.5, vh * 0.34, sc.sparkleCols, 64);
-          if (cb.onChord) cb.onChord(sc.chord);
-          if (cb.onMelody) cb.onMelody([0, 2, 4, 6], 180, 0.72);
-        });
-        after(2550, () => {
+        // Celebrate A, then Ana's reaction, then C D E F G A one-by-one (strictly single notes)
+        after(3000, () => {
           const durMs = cb.onSpeak ? cb.onSpeak(sc.joyKey) : 0;
-          const finishMs = Math.max(2600, (durMs || 2800) + 600);
-          after(finishMs, () => {
-            phase = "finale_done";
-            chordRibbon.classList.remove("is-visible");
-            replayBtn.classList.add("is-visible");
+          const seqStart = Math.max(2200, (durMs || 2400) + 400);
+          after(seqStart, () => {
+            chordRibbon.textContent = "C · D · E · F · G · A";
+            for (let i = 0; i < 6; i++) {
+              after(i * 1100, () => {
+                spawnBurst(vw * (0.3 + 0.08 * i), vh * 0.36, sc.sparkleCols, 26);
+                if (cb.onNote) cb.onNote(i, 0.82);
+              });
+            }
+            after(6 * 1100 + 900, () => {
+              phase = "finale_done";
+              chordRibbon.classList.remove("is-visible");
+              replayBtn.classList.add("is-visible");
+            });
           });
         });
       } else {
-        // Lush chord + playful rising melodic phrase from jj's recordings
-        if (cb.onChord) cb.onChord(sc.chord);
-        after(420, () => {
-          if (cb.onMelody) cb.onMelody(sc.melody, 210, 0.74);
-        });
-        after(1150, () => {
+        after(3100, () => {
           const durMs = cb.onSpeak ? cb.onSpeak(sc.joyKey) : 0;
           const nextMs = Math.max(2100, (durMs || 2200) + 550);
           after(nextMs, () => {

@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8w";
+  const APP_VERSION = "8x";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -10022,38 +10022,14 @@
       return buf;
     } catch (e) { return null; }
   }
-  function sfOnArpeggio(indices, stepMs, vol) {
-    if (!sfRunning || !audioCtx || !indices || !indices.length) return;
+  // v8x: single notes only. Any note still ringing is faded out first, so two
+  // pitches never sound at the same time (no chords, no stacked notes).
+  function sfOnNote(idx, vol) {
+    if (!sfRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < SF_NOTES.length)) return;
     const when = audioCtx.currentTime + 0.01;
-    const step = (stepMs || 220) / 1000;
-    const v = vol || 0.54;
-    indices.forEach((idx, i) => {
-      if (idx >= 0 && idx < SF_NOTES.length) {
-        sfStartNote(SF_NOTES[idx], when + i * step, v);
-      }
-    });
-  }
-  function sfOnChord(indices) {
-    if (!sfRunning || !audioCtx || !indices || !indices.length) return;
-    const when = audioCtx.currentTime + 0.01;
-    sfFadeAll(when, 0.07);
-    const vol = indices.length >= 4 ? 0.36 : 0.44;
-    indices.forEach((idx, i) => {
-      if (idx >= 0 && idx < SF_NOTES.length) {
-        sfStartNote(SF_NOTES[idx], when + i * 0.022, vol);
-      }
-    });
-  }
-  function sfOnMelody(indices, stepMs, vol) {
-    if (!sfRunning || !audioCtx || !indices || !indices.length) return;
-    const when = audioCtx.currentTime + 0.01;
-    const step = (stepMs || 210) / 1000;
-    const v = vol || 0.72;
-    indices.forEach((idx, i) => {
-      if (idx >= 0 && idx < SF_NOTES.length) {
-        sfStartNote(SF_NOTES[idx], when + i * step, v);
-      }
-    });
+    sfFadeAll(when, 0.05);
+    sfStartNote(SF_NOTES[idx], when + 0.06, vol || 0.84);
   }
   function sfOnSpeak(key) {
     if (!sfRunning || !audioCtx) return 0;
@@ -10094,9 +10070,7 @@
     sfStopAll();
     if (!sfGame) {
       sfGame = window.SingingForest.create($("screen-singingforest"), $("sf-canvas"), {
-        onArpeggio: sfOnArpeggio,
-        onChord: sfOnChord,
-        onMelody: sfOnMelody,
+        onNote: sfOnNote,
         onSpeak: sfOnSpeak,
         onStop: sfStopAll
       });
