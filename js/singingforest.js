@@ -394,7 +394,7 @@
       activeLayer = nextIdx;
 
       // Pause previous video after crossfade completes to save battery/CPU
-      after(1050, () => {
+      after(600, () => {
         if (prevLayer !== (activeLayer === 0 ? layerA : layerB)) {
           try { prevLayer.vid.pause(); } catch (e) { /* ignore */ }
         }
@@ -402,21 +402,29 @@
 
       positionHotspot();
 
-      // One clear single note from jj's chromatic recordings (never a chord)
-      after(350, () => {
+      // One clear single note from jj's chromatic recordings (never a chord), right away
+      after(150, () => {
         if (paused) return;
         if (cb.onNote) cb.onNote(sc.noteIdx, 0.8);
       });
 
-      // Ana narrates the story beat
-      after(650, () => {
+      // Ana starts the story beat immediately
+      let introMs = 6000;
+      after(200, () => {
         if (paused) return;
         const durMs = cb.onSpeak ? cb.onSpeak(sc.introKey) : 0;
-        const waitMs = Math.max(2400, (durMs || 2600) + 380);
-        after(waitMs, () => {
-          if (paused) return;
-          beginWaiting();
+        introMs = durMs || 6000;
+        // Follow-up prompt only if she still hasn't tapped ~2s after the intro ends
+        after(introMs + 2000, () => {
+          if (paused || phase !== "waiting") return;
+          if (cb.onSpeak) cb.onSpeak(sc.promptKey);
         });
+      });
+
+      // Glowing tap target appears ~1s in, so Blue is never locked out during the intro
+      after(1000, () => {
+        if (paused) return;
+        beginWaiting();
       });
     }
 
@@ -430,14 +438,12 @@
       const pt = projectTarget(sc);
       spawnBurst(pt.x, pt.y, sc.sparkleCols, 16);
 
-      if (cb.onSpeak) cb.onSpeak(sc.promptKey);
-
-      // Gentle toddler reminder if she hasn't tapped after 11s
+      // Gentle toddler reminder if she hasn't tapped after ~6.5s
       scheduleNudge();
     }
 
     function scheduleNudge() {
-      after(11000, () => {
+      after(6500, () => {
         if (!running || paused || phase !== "waiting") return;
         const sc = SCENES[sceneIdx];
         const pt = projectTarget(sc);
@@ -464,39 +470,36 @@
       chordRibbon.textContent = "Note " + sc.noteLetter;
       chordRibbon.classList.add("is-visible");
 
-      // Two gentle rings of the exact same single note (one at a time, never stacked)
+      // Ring the single note immediately (jj's real recording)
       if (cb.onNote) cb.onNote(sc.noteIdx, 0.88);
-      after(1500, () => { if (cb.onNote) cb.onNote(sc.noteIdx, 0.8); });
 
-      if (sc.isFinale) {
-        // Celebrate A, then Ana's reaction, then C D E F G A one-by-one (strictly single notes)
-        after(3000, () => {
-          const durMs = cb.onSpeak ? cb.onSpeak(sc.joyKey) : 0;
-          const seqStart = Math.max(2200, (durMs || 2400) + 400);
-          after(seqStart, () => {
+      // Ana's joyful reaction shortly after the tap
+      after(400, () => {
+        const durMs = cb.onSpeak ? cb.onSpeak(sc.joyKey) : 0;
+        const joyMs = durMs || 2100;
+        if (sc.isFinale) {
+          // After celebrating A, play C D E F G A one-by-one (~550ms per note), then Watch Again
+          after(joyMs + 300, () => {
             chordRibbon.textContent = "C · D · E · F · G · A";
             for (let i = 0; i < 6; i++) {
-              after(i * 1100, () => {
+              after(i * 550, () => {
                 spawnBurst(vw * (0.3 + 0.08 * i), vh * 0.36, sc.sparkleCols, 26);
                 if (cb.onNote) cb.onNote(i, 0.82);
               });
             }
-            after(6 * 1100 + 900, () => {
+            after(6 * 550 + 450, () => {
               phase = "finale_done";
               chordRibbon.classList.remove("is-visible");
               replayBtn.classList.add("is-visible");
             });
           });
-        });
-      } else {
-        after(3100, () => {
-          const durMs = cb.onSpeak ? cb.onSpeak(sc.joyKey) : 0;
-          const nextMs = Math.max(2100, (durMs || 2200) + 550);
-          after(nextMs, () => {
+        } else {
+          // Auto-crossfade to the next scene shortly after the joy clip ends
+          after(joyMs + 350, () => {
             if (!paused && running) enterScene(sceneIdx + 1);
           });
-        });
-      }
+        }
+      });
     }
 
     // Event wiring: tapping the glowing hotspot OR anywhere on the storybook stage during waiting triggers payoff
@@ -547,7 +550,7 @@
       if (!running) return;
       replayBtn.classList.remove("is-visible");
       if (cb.onSpeak) cb.onSpeak("again");
-      after(900, () => enterScene(0));
+      after(500, () => enterScene(0));
     });
 
     function drawStar(x, y, r, alpha, col) {
