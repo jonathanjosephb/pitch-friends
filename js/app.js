@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "8u";
+  const APP_VERSION = "8v";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -9734,6 +9734,7 @@
       else if (e.key === " ") { e.preventDefault(); ddGame.singTogether(); }
       else if (e.key === "t" || e.key === "T") ddGame.toggleTriad();
     });
+  })();
 
   /* ---------- Peek-a-Boo Toybox (45th mode) ----------
      3 giant wobbling surprise toyboxes starring 7 Pixar 3D plush toy friends across C4..B4
@@ -9869,10 +9870,24 @@
     } catch (e) { /* ignore */ }
   }
   async function startToybox() {
-    if (!window.PeekABooToybox) { console.error("Peek-a-Boo Toybox missing"); return; }
-    ensureAudio();
-    if (audioCtx && audioCtx.state === "suspended") { try { await audioCtx.resume(); } catch (e) {} }
-    await Promise.all([loadAllAudio(), loadToyboxVoices()]);
+    if (!window.PeekABooToybox) { console.error("PeekABooToybox missing"); return; }
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadToyboxVoices()]);
+    } catch (err) {
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    tbStopAll();
     if (!tbGame) {
       tbGame = window.PeekABooToybox.create($("screen-toybox"), $("tb-canvas"), {
         onSolo: tbOnSolo,
@@ -9885,48 +9900,49 @@
     tbRunning = true;
     showScreen("toybox");
     tbGame.start();
+    window.__tbGame = tbGame;
   }
-  function stopToybox() {
+  function exitToybox() {
+    if (!tbRunning) return;
+    guardMenuClicks();
     tbRunning = false;
     tbStopAll();
     if (tbGame) tbGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
   }
-  (() => {
+  (function wireToybox() {
     const onResize = () => { if (tbRunning && tbGame) tbGame.resize(); };
     window.addEventListener("resize", onResize);
     window.addEventListener("orientationchange", () => setTimeout(onResize, 200));
-  })();
-  $("mode-toybox").addEventListener("click", () => startToybox());
-  (() => {
+    $("mode-toybox").addEventListener("click", () => startToybox());
     const btn = $("toybox-exit");
-    if (!btn) return;
-    let holdTimer = null;
-    const cancel = () => {
-      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-      btn.classList.remove("holding");
-    };
-    const begin = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      cancel();
-      btn.classList.add("holding");
-      holdTimer = setTimeout(() => {
-        holdTimer = null;
+    if (btn) {
+      let holdTimer = 0;
+      const cancel = () => {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
         btn.classList.remove("holding");
-        stopToybox();
-        showScreen("modes");
-      }, 900);
-    };
-    btn.addEventListener("pointerdown", begin);
-    btn.addEventListener("pointerup", cancel);
-    btn.addEventListener("pointercancel", cancel);
-    btn.addEventListener("pointerleave", cancel);
-  })();
-  window.addEventListener("keydown", (e) => {
-    if (currentScreen !== "toybox" || !tbGame || e.repeat) return;
-    if (e.key === "Escape") { stopToybox(); showScreen("modes"); return; }
-    tbGame.onKey(e.key);
-  });
+      };
+      const begin = (e) => {
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        if (e.type === "keydown" && e.repeat) return;
+        cancel();
+        btn.classList.add("holding");
+        holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitToybox(); }, testMode ? 30 : EXIT_HOLD_MS);
+      };
+      btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+      btn.addEventListener("keydown", begin);
+      btn.addEventListener("keyup", cancel);
+      btn.addEventListener("blur", cancel);
+      btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "toybox" || !tbGame || e.repeat) return;
+      if (e.key === "Escape") { exitToybox(); return; }
+      tbGame.onKey(e.key);
+    });
   })();
 
   let stRunning = false;
