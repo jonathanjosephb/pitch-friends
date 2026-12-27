@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "9b";
+  const APP_VERSION = "v9c";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -10211,6 +10211,8 @@
     bdStartNote(BD_NOTES[idx], when + 0.06, vol || 0.84);
   }
   let bdSpeakResolve = null;
+  let bdSpeechGeneration = 0;
+  let bdStarting = false;
   function bdFinishSpeak(src) {
     if (src && bdSpeakingSrc === src) bdSpeakingSrc = null;
     const r = bdSpeakResolve;
@@ -10218,6 +10220,7 @@
     if (r) r();
   }
   function bdStopSpeak() {
+    bdSpeechGeneration++;
     if (bdSpeakingSrc) {
       const src = bdSpeakingSrc;
       try { src.onended = null; src.stop(); } catch (e) { /* ignore */ }
@@ -10236,13 +10239,10 @@
     if (bdSpeakingSrc) {
       // A clip is still speaking: never cut it off and never drop this line.
       // Wait for the current clip to finish, then speak this one.
-      const prev = bdSpeakingSrc;
+      const generation = bdSpeechGeneration;
       return new Promise((resolve) => {
         const wait = () => {
-          if (!bdRunning) { resolve(); return; }
-          if (bdSpeakingSrc && bdSpeakingSrc !== prev) {
-            // another clip started; keep waiting until the voice is free
-          }
+          if (!bdRunning || generation !== bdSpeechGeneration) { resolve(); return; }
           if (bdSpeakingSrc) { setTimeout(wait, 40); return; }
           bdOnSpeak(key).then(resolve, resolve);
         };
@@ -10252,6 +10252,10 @@
     const buf = bdNarration[key];
     if (!buf) return Promise.resolve();
     try {
+      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+        const resumed = audioCtx.resume();
+        if (resumed && resumed.catch) resumed.catch(() => {});
+      }
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
       const g = audioCtx.createGain();
@@ -10270,16 +10274,20 @@
   }
   async function startBluesDance() {
     if (!window.BluesDance) { console.error("BluesDance missing"); return; }
+    if (bdStarting || bdRunning) return;
+    bdStarting = true;
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach((el) => { el.disabled = true; });
     try {
       await unlockAudio();
       await Promise.all([loadAllAudio(), loadBluesDanceVoices(), loadBluesDanceNotes()]);
     } catch (err) {
+      bdStarting = false;
       picks.forEach((el) => { el.disabled = false; });
       console.error(err);
       return;
     }
+    bdStarting = false;
     picks.forEach((el) => { el.disabled = false; });
     beginAction();
     findBusy = false;
@@ -10338,6 +10346,14 @@
     document.addEventListener("keydown", (e) => {
       if (currentScreen !== "bluesdance" || !bdGame || e.repeat) return;
       if (e.key === "Escape") { exitBluesDance(); return; }
+      if (e.key === " " || e.key === "Enter") {
+        const control = e.target && e.target.closest ? e.target.closest("#screen-bluesdance button") : null;
+        if (control && (control.classList.contains("bd-pause-btn") ||
+            control.classList.contains("bd-dot") ||
+            control.classList.contains("bd-replay-btn") ||
+            control.classList.contains("bluesdance-exit"))) return;
+        e.preventDefault();
+      }
       bdGame.onKey(e.key);
     });
   })();

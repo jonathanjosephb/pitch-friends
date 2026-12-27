@@ -21,6 +21,8 @@
   height: 100%;
   overflow: hidden;
   cursor: pointer;
+  isolation: isolate;
+  background: #0b1320;
 }
 
 /* Two stacked full-bleed cinema layers for seamless zero-flash crossfades */
@@ -31,8 +33,19 @@
   height: 100%;
   opacity: 0;
   transition: opacity 0.5s ease-in-out;
-  will-change: opacity;
+  z-index: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #0b1320;
+  pointer-events: none;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.bd-layer.is-below {
+  opacity: 1;
   z-index: 1;
+  transition: none;
 }
 .bd-layer.is-active {
   opacity: 1;
@@ -84,6 +97,20 @@
 }
 .bd-video {
   z-index: 2;
+  opacity: 0;
+  transition: none;
+  background: transparent;
+}
+.bd-video.is-video-ready {
+  opacity: 1;
+}
+.bd-video::-webkit-media-controls,
+.bd-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
+.bd-hotspot.is-reset {
+  transition: none;
 }
 
 /* Soft theatrical vignette so UI and edges feel like a painted storybook film */
@@ -338,7 +365,12 @@
   pointer-events: auto;
   translate: -50% 0;
   transform: scale(1);
-  animation: bdBreathe 2.6s ease-in-out infinite;
+  animation: bdReplayBreathe 2.6s ease-in-out infinite;
+}
+
+@keyframes bdReplayBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
 }
 
 @media (max-width: 560px) {

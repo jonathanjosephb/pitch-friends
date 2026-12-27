@@ -307,6 +307,7 @@
       d.addEventListener("click", (e) => {
         e.stopPropagation();
         if (!running) return;
+        if (i === sceneIdx && (phase === "loading" || phase === "intro")) return;
         paused = false;
         updatePauseIcon();
         enterScene(i);
@@ -471,29 +472,343 @@
       });
     }
 
-    function loadIntoLayer(layer, sc) {
-      layer.ambient.src = sc.jpg;
-      layer.poster.src = sc.jpg;
-      if (layer.vid.dataset.sceneId !== sc.id) {
-        layer.vid.dataset.sceneId = sc.id;
-        layer.vid.src = sc.vid;
-        layer.vid.load();
+    let loadCounter = 0;
+    let displayedLayer = null;
+    let fading = null;
+    let visualToken = 0;
+    let fadeTimer = 0;
+    let preloadTimer = 0;
+    let speechKey = null;
+    let interruptedSpeech = null;
+    let storyStarted = false;
+    let notePlayed = false;
+    let introStarted = false;
+    let introDone = false;
+    let promptDone = false;
+    let joyDone = false;
+    let finaleIndex = -1;
+    let revealedAt = 0;
+
+    function otherLayer(layer) {
+      return layer === layerA ? layerB : layerA;
+    }
+
+    function hideLayer(layer) {
+      layer.wrap.style.transition = "none";
+      layer.wrap.classList.remove("is-active", "is-below");
+      layer.wrap.style.zIndex = "0";
+      if (layer.vid) {
+        try { layer.vid.pause(); } catch (e) { /* ignore */ }
       }
-      layer.vid.currentTime = 0;
-      const p = layer.vid.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+
+    function releaseLayer(layer) {
+      layer.loadToken = ++loadCounter;
+      if (layer.cleanup) {
+        layer.cleanup();
+        layer.cleanup = null;
+      }
+      if (layer.vid) {
+        const v = layer.vid;
+        v.classList.remove("is-video-ready");
+        try {
+          v.pause();
+          v.removeAttribute("src");
+          v.load();
+        } catch (e) { /* ignore */ }
+      }
+      layer.wrap.replaceChildren();
+      layer.vid = null;
+      layer.poster = null;
+      layer.ambient = null;
+      layer.sceneIdx = -1;
+      layer.decoded = false;
+      layer.videoReady = false;
+      layer.consumed = false;
+      layer.ready = Promise.resolve(false);
+      delete layer.wrap.dataset.scene;
+    }
+
+    function decodeImage(img) {
+      return new Promise((resolve) => {
+        let done = false;
+        let timer = 0;
+        const finish = (ok) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          img.removeEventListener("load", onLoad);
+          img.removeEventListener("error", onError);
+          resolve(ok);
+        };
+        const loaded = () => img.complete && img.naturalWidth > 0;
+        const onLoad = () => {
+          if (!loaded()) { finish(false); return; }
+          if (typeof img.decode === "function") {
+            img.decode().then(() => finish(true), () => finish(loaded()));
+          } else finish(true);
+        };
+        const onError = () => finish(false);
+        img.addEventListener("load", onLoad);
+        img.addEventListener("error", onError);
+        timer = setTimeout(() => finish(loaded()), 8000);
+        if (typeof img.decode === "function") {
+          img.decode().then(() => finish(true), () => {
+            if (loaded()) finish(true);
+            else if (img.complete) finish(false);
+          });
+        } else if (img.complete) {
+          finish(loaded());
+        }
+      });
+    }
+
+    function prepareLayer(layer, idx) {
+      if (layer.sceneIdx === idx && !layer.consumed && layer.vid) return layer.ready;
+      hideLayer(layer);
+      releaseLayer(layer);
+
+      const sc = SCENES[idx];
+      const token = layer.loadToken;
+      layer.sceneIdx = idx;
+      layer.wrap.dataset.scene = sc.id;
+
+      // Fresh elements cannot retain a previous scene's compositor frame on Safari.
+      const ambient = document.createElement("img");
+      ambient.className = "bd-ambient";
+      ambient.alt = "";
+      ambient.decoding = "sync";
+      const poster = document.createElement("img");
+      poster.className = "bd-poster";
+      poster.alt = "";
+      poster.decoding = "sync";
+      const vid = document.createElement("video");
+      vid.className = "bd-video";
+      vid.muted = true;
+      vid.defaultMuted = true;
+      vid.loop = true;
+      vid.playsInline = true;
+      vid.controls = false;
+      vid.disablePictureInPicture = true;
+      vid.setAttribute("muted", "");
+      vid.setAttribute("playsinline", "");
+      vid.setAttribute("webkit-playsinline", "");
+      vid.preload = "auto";
+      vid.dataset.sceneId = sc.id;
+
+      layer.ambient = ambient;
+      layer.poster = poster;
+      layer.vid = vid;
+      ambient.src = sc.jpg;
+      poster.src = sc.jpg;
+      layer.wrap.appendChild(ambient);
+      layer.wrap.appendChild(poster);
+      layer.wrap.appendChild(vid);
+
+      const expectedVideo = new URL(sc.vid, document.baseURI).href;
+      let frameId = null;
+      let poll = 0;
+      let fallbackRaf = 0;
+      let playingSince = 0;
+      let disposed = false;
+      const current = () => !disposed && running && layer.loadToken === token && layer.vid === vid;
+      const hasFrame = () => current() && vid.currentSrc === expectedVideo &&
+        vid.readyState >= 2 && !vid.seeking && vid.videoWidth > 0;
+
+      function markReady() {
+        if (!hasFrame()) return false;
+        layer.videoReady = true;
+        vid.dataset.frameScene = sc.id;
+        vid.classList.add("is-video-ready");
+        clearInterval(poll);
+        poll = 0;
+        return true;
+      }
+
+      function onFrame() {
+        frameId = null;
+        if (!current() || layer.videoReady) return;
+        if (!markReady()) frameId = vid.requestVideoFrameCallback(onFrame);
+      }
+
+      const supportsFrames = typeof vid.requestVideoFrameCallback === "function";
+      vid.src = sc.vid;
+      vid.load();
+      if (supportsFrames) frameId = vid.requestVideoFrameCallback(onFrame);
+
+      poll = setInterval(() => {
+        if (!current()) { clearInterval(poll); poll = 0; return; }
+        if (layer.videoReady) { clearInterval(poll); poll = 0; return; }
+        if (!hasFrame() || vid.paused || vid.currentTime <= 0) return;
+        if (!playingSince) playingSince = performance.now();
+        // Some Safari versions do not deliver frame callbacks for transparent video.
+        // The decoded poster remains visible until playback has actually advanced.
+        if (supportsFrames && performance.now() - playingSince < 1200) return;
+        if (fallbackRaf) return;
+        fallbackRaf = requestAnimationFrame(() => {
+          fallbackRaf = requestAnimationFrame(() => {
+            fallbackRaf = 0;
+            if (current()) markReady();
+          });
+        });
+      }, 100);
+
+      layer.cleanup = () => {
+        disposed = true;
+        clearInterval(poll);
+        if (fallbackRaf) cancelAnimationFrame(fallbackRaf);
+        if (frameId !== null && typeof vid.cancelVideoFrameCallback === "function") {
+          vid.cancelVideoFrameCallback(frameId);
+        }
+      };
+
+      const posterReady = decodeImage(poster);
+      const ambientReady = decodeImage(ambient);
+      layer.ready = Promise.all([
+        posterReady,
+        vw > vh ? ambientReady : Promise.resolve(true)
+      ]).then(async ([posterOk]) => {
+        if (!current()) return false;
+        if (posterOk) {
+          layer.decoded = true;
+          return true;
+        }
+        // If the still image fails, wait for a real video frame instead.
+        return new Promise((resolve) => {
+          const started = performance.now();
+          const check = () => {
+            if (!current()) { resolve(false); return; }
+            if (layer.videoReady || hasFrame()) {
+              markReady();
+              resolve(layer.videoReady);
+              return;
+            }
+            if (performance.now() - started > 8000) { resolve(false); return; }
+            if (!paused && !vid.error && vid.paused) {
+              const p = vid.play();
+              if (p && p.catch) p.catch(() => {});
+            }
+            setTimeout(check, 100);
+          };
+          check();
+        });
+      });
+      return layer.ready;
+    }
+
+    function playLayer(layer) {
+      if (!running || paused || !layer || !layer.vid) return;
+      const vid = layer.vid;
+      const token = layer.loadToken;
+      try {
+        const p = vid.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            const wanted = running && !paused &&
+              (layer === displayedLayer || (fading && fading.prev === layer));
+            if (layer.loadToken === token && !wanted) {
+              try { vid.pause(); } catch (e) { /* ignore */ }
+            }
+          }).catch(() => {});
+        }
+      } catch (e) { /* poster remains visible */ }
+    }
+
+    function completeFade() {
+      clearTimeout(fadeTimer);
+      fadeTimer = 0;
+      if (!fading) return;
+      const { prev, next } = fading;
+      fading = null;
+      next.wrap.style.transition = "none";
+      next.wrap.classList.remove("is-below");
+      next.wrap.classList.add("is-active");
+      next.wrap.style.zIndex = "2";
+      if (prev && prev !== next) hideLayer(prev);
+    }
+
+    function preloadFollowing() {
+      clearTimeout(preloadTimer);
+      preloadTimer = 0;
+      if (!running || fading || !displayedLayer) return;
+      if (displayedLayer.sceneIdx !== sceneIdx) return;
+      const next = otherLayer(displayedLayer);
+      prepareLayer(next, (sceneIdx + 1) % SCENES.length);
+    }
+
+    function showScene(idx) {
+      clearTimeout(preloadTimer);
+      preloadTimer = 0;
+      completeFade();
+      const myVisual = ++visualToken;
+      const prev = displayedLayer;
+      const next = prev ? otherLayer(prev) : layerA;
+      const ready = prepareLayer(next, idx);
+      const token = next.loadToken;
+
+      ready.then((ok) => {
+        if (!running || myVisual !== visualToken || next.loadToken !== token) return;
+        if (!ok) {
+          // Keep the previous scene on screen if the new media could not load.
+          // Still allow the story to continue rather than trapping the child.
+          startStory();
+          return;
+        }
+        next.consumed = true;
+        next.wrap.style.transition = "none";
+        next.wrap.classList.remove("is-active", "is-below");
+        next.wrap.style.zIndex = "2";
+        if (prev) {
+          prev.wrap.style.transition = "none";
+          prev.wrap.classList.remove("is-active");
+          prev.wrap.classList.add("is-below");
+          prev.wrap.style.zIndex = "1";
+        }
+        // Commit the transparent starting state before enabling the fade.
+        void next.wrap.offsetWidth;
+        next.wrap.style.transition = "";
+        next.wrap.classList.add("is-active");
+        displayedLayer = next;
+        activeLayer = next === layerA ? 0 : 1;
+        fading = { prev, next, started: performance.now() };
+        revealedAt = performance.now();
+        playLayer(next);
+
+        const finish = () => {
+          if (!running || myVisual !== visualToken || !fading) return;
+          const opacity = parseFloat(getComputedStyle(next.wrap).opacity);
+          if (opacity < 0.999 && performance.now() - fading.started < 1500) {
+            fadeTimer = setTimeout(finish, 50);
+            return;
+          }
+          completeFade();
+          preloadTimer = setTimeout(() => {
+            preloadTimer = 0;
+            if (running && myVisual === visualToken) preloadFollowing();
+          }, 100);
+        };
+        fadeTimer = setTimeout(finish, 550);
+        startStory();
+      });
     }
 
     function speak(key) {
       const my = seq;
       speechActive = true;
+      speechKey = key;
       let ret = 0;
       try { ret = cb.onSpeak ? cb.onSpeak(key) : 0; } catch (e) { ret = 0; }
       const p = (ret && typeof ret.then === "function") ? ret : Promise.resolve();
       speechDone = p.then(() => {
-        if (my === seq) speechActive = false;
+        if (my === seq && speechKey === key) {
+          speechActive = false;
+          speechKey = null;
+        }
       }, () => {
-        if (my === seq) speechActive = false;
+        if (my === seq && speechKey === key) {
+          speechActive = false;
+          speechKey = null;
+        }
       });
       return speechDone;
     }
@@ -507,79 +822,94 @@
     }
 
     function enterScene(idx) {
-      if (!running) return;
+      if (!running || !SCENES[idx]) return;
       clearTimers();
       seq++;
       speechActive = false;
+      speechKey = null;
+      interruptedSpeech = null;
       speechDone = Promise.resolve();
       if (cb.onStop) cb.onStop();
 
       sceneIdx = idx;
-      phase = "intro";
-      const sc = SCENES[sceneIdx];
+      phase = "loading";
+      storyStarted = false;
+      notePlayed = false;
+      introStarted = false;
+      introDone = false;
+      promptDone = false;
+      joyDone = false;
+      finaleIndex = -1;
       updateDots();
       hotspot.classList.remove("is-visible");
+      hotspot.classList.add("is-reset");
       chordRibbon.classList.remove("is-visible");
       replayBtn.classList.remove("is-visible");
+      bursts.length = 0;
+      showScene(idx);
+    }
 
-      // Crossfade to the next video layer seamlessly
-      const nextIdx = activeLayer === 0 ? 1 : 0;
-      const nextLayer = nextIdx === 0 ? layerA : layerB;
-      const prevLayer = activeLayer === 0 ? layerA : layerB;
+    function playSceneNote() {
+      if (notePlayed) return;
+      notePlayed = true;
+      if (cb.onNote) cb.onNote(SCENES[sceneIdx].noteIdx, 0.8);
+    }
 
-      loadIntoLayer(nextLayer, sc);
-      nextLayer.wrap.classList.add("is-active");
-      prevLayer.wrap.classList.remove("is-active");
-      activeLayer = nextIdx;
-
-      // Pause previous video after crossfade completes to save battery/CPU
-      after(600, () => {
-        if (prevLayer !== (activeLayer === 0 ? layerA : layerB)) {
-          try { prevLayer.vid.pause(); } catch (e) { /* ignore */ }
-        }
-      });
-
-      positionHotspot();
-
-      // One clear single note from jj's chromatic recordings (never a chord), right away
-      after(150, () => {
-        if (paused) return;
-        if (cb.onNote) cb.onNote(sc.noteIdx, 0.8);
-      });
-
-      // Ana starts the story beat immediately. The follow-up prompt waits for the
-      // intro's real ended event + ~1.8s, and only if Blue still hasn't tapped.
+    function schedulePrompt() {
       const my = seq;
-      after(200, () => {
-        if (paused) return;
-        speak(sc.introKey).then(() => {
-          if (!alive(my)) return;
-          after(1800, () => {
-            if (!alive(my) || phase !== "waiting") return;
-            if (speechActive) return;
-            speak(sc.promptKey);
-          });
-        });
+      after(1800, () => {
+        if (!alive(my) || promptDone) return;
+        if (phase !== "intro" && phase !== "waiting") return;
+        if (phase === "intro" || speechActive) {
+          schedulePrompt();
+          return;
+        }
+        promptDone = true;
+        speak(SCENES[sceneIdx].promptKey);
       });
+    }
 
-      // Glowing tap target appears ~1s in, so Blue is never locked out during the intro
+    function playIntro() {
+      const my = seq;
+      introStarted = true;
+      speak(SCENES[sceneIdx].introKey).then(() => {
+        if (!alive(my)) return;
+        introDone = true;
+        schedulePrompt();
+      });
+    }
+
+    function startStory() {
+      if (!running || storyStarted) return;
+      if (paused) {
+        phase = "intro";
+        return;
+      }
+      storyStarted = true;
+      phase = "intro";
+      const my = seq;
+      after(150, () => {
+        if (alive(my)) playSceneNote();
+      });
+      after(200, () => {
+        if (alive(my)) playIntro();
+      });
       after(1000, () => {
-        if (paused) return;
-        beginWaiting();
+        if (alive(my) && phase === "intro") beginWaiting();
       });
     }
 
     function beginWaiting() {
-      if (!running || phase === "payoff" || phase === "finale_done") return;
+      if (!running || paused || phase === "payoff" || phase === "finale_done" ||
+          phase === "replaying" || phase === "loading" || phase === "waiting") return;
       phase = "waiting";
       const sc = SCENES[sceneIdx];
       positionHotspot();
+      hotspot.classList.remove("is-reset");
       hotspot.classList.add("is-visible");
 
       const pt = projectTarget(sc);
       spawnBurst(pt.x, pt.y, sc.sparkleCols, 16);
-
-      // Gentle toddler reminder if she hasn't tapped after ~6.5s
       scheduleNudge();
     }
 
@@ -587,7 +917,6 @@
       const my = seq;
       after(6500, () => {
         if (!alive(my) || phase !== "waiting") return;
-        // Never start a nudge while Ana is still speaking.
         if (speechActive) {
           scheduleNudge();
           return;
@@ -600,12 +929,65 @@
       });
     }
 
+    function playFinaleNote() {
+      const my = seq;
+      if (!alive(my) || phase !== "payoff") return;
+      const sc = SCENES[sceneIdx];
+      if (finaleIndex < 12) {
+        const i = finaleIndex++;
+        spawnBurst(vw * (0.16 + 0.06 * i), vh * 0.36, sc.sparkleCols, 22);
+        if (cb.onNote) cb.onNote(i, 0.82);
+        after(420, playFinaleNote);
+      } else {
+        after(450, () => {
+          if (!alive(my)) return;
+          phase = "finale_done";
+          chordRibbon.classList.remove("is-visible");
+          replayBtn.classList.add("is-visible");
+        });
+      }
+    }
+
+    function afterJoy() {
+      const my = seq;
+      const sc = SCENES[sceneIdx];
+      after(350, () => {
+        if (!alive(my) || phase !== "payoff") return;
+        if (sc.isFinale) {
+          chordRibbon.textContent = "C · D♭ · D · E♭ · E · F · G♭ · G · A♭ · A · B♭ · B";
+          finaleIndex = 0;
+          playFinaleNote();
+        } else {
+          enterScene(sceneIdx + 1);
+        }
+      });
+    }
+
+    function playJoy() {
+      const my = seq;
+      if (!alive(my) || phase !== "payoff") return;
+      speak(SCENES[sceneIdx].joyKey).then(() => {
+        if (!alive(my) || phase !== "payoff") return;
+        joyDone = true;
+        afterJoy();
+      });
+    }
+
+    function continuePayoff(gap) {
+      const my = seq;
+      whenSpeechDone().then(() => {
+        if (!alive(my) || phase !== "payoff") return;
+        after(gap, () => {
+          if (alive(my) && phase === "payoff") playJoy();
+        });
+      });
+    }
+
     function triggerPayoff() {
-      if (!running || phase !== "waiting") return;
+      if (!running || paused || phase !== "waiting") return;
+      if (performance.now() - revealedAt < 550) return;
       clearTimers();
       phase = "payoff";
-      paused = false;
-      updatePauseIcon();
 
       const sc = SCENES[sceneIdx];
       hotspot.classList.remove("is-visible");
@@ -613,64 +995,33 @@
       const pt = projectTarget(sc);
       spawnBurst(pt.x, pt.y, sc.sparkleCols, sc.isFinale ? 72 : 48);
 
-      // Show the single note letter
       chordRibbon.textContent = "Note " + sc.noteLetter;
       chordRibbon.classList.add("is-visible");
 
-      // Ring the single note immediately (jj's real recording)
       if (cb.onNote) cb.onNote(sc.noteIdx, 0.88);
-
-      // If Ana is still speaking (intro or prompt), let that sentence finish.
-      // Then play the joy clip ~200ms later, and advance only after joy's real ended event.
-      const my = seq;
-      const gap = speechActive ? 200 : 400;
-      whenSpeechDone().then(() => {
-        if (!alive(my) || phase !== "payoff") return;
-        after(gap, () => {
-          if (!alive(my) || phase !== "payoff") return;
-          speak(sc.joyKey).then(() => {
-            if (!alive(my) || phase !== "payoff") return;
-            if (sc.isFinale) {
-              // After celebrating A, wait ~350ms, then C D E F G A one-by-one (~550ms), then Watch Again
-              after(350, () => {
-                if (!alive(my) || phase !== "payoff") return;
-                chordRibbon.textContent = "C · D♭ · D · E♭ · E · F · G♭ · G · A♭ · A · B♭ · B";
-                for (let i = 0; i < 12; i++) {
-                  after(i * 420, () => {
-                    spawnBurst(vw * (0.16 + 0.06 * i), vh * 0.36, sc.sparkleCols, 22);
-                    if (cb.onNote) cb.onNote(i, 0.82);
-                  });
-                }
-                after(12 * 420 + 450, () => {
-                  if (!alive(my)) return;
-                  phase = "finale_done";
-                  chordRibbon.classList.remove("is-visible");
-                  replayBtn.classList.add("is-visible");
-                });
-              });
-            } else {
-              after(350, () => {
-                if (!alive(my) || phase !== "payoff") return;
-                enterScene(sceneIdx + 1);
-              });
-            }
-          });
-        });
-      });
+      continuePayoff(speechActive ? 200 : 400);
     }
 
-    // Event wiring: tapping the glowing hotspot OR anywhere on the storybook stage during waiting triggers payoff
+    function isPrimaryPointer(e) {
+      return e.isPrimary !== false && (e.button === undefined || e.button === 0);
+    }
+
     hotspot.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
-      if (phase === "waiting") triggerPayoff();
+      if (isPrimaryPointer(e) && phase === "waiting") triggerPayoff();
     });
 
-    stage.addEventListener("pointerdown", () => {
-      if (!running) return;
+    hotspot.addEventListener("click", (e) => {
+      e.stopPropagation();
+      // Assistive technology can activate a button without a pointer event.
+      if (e.detail === 0 && phase === "waiting") triggerPayoff();
+    });
+
+    stage.addEventListener("pointerdown", (e) => {
+      if (!running || paused || !isPrimaryPointer(e)) return;
       if (phase === "waiting") {
         triggerPayoff();
       } else if (phase === "intro") {
-        // Gentle sparkle where Blue touched even while watching the intro
         const sc = SCENES[sceneIdx];
         if (sc) {
           const pt = projectTarget(sc);
@@ -679,43 +1030,95 @@
       }
     });
 
+    function startReplaySpeech() {
+      const my = seq;
+      speak("again").then(() => {
+        if (!alive(my) || phase !== "replaying") return;
+        after(200, () => {
+          if (alive(my) && phase === "replaying") enterScene(0);
+        });
+      });
+    }
+
     pauseBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       if (!running) return;
       paused = !paused;
       updatePauseIcon();
-      const curLayer = activeLayer === 0 ? layerA : layerB;
       if (paused) {
+        interruptedSpeech = speechActive ? speechKey : null;
         clearTimers();
         seq++;
         speechActive = false;
+        speechKey = null;
+        speechDone = Promise.resolve();
         if (cb.onStop) cb.onStop();
-        try { curLayer.vid.pause(); } catch (err) { /* ignore */ }
+        [layerA, layerB].forEach((layer) => {
+          if (layer.vid) {
+            try { layer.vid.pause(); } catch (err) { /* ignore */ }
+          }
+        });
+        hotspot.classList.remove("is-visible");
+        replayBtn.classList.remove("is-visible");
       } else {
-        const p = curLayer.vid.play();
-        if (p && typeof p.catch === "function") p.catch(() => {});
-        if (phase === "intro") {
-          beginWaiting();
-        } else if (phase === "waiting") {
-          scheduleNudge();
-        } else if (phase === "payoff" && sceneIdx < SCENES.length - 1) {
-          enterScene(sceneIdx + 1);
+        if (displayedLayer) playLayer(displayedLayer);
+        if (fading && fading.prev) playLayer(fading.prev);
+        const interrupted = interruptedSpeech;
+        interruptedSpeech = null;
+        const sc = SCENES[sceneIdx];
+
+        if (phase === "loading") return;
+        if (!storyStarted) {
+          startStory();
+          return;
+        }
+        if (phase === "intro" || phase === "waiting") {
+          if (phase === "intro") {
+            beginWaiting();
+          } else {
+            hotspot.classList.add("is-visible");
+            scheduleNudge();
+          }
+          if (!notePlayed && !introStarted) playSceneNote();
+          if (!introStarted || interrupted === sc.introKey) {
+            playIntro();
+          } else if (interrupted) {
+            speak(interrupted);
+          } else if (introDone && !promptDone) {
+            schedulePrompt();
+          }
+        } else if (phase === "payoff") {
+          if (finaleIndex >= 0) {
+            playFinaleNote();
+          } else if (joyDone) {
+            afterJoy();
+          } else if (interrupted && interrupted !== sc.joyKey) {
+            speak(interrupted);
+            continuePayoff(200);
+          } else {
+            playJoy();
+          }
+        } else if (phase === "replaying") {
+          startReplaySpeech();
+        } else if (phase === "finale_done") {
+          replayBtn.classList.add("is-visible");
         }
       }
     });
 
+    function requestReplay() {
+      if (!running || paused || phase !== "finale_done") return;
+      clearTimers();
+      seq++;
+      phase = "replaying";
+      replayBtn.classList.remove("is-visible");
+      hotspot.classList.remove("is-visible");
+      startReplaySpeech();
+    }
+
     replayBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (!running) return;
-      replayBtn.classList.remove("is-visible");
-      const my = seq;
-      speak("again").then(() => {
-        if (!running || my !== seq) return;
-        after(200, () => {
-          if (!running || my !== seq) return;
-          enterScene(0);
-        });
-      });
+      requestReplay();
     });
 
     function drawStar(x, y, r, alpha, col) {
@@ -787,10 +1190,20 @@
       rafId = requestAnimationFrame(tick);
     }
 
+    let lastW = 0;
+    let lastH = 0;
+    let lastDpr = 0;
     function resize() {
-      vw = window.innerWidth;
-      vh = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      if (w === lastW && h === lastH && d === lastDpr) return;
+      lastW = w;
+      lastH = h;
+      lastDpr = d;
+      vw = w;
+      vh = h;
+      dpr = d;
       canvasEl.width = Math.round(vw * dpr);
       canvasEl.height = Math.round(vh * dpr);
       canvasEl.style.width = vw + "px";
@@ -800,12 +1213,14 @@
     }
 
     function start() {
+      if (running) stop();
       running = true;
       paused = false;
       updatePauseIcon();
       resize();
       initFireflies();
       bursts.length = 0;
+      ctx.clearRect(0, 0, vw, vh);
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(tick);
       enterScene(0);
@@ -816,24 +1231,44 @@
       paused = false;
       phase = "idle";
       seq++;
+      visualToken++;
       speechActive = false;
+      speechKey = null;
+      interruptedSpeech = null;
       clearTimers();
-      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      clearTimeout(fadeTimer);
+      clearTimeout(preloadTimer);
+      fadeTimer = 0;
+      preloadTimer = 0;
+      fading = null;
+      displayedLayer = null;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
       hotspot.classList.remove("is-visible");
       chordRibbon.classList.remove("is-visible");
       replayBtn.classList.remove("is-visible");
-      try { layerA.vid.pause(); } catch (e) { /* ignore */ }
-      try { layerB.vid.pause(); } catch (e) { /* ignore */ }
+      [layerA, layerB].forEach((layer) => {
+        hideLayer(layer);
+        releaseLayer(layer);
+      });
+      bursts.length = 0;
+      ctx.clearRect(0, 0, vw, vh);
+      updatePauseIcon();
     }
 
     function onKey(key) {
       if (!running) return;
       if (key === " " || key === "Enter") {
+        if (paused) return;
         if (phase === "waiting") triggerPayoff();
-        else if (phase === "finale_done") enterScene(0);
+        else if (phase === "finale_done") requestReplay();
       } else if (key === "ArrowRight" && sceneIdx < SCENES.length - 1) {
+        paused = false;
+        updatePauseIcon();
         enterScene(sceneIdx + 1);
       } else if (key === "ArrowLeft" && sceneIdx > 0) {
+        paused = false;
+        updatePauseIcon();
         enterScene(sceneIdx - 1);
       }
     }
