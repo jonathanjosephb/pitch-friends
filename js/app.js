@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9c";
+  const APP_VERSION = "v9d";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -130,7 +130,8 @@
     dinoduet: $("screen-dinoduet"),
     toybox: $("screen-toybox"),
     singingforest: $("screen-singingforest"),
-    bluesdance: $("screen-bluesdance")
+    bluesdance: $("screen-bluesdance"),
+    auroraharmony: $("screen-auroraharmony")
   };
 
   function later(ms, fn) {
@@ -1844,7 +1845,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -10355,6 +10356,240 @@
         e.preventDefault();
       }
       bdGame.onKey(e.key);
+    });
+  })();
+
+  /* =========================================================================
+     Mode 48: Blue's Aurora Lights — Full-bleed auto-progressing classic
+     1950s Disney interactive storybook starring Blue and her 12 Arctic
+     friends waking the northern lights with AnaNeural narration in
+     audio/auroraharmony/ and jj's real C4..B4 single-note recordings routed
+     through a shared DynamicsCompressorNode. No drum beat (SONG_BEAT_SCREENS).
+     ========================================================================= */
+  const AH_NOTES = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+  let ahRunning = false;
+  let ahGame = null;
+  let ahBus = null;
+  let ahVoicesV = [];
+  let ahNarration = {};
+  let ahNarrationLoading = null;
+  let ahSpeakingSrc = null;
+
+  function ahOut() {
+    if (ahBus && ahBus.context === audioCtx) return ahBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      ahBus = comp;
+    } catch (e) { ahBus = masterGain; }
+    return ahBus;
+  }
+  function loadAuroraHarmonyNotes() {
+    // Always load all 12 chromatic recordings, even if the menu is set to naturals.
+    return Promise.all(AH_NOTES.map(async (id) => {
+      if (buffers[id]) return;
+      try { buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]); } catch (e) { /* missing */ }
+    }));
+  }
+  function loadAuroraHarmonyVoices() {
+    if (ahNarrationLoading) return ahNarrationLoading;
+    const keys = (window.AuroraHarmony && window.AuroraHarmony.VOICE_KEYS) || [];
+    ahNarrationLoading = Promise.all(keys.map(async (k) => {
+      try { ahNarration[k] = await decodeFromUrls(["audio/auroraharmony/" + k + ".m4a", "audio/auroraharmony/" + k + ".mp3"]); } catch (e) { /* fallback */ }
+    }));
+    return ahNarrationLoading;
+  }
+  function ahFadeAll(t, fade) {
+    const f = fade || 0.06;
+    ahVoicesV.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+      } catch (e) { /* stopped */ }
+    });
+    ahVoicesV = [];
+  }
+  // ahStopSpeak is defined with the v9a speech-completion promise below.
+
+  function ahStopAll() {
+    ahStopSpeak();
+    if (!audioCtx) { ahVoicesV = []; return; }
+    ahFadeAll(audioCtx.currentTime, 0.06);
+  }
+  function ahStartNote(id, when, vol) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return null;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.01);
+      src.connect(gain);
+      gain.connect(ahOut());
+      const v = { src, gain, id, t: when };
+      src.onended = () => { ahVoicesV = ahVoicesV.filter((x) => x !== v); };
+      src.start(when);
+      ahVoicesV.push(v);
+      return buf;
+    } catch (e) { return null; }
+  }
+  function ahOnNote(idx, vol) {
+    if (!ahRunning || !audioCtx) return;
+    if (!(idx >= 0 && idx < AH_NOTES.length)) return;
+    const when = audioCtx.currentTime + 0.01;
+    ahFadeAll(when, 0.05);
+    ahStartNote(AH_NOTES[idx], when + 0.06, vol || 0.84);
+  }
+  let ahSpeakResolve = null;
+  let ahSpeechGeneration = 0;
+  let ahStarting = false;
+  function ahFinishSpeak(src) {
+    if (src && ahSpeakingSrc === src) ahSpeakingSrc = null;
+    const r = ahSpeakResolve;
+    ahSpeakResolve = null;
+    if (r) r();
+  }
+  function ahStopSpeak() {
+    ahSpeechGeneration++;
+    if (ahSpeakingSrc) {
+      const src = ahSpeakingSrc;
+      try { src.onended = null; src.stop(); } catch (e) { /* ignore */ }
+      ahSpeakingSrc = null;
+      ahFinishSpeak(src);
+    } else {
+      ahFinishSpeak(null);
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  // v9a: resolves only when this clip's real ended event fires. A safety fallback
+  // is always longer than the clip (duration + 2.5s) so it can never cut speech short.
+  // Does not stop a clip that is still speaking; the story waits for it to finish.
+  function ahOnSpeak(key) {
+    if (!ahRunning || !audioCtx) return Promise.resolve();
+    if (ahSpeakingSrc) {
+      // A clip is still speaking: never cut it off and never drop this line.
+      // Wait for the current clip to finish, then speak this one.
+      const generation = ahSpeechGeneration;
+      return new Promise((resolve) => {
+        const wait = () => {
+          if (!ahRunning || generation !== ahSpeechGeneration) { resolve(); return; }
+          if (ahSpeakingSrc) { setTimeout(wait, 40); return; }
+          ahOnSpeak(key).then(resolve, resolve);
+        };
+        setTimeout(wait, 40);
+      });
+    }
+    const buf = ahNarration[key];
+    if (!buf) return Promise.resolve();
+    try {
+      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+        const resumed = audioCtx.resume();
+        if (resumed && resumed.catch) resumed.catch(() => {});
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.9;
+      src.connect(g);
+      g.connect(ahOut());
+      ahSpeakingSrc = src;
+      return new Promise((resolve) => {
+        ahSpeakResolve = resolve;
+        src.onended = () => ahFinishSpeak(src);
+        src.start();
+        const safety = Math.round((buf.duration || 8) * 1000 + 2500);
+        setTimeout(() => { if (ahSpeakResolve === resolve) ahFinishSpeak(src); }, safety);
+      });
+    } catch (e) { return Promise.resolve(); }
+  }
+  async function startAuroraHarmony() {
+    if (!window.AuroraHarmony) { console.error("AuroraHarmony missing"); return; }
+    if (ahStarting || ahRunning) return;
+    ahStarting = true;
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadAuroraHarmonyVoices(), loadAuroraHarmonyNotes()]);
+    } catch (err) {
+      ahStarting = false;
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    ahStarting = false;
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    ahStopAll();
+    if (!ahGame) {
+      ahGame = window.AuroraHarmony.create($("screen-auroraharmony"), $("ah-canvas"), {
+        onNote: ahOnNote,
+        onSpeak: ahOnSpeak,
+        onStop: ahStopAll
+      });
+    }
+    ahRunning = true;
+    showScreen("auroraharmony");
+    ahGame.start();
+    window.__ahGame = ahGame;
+  }
+  function exitAuroraHarmony() {
+    if (!ahRunning) return;
+    guardMenuClicks();
+    ahRunning = false;
+    ahStopAll();
+    if (ahGame) ahGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+  (function wireAuroraHarmony() {
+    const onResize = () => { if (ahRunning && ahGame) ahGame.resize(); };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", () => setTimeout(onResize, 200));
+    $("mode-auroraharmony").addEventListener("click", () => startAuroraHarmony());
+    const btn = $("auroraharmony-exit");
+    if (btn) {
+      let holdTimer = 0;
+      const cancel = () => {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+        btn.classList.remove("holding");
+      };
+      const begin = (e) => {
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        if (e.type === "keydown" && e.repeat) return;
+        cancel();
+        btn.classList.add("holding");
+        holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitAuroraHarmony(); }, testMode ? 30 : EXIT_HOLD_MS);
+      };
+      btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+      btn.addEventListener("keydown", begin);
+      btn.addEventListener("keyup", cancel);
+      btn.addEventListener("blur", cancel);
+      btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "auroraharmony" || !ahGame || e.repeat) return;
+      if (e.key === "Escape") { exitAuroraHarmony(); return; }
+      if (e.key === " " || e.key === "Enter") {
+        const control = e.target && e.target.closest ? e.target.closest("#screen-auroraharmony button") : null;
+        if (control && (control.classList.contains("ah-pause-btn") ||
+            control.classList.contains("ah-dot") ||
+            control.classList.contains("ah-replay-btn") ||
+            control.classList.contains("auroraharmony-exit"))) return;
+        e.preventDefault();
+      }
+      ahGame.onKey(e.key);
     });
   })();
 
