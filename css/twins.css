@@ -1,5 +1,5 @@
-/* ===== Twin Eggs: an ear-memory meadow of eggs, drawn on one canvas (js/twineggs.js). Tap an egg and its chick
-   sings; find the egg that sings the same note. ===== */
+/* ===== Twin Eggs (AAA Pixar/Disney Remake): full-bleed animated sunlit meadow sanctuary,
+   zero-flash video stage, and Pixar 3D luminous eggs & dancing baby hatchlings. ===== */
 .screen.twins {
   position: fixed;
   inset: 0;
@@ -7,7 +7,7 @@
   width: 100%;
   height: 100%;
   padding: 0;
-  background: #8fd45f;
+  background: #1a2812;
   overflow: hidden;
   touch-action: none;
   -webkit-user-select: none;
@@ -15,21 +15,181 @@
   -webkit-tap-highlight-color: transparent;
 }
 .screen.twins.active { display: block; }
-.te-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
-.twins-exit { color: #5a3a20; background: rgba(255, 255, 255, 0.7); border: 1.5px solid rgba(90, 58, 32, 0.6); opacity: 0.95; }
 
-/* menu card: a sunny meadow */
+/* Full-bleed zero-flash video stage (no top/bottom bars on upright phones or desktop) */
+.te-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  background: #1a2812;
+}
+.te-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+  will-change: opacity;
+}
+.te-layer.show { opacity: 1; }
+.te-layer img,
+.te-layer video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  display: block;
+}
+.te-layer video {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.te-layer video.ready { opacity: 1; }
+
+/* Subtle warm vignette so the hero eggs pop effortlessly against the living meadow */
+.te-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 54%, rgba(255, 248, 220, 0.04) 45%, rgba(16, 28, 10, 0.34) 100%),
+    linear-gradient(180deg, rgba(16, 28, 10, 0.28) 0%, rgba(16, 28, 10, 0) 16%, rgba(16, 28, 10, 0) 86%, rgba(16, 28, 10, 0.26) 100%);
+}
+
+.te-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  background: transparent;
+}
+
+/* Grand Finale glowing note ribbon over the animated celebration video */
+.te-finale-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 16px max(28px, env(safe-area-inset-bottom, 28px));
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.te-finale-overlay.show { opacity: 1; }
+.te-finale-banner {
+  margin-bottom: 14px;
+  padding: 8px 22px;
+  border-radius: 999px;
+  background: rgba(28, 18, 8, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 2px solid rgba(255, 232, 150, 0.85);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38), 0 0 24px rgba(255, 214, 92, 0.45);
+  color: #fff8dc;
+  font-family: "Fredoka", "Nunito", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(20px, 5vw, 30px);
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.te-finale-notes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 94vw;
+}
+.te-fin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(24, 16, 8, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  color: rgba(255, 250, 232, 0.78);
+  font-family: "Fredoka", "Nunito", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(16px, 4.2vw, 22px);
+  transform: scale(0.92);
+  transition: transform 0.28s cubic-bezier(0.22, 1.4, 0.36, 1), background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+}
+.te-fin-pill .te-fin-deg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 0.85em;
+}
+.te-fin-pill.lit {
+  color: #2b1506;
+  background: linear-gradient(180deg, #fff6c8, #ffd24c);
+  border-color: #ffffff;
+  transform: scale(1.16);
+  box-shadow: 0 0 26px rgba(255, 218, 92, 0.92), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.te-fin-pill.lit .te-fin-deg {
+  background: rgba(255, 255, 255, 0.75);
+  color: #5c2608;
+}
+
+.twins-exit {
+  z-index: 12;
+  color: #fff8e6;
+  background: rgba(28, 22, 12, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid rgba(255, 238, 178, 0.7);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  opacity: 0.95;
+}
+
+/* Menu card: lush golden enchanted sanctuary showcase */
 .mode-card.mode-twins {
   position: relative;
-  color: #4a2d15;
-  border: 4px solid #4a8f2e;
+  color: #fff7df;
+  border: 3px solid #f4c852;
   border-radius: 22px;
   background:
-    radial-gradient(circle at 85% 18%, rgba(255, 244, 170, 0.9), transparent 38%),
-    linear-gradient(170deg, #d6f1ff, #c8efa6);
-  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.55), 0 10px 18px rgba(60, 110, 40, 0.35);
+    radial-gradient(circle at 86% 16%, rgba(255, 236, 150, 0.45), transparent 42%),
+    linear-gradient(160deg, #2d4d22 0%, #4b782c 52%, #243b18 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 245, 200, 0.45),
+    0 12px 24px rgba(22, 42, 14, 0.45);
 }
-.mode-twins .mode-title { color: #c2542a; text-shadow: 0 2px 0 #fff7d6, 0 0 10px rgba(255, 255, 255, 0.9); }
-.mode-twins .mode-letters { color: #4a2d15; text-shadow: 0 1px 1px rgba(255, 255, 255, 0.8); }
-.twins-preview { display: block; height: 84px; background: rgba(255, 255, 255, 0.35); border-radius: 10px; overflow: hidden; }
+.mode-twins .mode-title {
+  color: #ffe88e;
+  text-shadow: 0 2px 6px rgba(20, 32, 10, 0.75), 0 0 14px rgba(255, 214, 92, 0.55);
+}
+.mode-twins .mode-letters {
+  color: #f6f2df;
+  text-shadow: 0 1px 4px rgba(15, 28, 10, 0.8);
+}
+.twins-preview {
+  display: block;
+  height: 96px;
+  background: rgba(16, 28, 10, 0.45);
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 234, 156, 0.5);
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
 .twins-preview canvas { display: block; width: 100%; height: 100%; }

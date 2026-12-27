@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9e";
+  const APP_VERSION = "v9f";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -6040,9 +6040,9 @@
       src.stop(t + 0.04);
     } catch (e) { /* already stopped */ }
   }
-  function teSay(key) {
+  function teSay(key, onDone) {
     const buf = teVoices[key];
-    if (!buf || !audioCtx) return 0;
+    if (!buf || !audioCtx) { if (onDone) onDone(); return 0; }
     teStopVoice();
     teSaid.push(key);
     try {
@@ -6053,10 +6053,13 @@
       src.connect(gain);
       gain.connect(masterGain);
       teVoice = { src, gain, key };
-      src.onended = () => { if (teVoice && teVoice.src === src) teVoice = null; };
+      src.onended = () => {
+        if (teVoice && teVoice.src === src) teVoice = null;
+        if (onDone && teRunning) onDone();
+      };
       src.start(0);
       return Math.round(buf.duration * 1000);
-    } catch (e) { return 0; }
+    } catch (e) { if (onDone) onDone(); return 0; }
   }
   function teLoadVoices() {
     if (teVoiceLoad) return teVoiceLoad;
@@ -6133,17 +6136,30 @@
     teLog.push({ type: "match", id: TE_NOTES[deg], deg: deg + 1, first, last, at: +t.toFixed(4) });
     if (first && !last) teLater(1100, () => { if (teRunning && !teVoice) teSay("twins"); });
   }
-  /* all twins are out: they sing up the meadow, lowest to highest, on the audio clock, then "All the twins!" and a cheer */
-  function teOnWin(degs, step) {
-    if (!teRunning || !audioCtx) return;
+  /* all twins are out: they sing up the meadow, lowest to highest, on the audio clock, then "All the twins!" and a cheer (waiting on real ended events so nothing ever clips) */
+  function teOnWin(degs, step, level, onAllDone) {
+    if (!teRunning || !audioCtx) { if (onAllDone) onAllDone(); return; }
     teClearTimers(); teStopVoice(); teStopAll();
     const t = audioCtx.currentTime + 0.55;
-    degs.forEach((d, i) => teStart(TE_NOTES[d], t + i * step, 0.95));
+    let lastEnd = t + degs.length * step;
+    degs.forEach((d, i) => {
+      const when = t + i * step;
+      const buf = teStart(TE_NOTES[d], when, 0.95);
+      if (buf && when + Math.min(buf.duration, 1.3) > lastEnd) lastEnd = when + Math.min(buf.duration, 1.3);
+    });
     teLog.push({ type: "win", notes: degs.map((d) => TE_NOTES[d]), at: +t.toFixed(4), step });
-    teLater(Math.round((0.55 + degs.length * step) * 1000) + 700, () => {
+    const waitMs = Math.max(400, Math.round((lastEnd - audioCtx.currentTime) * 1000) + 250);
+    teLater(waitMs, () => {
       if (!teRunning) return;
-      const ms = teSay("all-found");
-      teLater(Math.max(ms, 700) + 200, () => { if (teRunning) teSay(TE_CHEERS[Math.floor(Math.random() * TE_CHEERS.length)]); });
+      teSay("all-found", () => {
+        if (!teRunning) return;
+        teLater(180, () => {
+          if (!teRunning) return;
+          teSay(TE_CHEERS[Math.floor(Math.random() * TE_CHEERS.length)], () => {
+            if (onAllDone && teRunning) onAllDone();
+          });
+        });
+      });
     });
   }
   function teOnSkip() { teClearTimers(); teStopVoice(); teStopAll(); }
