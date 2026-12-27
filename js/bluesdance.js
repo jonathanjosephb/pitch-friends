@@ -225,7 +225,7 @@
       jpg: "video/bluesdance/s12.jpg",
       focusX: 0.50,
       targetX: 0.5,
-      targetY: 0.4,
+      targetY: 0.80,
       noteIdx: 11,
       noteLetter: "B",
       isFinale: true,
