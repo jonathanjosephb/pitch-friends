@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9d";
+  const APP_VERSION = "v9e";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -9984,20 +9984,35 @@
   }
   function sfFadeAll(t, fade) {
     const f = fade || 0.06;
-    sfVoicesV.forEach((v) => {
+    const list = sfVoicesV;
+    sfVoicesV = [];
+    list.forEach((v) => {
       try {
         v.gain.gain.cancelScheduledValues(t);
         v.gain.gain.setValueAtTime(v.gain.gain.value, t);
         v.gain.gain.linearRampToValueAtTime(0, t + f);
         v.src.stop(t + f + 0.02);
       } catch (e) { /* stopped */ }
+      if (v.finish) v.finish();
     });
-    sfVoicesV = [];
+  }
+  let sfSpeakResolve = null;
+  let sfSpeechGeneration = 0;
+  function sfFinishSpeak(src) {
+    if (src && sfSpeakingSrc === src) sfSpeakingSrc = null;
+    const r = sfSpeakResolve;
+    sfSpeakResolve = null;
+    if (r) r();
   }
   function sfStopSpeak() {
+    sfSpeechGeneration++;
     if (sfSpeakingSrc) {
-      try { sfSpeakingSrc.onended = null; sfSpeakingSrc.stop(); } catch (e) { /* ignore */ }
+      const src = sfSpeakingSrc;
+      try { src.onended = null; src.stop(); } catch (e) { /* ignore */ }
       sfSpeakingSrc = null;
+      sfFinishSpeak(src);
+    } else {
+      sfFinishSpeak(null);
     }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
   }
@@ -10008,8 +10023,12 @@
   }
   function sfStartNote(id, when, vol) {
     const buf = buffers[id];
-    if (!buf || !audioCtx) return null;
+    if (!buf || !audioCtx) return Promise.resolve();
     try {
+      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+        const resumed = audioCtx.resume();
+        if (resumed && resumed.catch) resumed.catch(() => {});
+      }
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
       const gain = audioCtx.createGain();
@@ -10017,28 +10036,55 @@
       gain.gain.linearRampToValueAtTime(vol, when + 0.01);
       src.connect(gain);
       gain.connect(sfOut());
-      const v = { src, gain, id, t: when };
-      src.onended = () => { sfVoicesV = sfVoicesV.filter((x) => x !== v); };
-      src.start(when);
-      sfVoicesV.push(v);
-      return buf;
-    } catch (e) { return null; }
+      return new Promise((resolve) => {
+        let settled = false;
+        let safetyTimer = 0;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(safetyTimer);
+          sfVoicesV = sfVoicesV.filter((x) => x !== v);
+          resolve();
+        };
+        const v = { src, gain, id, t: when, finish };
+        src.onended = finish;
+        src.start(when);
+        sfVoicesV.push(v);
+        const leadMs = Math.max(0, (when - audioCtx.currentTime) * 1000);
+        const safetyMs = Math.round(leadMs + (buf.duration || 2) * 1000 + 350);
+        safetyTimer = setTimeout(finish, safetyMs);
+      });
+    } catch (e) { return Promise.resolve(); }
   }
-  // v8x: single notes only. Any note still ringing is faded out first, so two
-  // pitches never sound at the same time (no chords, no stacked notes).
+  // v9e: single notes only, returning a Promise that resolves when the recording
+  // finishes so finale scales never cut off spoken note names.
   function sfOnNote(idx, vol) {
-    if (!sfRunning || !audioCtx) return;
-    if (!(idx >= 0 && idx < SF_NOTES.length)) return;
+    if (!sfRunning || !audioCtx) return Promise.resolve();
+    if (!(idx >= 0 && idx < SF_NOTES.length)) return Promise.resolve();
     const when = audioCtx.currentTime + 0.01;
     sfFadeAll(when, 0.05);
-    sfStartNote(SF_NOTES[idx], when + 0.06, vol || 0.84);
+    return sfStartNote(SF_NOTES[idx], when + 0.06, vol || 0.84);
   }
   function sfOnSpeak(key) {
-    if (!sfRunning || !audioCtx) return 0;
-    sfStopSpeak();
+    if (!sfRunning || !audioCtx) return Promise.resolve();
+    if (sfSpeakingSrc) {
+      const generation = sfSpeechGeneration;
+      return new Promise((resolve) => {
+        const wait = () => {
+          if (!sfRunning || generation !== sfSpeechGeneration) { resolve(); return; }
+          if (sfSpeakingSrc) { setTimeout(wait, 40); return; }
+          sfOnSpeak(key).then(resolve, resolve);
+        };
+        setTimeout(wait, 40);
+      });
+    }
     const buf = sfNarration[key];
-    if (!buf) return 0;
+    if (!buf) return Promise.resolve();
     try {
+      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+        const resumed = audioCtx.resume();
+        if (resumed && resumed.catch) resumed.catch(() => {});
+      }
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
       const g = audioCtx.createGain();
@@ -10046,10 +10092,14 @@
       src.connect(g);
       g.connect(sfOut());
       sfSpeakingSrc = src;
-      src.onended = () => { if (sfSpeakingSrc === src) sfSpeakingSrc = null; };
-      src.start();
-      return Math.round(buf.duration * 1000);
-    } catch (e) { return 0; }
+      return new Promise((resolve) => {
+        sfSpeakResolve = resolve;
+        src.onended = () => sfFinishSpeak(src);
+        src.start();
+        const safety = Math.round((buf.duration || 8) * 1000 + 2500);
+        setTimeout(() => { if (sfSpeakResolve === resolve) sfFinishSpeak(src); }, safety);
+      });
+    } catch (e) { return Promise.resolve(); }
   }
   async function startSingingForest() {
     if (!window.SingingForest) { console.error("SingingForest missing"); return; }
@@ -10169,15 +10219,17 @@
   }
   function bdFadeAll(t, fade) {
     const f = fade || 0.06;
-    bdVoicesV.forEach((v) => {
+    const list = bdVoicesV;
+    bdVoicesV = [];
+    list.forEach((v) => {
       try {
         v.gain.gain.cancelScheduledValues(t);
         v.gain.gain.setValueAtTime(v.gain.gain.value, t);
         v.gain.gain.linearRampToValueAtTime(0, t + f);
         v.src.stop(t + f + 0.02);
       } catch (e) { /* stopped */ }
+      if (v.finish) v.finish();
     });
-    bdVoicesV = [];
   }
   // bdStopSpeak is defined with the v9a speech-completion promise below.
 
@@ -10188,8 +10240,12 @@
   }
   function bdStartNote(id, when, vol) {
     const buf = buffers[id];
-    if (!buf || !audioCtx) return null;
+    if (!buf || !audioCtx) return Promise.resolve();
     try {
+      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+        const resumed = audioCtx.resume();
+        if (resumed && resumed.catch) resumed.catch(() => {});
+      }
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
       const gain = audioCtx.createGain();
@@ -10197,19 +10253,32 @@
       gain.gain.linearRampToValueAtTime(vol, when + 0.01);
       src.connect(gain);
       gain.connect(bdOut());
-      const v = { src, gain, id, t: when };
-      src.onended = () => { bdVoicesV = bdVoicesV.filter((x) => x !== v); };
-      src.start(when);
-      bdVoicesV.push(v);
-      return buf;
-    } catch (e) { return null; }
+      return new Promise((resolve) => {
+        let settled = false;
+        let safetyTimer = 0;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(safetyTimer);
+          bdVoicesV = bdVoicesV.filter((x) => x !== v);
+          resolve();
+        };
+        const v = { src, gain, id, t: when, finish };
+        src.onended = finish;
+        src.start(when);
+        bdVoicesV.push(v);
+        const leadMs = Math.max(0, (when - audioCtx.currentTime) * 1000);
+        const safetyMs = Math.round(leadMs + (buf.duration || 2) * 1000 + 350);
+        safetyTimer = setTimeout(finish, safetyMs);
+      });
+    } catch (e) { return Promise.resolve(); }
   }
   function bdOnNote(idx, vol) {
-    if (!bdRunning || !audioCtx) return;
-    if (!(idx >= 0 && idx < BD_NOTES.length)) return;
+    if (!bdRunning || !audioCtx) return Promise.resolve();
+    if (!(idx >= 0 && idx < BD_NOTES.length)) return Promise.resolve();
     const when = audioCtx.currentTime + 0.01;
     bdFadeAll(when, 0.05);
-    bdStartNote(BD_NOTES[idx], when + 0.06, vol || 0.84);
+    return bdStartNote(BD_NOTES[idx], when + 0.06, vol || 0.84);
   }
   let bdSpeakResolve = null;
   let bdSpeechGeneration = 0;
@@ -10403,15 +10472,17 @@
   }
   function ahFadeAll(t, fade) {
     const f = fade || 0.06;
-    ahVoicesV.forEach((v) => {
+    const list = ahVoicesV;
+    ahVoicesV = [];
+    list.forEach((v) => {
       try {
         v.gain.gain.cancelScheduledValues(t);
         v.gain.gain.setValueAtTime(v.gain.gain.value, t);
         v.gain.gain.linearRampToValueAtTime(0, t + f);
         v.src.stop(t + f + 0.02);
       } catch (e) { /* stopped */ }
+      if (v.finish) v.finish();
     });
-    ahVoicesV = [];
   }
   // ahStopSpeak is defined with the v9a speech-completion promise below.
 
@@ -10422,8 +10493,12 @@
   }
   function ahStartNote(id, when, vol) {
     const buf = buffers[id];
-    if (!buf || !audioCtx) return null;
+    if (!buf || !audioCtx) return Promise.resolve();
     try {
+      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+        const resumed = audioCtx.resume();
+        if (resumed && resumed.catch) resumed.catch(() => {});
+      }
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
       const gain = audioCtx.createGain();
@@ -10431,19 +10506,32 @@
       gain.gain.linearRampToValueAtTime(vol, when + 0.01);
       src.connect(gain);
       gain.connect(ahOut());
-      const v = { src, gain, id, t: when };
-      src.onended = () => { ahVoicesV = ahVoicesV.filter((x) => x !== v); };
-      src.start(when);
-      ahVoicesV.push(v);
-      return buf;
-    } catch (e) { return null; }
+      return new Promise((resolve) => {
+        let settled = false;
+        let safetyTimer = 0;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(safetyTimer);
+          ahVoicesV = ahVoicesV.filter((x) => x !== v);
+          resolve();
+        };
+        const v = { src, gain, id, t: when, finish };
+        src.onended = finish;
+        src.start(when);
+        ahVoicesV.push(v);
+        const leadMs = Math.max(0, (when - audioCtx.currentTime) * 1000);
+        const safetyMs = Math.round(leadMs + (buf.duration || 2) * 1000 + 350);
+        safetyTimer = setTimeout(finish, safetyMs);
+      });
+    } catch (e) { return Promise.resolve(); }
   }
   function ahOnNote(idx, vol) {
-    if (!ahRunning || !audioCtx) return;
-    if (!(idx >= 0 && idx < AH_NOTES.length)) return;
+    if (!ahRunning || !audioCtx) return Promise.resolve();
+    if (!(idx >= 0 && idx < AH_NOTES.length)) return Promise.resolve();
     const when = audioCtx.currentTime + 0.01;
     ahFadeAll(when, 0.05);
-    ahStartNote(AH_NOTES[idx], when + 0.06, vol || 0.84);
+    return ahStartNote(AH_NOTES[idx], when + 0.06, vol || 0.84);
   }
   let ahSpeakResolve = null;
   let ahSpeechGeneration = 0;

@@ -21,6 +21,8 @@
   height: 100%;
   overflow: hidden;
   cursor: pointer;
+  isolation: isolate;
+  background: #0b1320;
 }
 
 /* Two stacked full-bleed cinema layers for seamless zero-flash crossfades */
@@ -31,8 +33,19 @@
   height: 100%;
   opacity: 0;
   transition: opacity 0.5s ease-in-out;
-  will-change: opacity;
+  z-index: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #0b1320;
+  pointer-events: none;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.sf-layer.is-below {
+  opacity: 1;
   z-index: 1;
+  transition: none;
 }
 .sf-layer.is-active {
   opacity: 1;
@@ -54,6 +67,20 @@
 }
 .sf-video {
   z-index: 2;
+  opacity: 0;
+  transition: none;
+  background: transparent;
+}
+.sf-video.is-video-ready {
+  opacity: 1;
+}
+.sf-video::-webkit-media-controls,
+.sf-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
+.sf-hotspot.is-reset {
+  transition: none;
 }
 
 /* Soft theatrical vignette so UI and edges feel like a painted storybook film */

@@ -936,8 +936,13 @@
       if (finaleIndex < 12) {
         const i = finaleIndex++;
         spawnBurst(vw * (0.16 + 0.06 * i), vh * 0.36, sc.sparkleCols, 22);
-        if (cb.onNote) cb.onNote(i, 0.82);
-        after(420, playFinaleNote);
+        let ret = null;
+        try { ret = cb.onNote ? cb.onNote(i, 0.82) : null; } catch (e) { ret = null; }
+        const done = (ret && typeof ret.then === "function") ? ret : Promise.resolve();
+        done.then(() => {
+          if (!alive(my) || phase !== "payoff") return;
+          after(200, playFinaleNote);
+        });
       } else {
         after(450, () => {
           if (!alive(my)) return;
