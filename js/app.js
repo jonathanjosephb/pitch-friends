@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9k";
+  const APP_VERSION = "v9l";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -132,7 +132,8 @@
     singingforest: $("screen-singingforest"),
     bluesdance: $("screen-bluesdance"),
     auroraharmony: $("screen-auroraharmony"),
-    enchantedlibrary: $("screen-enchantedlibrary")
+    enchantedlibrary: $("screen-enchantedlibrary"),
+    cloudballoon: $("screen-cloudballoon")
   };
 
   function later(ms, fn) {
@@ -1846,7 +1847,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary", "cloudballoon"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -10700,6 +10701,99 @@
 
 
 
+
+  /* Mode 50: Blue's Cloud-Balloon Show — continuous interactive movie. */
+  let cbRunning = false, cbStarting = false, cbGame = null;
+  let cbVoices = {}, cbLoading = null;
+  const CB_SCENES = [{"title": "Up, Up and Away!", "narration": "Up, up and away with Blue!"}, {"title": "Cotton Candy Clouds", "narration": "Look, a fluffy pink flamingo!"}, {"title": "Jellybean Islands", "narration": "Boing, bouncy turtle!"}, {"title": "The Giggling Sun", "narration": "Hello there, giggling sunshine!"}, {"title": "Butterfly Sky Garden", "narration": "Flutter, little butterfly!"}, {"title": "Lemonade Waterfalls", "narration": "Hello, funny toucan!"}, {"title": "The Sneezing Cloud", "narration": "Uh-oh, the cloud is sneezing!"}, {"title": "Pinwheel Peaks", "narration": "Whoosh! Spin around!"}, {"title": "Teacup Moon", "narration": "Wave to the flying narwhal!"}, {"title": "Strawberry Sunset", "narration": "The little hippo loves to dance!"}, {"title": "Starlight Sprinkle Sky", "narration": "Twinkle, twinkle, stars!"}, {"title": "Rainbow Fireworks Party", "narration": "Hooray, rainbow party!"}];
+
+  function loadCloudBalloonAudio() {
+    if (!cbLoading) {
+      cbLoading = Promise.all([
+        ...CloudBalloon.NOTES.map(async id => {
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
+        }),
+        ...CloudBalloon.VOICE_KEYS.map(async key => {
+          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v9l", "audio/cloudballoon/" + key + ".mp3?v=v9l"]);
+        })
+      ]).catch(err => { cbLoading = null; throw err; });
+    }
+    return cbLoading;
+  }
+
+  async function startCloudBalloon() {
+    if (cbStarting || cbRunning) return;
+    cbStarting = true;
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach(el => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadCloudBalloonAudio();
+    } catch (err) {
+      console.error(err);
+      cbStarting = false;
+      picks.forEach(el => { el.disabled = false; });
+      return;
+    }
+    cbStarting = false;
+    picks.forEach(el => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    stopSound();
+    if (!cbGame) {
+      cbGame = window.CloudBalloon.create($("screen-cloudballoon"), {
+        scenes: CB_SCENES,
+        context: () => ensureContext(),
+        output: () => masterGain,
+        voice: key => cbVoices[key],
+        note: id => buffers[id]
+      });
+    }
+    cbRunning = true;
+    showScreen("cloudballoon");
+    if (beat.setSilent) beat.setSilent(true);
+    cbGame.start();
+    window.__cbGame = cbGame;
+  }
+
+  function exitCloudBalloon() {
+    if (!cbRunning) return;
+    guardMenuClicks();
+    cbRunning = false;
+    if (cbGame) cbGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+
+  (function wireCloudBalloon() {
+    $("mode-cloudballoon").addEventListener("click", () => startCloudBalloon());
+    const btn = $("cloudballoon-exit");
+    let holdTimer = 0;
+    const cancel = () => { clearTimeout(holdTimer); holdTimer = 0; btn.classList.remove("holding"); };
+    const begin = e => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitCloudBalloon(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", e => { e.stopPropagation(); begin(e); });
+    ["pointerup","pointerleave","pointercancel"].forEach(t => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", e => e.preventDefault());
+    document.addEventListener("keydown", e => {
+      if (currentScreen !== "cloudballoon" || !cbGame || e.repeat) return;
+      if (e.key === "Escape") { exitCloudBalloon(); return; }
+      if (e.target && e.target.closest && e.target.closest("#screen-cloudballoon button")) return;
+      if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); cbGame.onKey(e.key); }
+    });
+  })();
+
   /* =========================================================================
      Mode 49: Blue's Enchanted Library — 12 full-screen animated storybook
      scenes with AnaNeural narration and jj's real C4..B4 single-note
@@ -12562,7 +12656,7 @@
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
 
-  /* v9k: stop iPhone Safari double-tap-to-zoom.
+  /* v9l: stop iPhone Safari double-tap-to-zoom.
      Recent iOS builds can still zoom on two quick taps even with
      touch-action: manipulation, and with touch-action: none (many game
      screens) the zoom can get stuck and persist across the menu and reloads.
