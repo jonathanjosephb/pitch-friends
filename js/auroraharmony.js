@@ -12,8 +12,8 @@
     {
       id: "s1",
       title: "Nukka's Starry Aurora Shore",
-      vid: "video/auroraharmony/s1.mp4",
-      jpg: "video/auroraharmony/s1.jpg",
+      vid: "video/auroraharmony/s1.mp4?v=v9g",
+      jpg: "video/auroraharmony/s1.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.25,
@@ -31,8 +31,8 @@
     {
       id: "s2",
       title: "Arctic Fox's Crystal Ice Cave",
-      vid: "video/auroraharmony/s2.mp4",
-      jpg: "video/auroraharmony/s2.jpg",
+      vid: "video/auroraharmony/s2.mp4?v=v9g",
+      jpg: "video/auroraharmony/s2.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.24,
@@ -50,8 +50,8 @@
     {
       id: "s3",
       title: "Harp Seal's Frozen Lagoon",
-      vid: "video/auroraharmony/s3.mp4",
-      jpg: "video/auroraharmony/s3.jpg",
+      vid: "video/auroraharmony/s3.mp4?v=v9g",
+      jpg: "video/auroraharmony/s3.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.24,
@@ -69,8 +69,8 @@
     {
       id: "s4",
       title: "Snowy Owl's Moonlit Ridge",
-      vid: "video/auroraharmony/s4.mp4",
-      jpg: "video/auroraharmony/s4.jpg",
+      vid: "video/auroraharmony/s4.mp4?v=v9g",
+      jpg: "video/auroraharmony/s4.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.24,
@@ -88,8 +88,8 @@
     {
       id: "s5",
       title: "Reindeer's Frosty Stone Bridge",
-      vid: "video/auroraharmony/s5.mp4",
-      jpg: "video/auroraharmony/s5.jpg",
+      vid: "video/auroraharmony/s5.mp4?v=v9g",
+      jpg: "video/auroraharmony/s5.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.23,
@@ -107,8 +107,8 @@
     {
       id: "s6",
       title: "Puffin's Sea-Ice Cliff",
-      vid: "video/auroraharmony/s6.mp4",
-      jpg: "video/auroraharmony/s6.jpg",
+      vid: "video/auroraharmony/s6.mp4?v=v9g",
+      jpg: "video/auroraharmony/s6.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.24,
@@ -126,8 +126,8 @@
     {
       id: "s7",
       title: "Beluga's Starlit Fjord",
-      vid: "video/auroraharmony/s7.mp4",
-      jpg: "video/auroraharmony/s7.jpg",
+      vid: "video/auroraharmony/s7.mp4?v=v9g",
+      jpg: "video/auroraharmony/s7.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.24,
@@ -145,8 +145,8 @@
     {
       id: "s8",
       title: "Arctic Hare's Snowdrift Meadow",
-      vid: "video/auroraharmony/s8.mp4",
-      jpg: "video/auroraharmony/s8.jpg",
+      vid: "video/auroraharmony/s8.mp4?v=v9g",
+      jpg: "video/auroraharmony/s8.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.24,
@@ -164,8 +164,8 @@
     {
       id: "s9",
       title: "Narwhal's Shimmering Ice Arch",
-      vid: "video/auroraharmony/s9.mp4",
-      jpg: "video/auroraharmony/s9.jpg",
+      vid: "video/auroraharmony/s9.mp4?v=v9g",
+      jpg: "video/auroraharmony/s9.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.24,
@@ -183,8 +183,8 @@
     {
       id: "s10",
       title: "Husky Pup's Lantern Igloo",
-      vid: "video/auroraharmony/s10.mp4",
-      jpg: "video/auroraharmony/s10.jpg",
+      vid: "video/auroraharmony/s10.mp4?v=v9g",
+      jpg: "video/auroraharmony/s10.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.24,
@@ -202,8 +202,8 @@
     {
       id: "s11",
       title: "Baby Moose's Pine Clearing",
-      vid: "video/auroraharmony/s11.mp4",
-      jpg: "video/auroraharmony/s11.jpg",
+      vid: "video/auroraharmony/s11.mp4?v=v9g",
+      jpg: "video/auroraharmony/s11.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.24,
@@ -221,8 +221,8 @@
     {
       id: "s12",
       title: "The Rainbow Northern Lights Crown",
-      vid: "video/auroraharmony/s12.mp4",
-      jpg: "video/auroraharmony/s12.jpg",
+      vid: "video/auroraharmony/s12.mp4?v=v9g",
+      jpg: "video/auroraharmony/s12.jpg?v=v9g",
       focusX: 0.50,
       targetX: 0.50,
       targetY: 0.22,
@@ -587,10 +587,13 @@
       vid.muted = true;
       vid.defaultMuted = true;
       vid.loop = true;
+      vid.autoplay = true;
       vid.playsInline = true;
       vid.controls = false;
       vid.disablePictureInPicture = true;
       vid.setAttribute("muted", "");
+      vid.setAttribute("loop", "");
+      vid.setAttribute("autoplay", "");
       vid.setAttribute("playsinline", "");
       vid.setAttribute("webkit-playsinline", "");
       vid.preload = "auto";
@@ -609,9 +612,11 @@
       let frameId = null;
       let poll = 0;
       let fallbackRaf = 0;
-      let playingSince = 0;
+      let lastPlayTry = 0;
       let disposed = false;
       const current = () => !disposed && running && layer.loadToken === token && layer.vid === vid;
+      const isWanted = () => current() && !paused &&
+        (layer === displayedLayer || (fading && (fading.next === layer || fading.prev === layer)));
       const hasFrame = () => current() && vid.currentSrc === expectedVideo &&
         vid.readyState >= 2 && !vid.seeking && vid.videoWidth > 0;
 
@@ -631,6 +636,22 @@
         if (!markReady()) frameId = vid.requestVideoFrameCallback(onFrame);
       }
 
+      function onCanPlay() {
+        if (isWanted() && vid.paused) playLayer(layer);
+      }
+
+      function onPlayingOrTime() {
+        if (!current() || layer.videoReady) return;
+        if (hasFrame() && (!vid.paused || vid.currentTime > 0)) {
+          if (vid.currentTime > 0 || vid.readyState >= 3) markReady();
+        }
+      }
+
+      vid.addEventListener("loadeddata", onCanPlay);
+      vid.addEventListener("canplay", onCanPlay);
+      vid.addEventListener("playing", onPlayingOrTime);
+      vid.addEventListener("timeupdate", onPlayingOrTime);
+
       const supportsFrames = typeof vid.requestVideoFrameCallback === "function";
       vid.src = sc.vid;
       vid.load();
@@ -639,11 +660,14 @@
       poll = setInterval(() => {
         if (!current()) { clearInterval(poll); poll = 0; return; }
         if (layer.videoReady) { clearInterval(poll); poll = 0; return; }
+        if (isWanted() && vid.paused && !vid.error && vid.readyState >= 1) {
+          const now = performance.now();
+          if (now - lastPlayTry >= 450) {
+            lastPlayTry = now;
+            playLayer(layer);
+          }
+        }
         if (!hasFrame() || vid.paused || vid.currentTime <= 0) return;
-        if (!playingSince) playingSince = performance.now();
-        // Some Safari versions do not deliver frame callbacks for transparent video.
-        // The decoded poster remains visible until playback has actually advanced.
-        if (supportsFrames && performance.now() - playingSince < 1200) return;
         if (fallbackRaf) return;
         fallbackRaf = requestAnimationFrame(() => {
           fallbackRaf = requestAnimationFrame(() => {
@@ -651,11 +675,15 @@
             if (current()) markReady();
           });
         });
-      }, 100);
+      }, 150);
 
       layer.cleanup = () => {
         disposed = true;
         clearInterval(poll);
+        vid.removeEventListener("loadeddata", onCanPlay);
+        vid.removeEventListener("canplay", onCanPlay);
+        vid.removeEventListener("playing", onPlayingOrTime);
+        vid.removeEventListener("timeupdate", onPlayingOrTime);
         if (fallbackRaf) cancelAnimationFrame(fallbackRaf);
         if (frameId !== null && typeof vid.cancelVideoFrameCallback === "function") {
           vid.cancelVideoFrameCallback(frameId);
@@ -1013,6 +1041,7 @@
 
     hotspot.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
+      if (displayedLayer && displayedLayer.vid && displayedLayer.vid.paused && !paused) playLayer(displayedLayer);
       if (isPrimaryPointer(e) && phase === "waiting") triggerPayoff();
     });
 
@@ -1024,6 +1053,7 @@
 
     stage.addEventListener("pointerdown", (e) => {
       if (!running || paused || !isPrimaryPointer(e)) return;
+      if (displayedLayer && displayedLayer.vid && displayedLayer.vid.paused) playLayer(displayedLayer);
       if (phase === "waiting") {
         triggerPayoff();
       } else if (phase === "intro") {
