@@ -18,8 +18,8 @@
     {
       id: "s1",
       title: "The Waking Glade",
-      vid: "video/singingforest/s1.mp4",
-      jpg: "video/singingforest/s1.jpg",
+      vid: "video/singingforest/s1.mp4?v=v9h",
+      jpg: "video/singingforest/s1.jpg?v=v9h",
       focusX: 0.52,
       // Coordinates of the glowing magical object inside the 4:3 image (0..1)
       targetX: 0.60,
@@ -38,8 +38,8 @@
     {
       id: "s2",
       title: "The Singing Brook",
-      vid: "video/singingforest/s2.mp4",
-      jpg: "video/singingforest/s2.jpg",
+      vid: "video/singingforest/s2.mp4?v=v9h",
+      jpg: "video/singingforest/s2.jpg?v=v9h",
       focusX: 0.52,
       targetX: 0.62,
       targetY: 0.64,
@@ -57,8 +57,8 @@
     {
       id: "s3",
       title: "The Golden Acorn Bell",
-      vid: "video/singingforest/s3.mp4",
-      jpg: "video/singingforest/s3.jpg",
+      vid: "video/singingforest/s3.mp4?v=v9h",
+      jpg: "video/singingforest/s3.jpg?v=v9h",
       focusX: 0.52,
       targetX: 0.60,
       targetY: 0.30,
@@ -76,8 +76,8 @@
     {
       id: "s4",
       title: "The Moonflower Hollow",
-      vid: "video/singingforest/s4.mp4",
-      jpg: "video/singingforest/s4.jpg",
+      vid: "video/singingforest/s4.mp4?v=v9h",
+      jpg: "video/singingforest/s4.jpg?v=v9h",
       focusX: 0.55,
       targetX: 0.67,
       targetY: 0.58,
@@ -95,8 +95,8 @@
     {
       id: "s5",
       title: "The Starlight Bridge",
-      vid: "video/singingforest/s5.mp4",
-      jpg: "video/singingforest/s5.jpg",
+      vid: "video/singingforest/s5.mp4?v=v9h",
+      jpg: "video/singingforest/s5.jpg?v=v9h",
       focusX: 0.52,
       targetX: 0.61,
       targetY: 0.28,
@@ -114,8 +114,8 @@
     {
       id: "s6",
       title: "The Rainbow Music Tree",
-      vid: "video/singingforest/s6.mp4",
-      jpg: "video/singingforest/s6.jpg",
+      vid: "video/singingforest/s6.mp4?v=v9h",
+      jpg: "video/singingforest/s6.jpg?v=v9h",
       focusX: 0.50,
       targetX: 0.52,
       targetY: 0.34,
@@ -457,10 +457,13 @@
       vid.muted = true;
       vid.defaultMuted = true;
       vid.loop = true;
+      vid.autoplay = true;
       vid.playsInline = true;
       vid.controls = false;
       vid.disablePictureInPicture = true;
       vid.setAttribute("muted", "");
+      vid.setAttribute("loop", "");
+      vid.setAttribute("autoplay", "");
       vid.setAttribute("playsinline", "");
       vid.setAttribute("webkit-playsinline", "");
       vid.preload = "auto";
@@ -476,9 +479,11 @@
       let frameId = null;
       let poll = 0;
       let fallbackRaf = 0;
-      let playingSince = 0;
+      let lastPlayTry = 0;
       let disposed = false;
       const current = () => !disposed && running && layer.loadToken === token && layer.vid === vid;
+      const isWanted = () => current() && !paused &&
+        (layer === displayedLayer || (fading && (fading.next === layer || fading.prev === layer)));
       const hasFrame = () => current() && vid.currentSrc === expectedVideo &&
         vid.readyState >= 2 && !vid.seeking && vid.videoWidth > 0;
 
@@ -498,6 +503,22 @@
         if (!markReady()) frameId = vid.requestVideoFrameCallback(onFrame);
       }
 
+      function onCanPlay() {
+        if (isWanted() && vid.paused) playLayer(layer);
+      }
+
+      function onPlayingOrTime() {
+        if (!current() || layer.videoReady) return;
+        if (hasFrame() && (!vid.paused || vid.currentTime > 0)) {
+          if (vid.currentTime > 0 || vid.readyState >= 3) markReady();
+        }
+      }
+
+      vid.addEventListener("loadeddata", onCanPlay);
+      vid.addEventListener("canplay", onCanPlay);
+      vid.addEventListener("playing", onPlayingOrTime);
+      vid.addEventListener("timeupdate", onPlayingOrTime);
+
       const supportsFrames = typeof vid.requestVideoFrameCallback === "function";
       vid.src = sc.vid;
       vid.load();
@@ -506,9 +527,14 @@
       poll = setInterval(() => {
         if (!current()) { clearInterval(poll); poll = 0; return; }
         if (layer.videoReady) { clearInterval(poll); poll = 0; return; }
+        if (isWanted() && vid.paused && !vid.error && vid.readyState >= 1) {
+          const now = performance.now();
+          if (now - lastPlayTry >= 450) {
+            lastPlayTry = now;
+            playLayer(layer);
+          }
+        }
         if (!hasFrame() || vid.paused || vid.currentTime <= 0) return;
-        if (!playingSince) playingSince = performance.now();
-        if (supportsFrames && performance.now() - playingSince < 1200) return;
         if (fallbackRaf) return;
         fallbackRaf = requestAnimationFrame(() => {
           fallbackRaf = requestAnimationFrame(() => {
@@ -516,11 +542,15 @@
             if (current()) markReady();
           });
         });
-      }, 100);
+      }, 150);
 
       layer.cleanup = () => {
         disposed = true;
         clearInterval(poll);
+        vid.removeEventListener("loadeddata", onCanPlay);
+        vid.removeEventListener("canplay", onCanPlay);
+        vid.removeEventListener("playing", onPlayingOrTime);
+        vid.removeEventListener("timeupdate", onPlayingOrTime);
         if (fallbackRaf) cancelAnimationFrame(fallbackRaf);
         if (frameId !== null && typeof vid.cancelVideoFrameCallback === "function") {
           vid.cancelVideoFrameCallback(frameId);
@@ -869,6 +899,7 @@
 
     hotspot.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
+      if (displayedLayer && displayedLayer.vid && displayedLayer.vid.paused && !paused) playLayer(displayedLayer);
       if (isPrimaryPointer(e) && phase === "waiting") triggerPayoff();
     });
 
@@ -879,6 +910,7 @@
 
     stage.addEventListener("pointerdown", (e) => {
       if (!running || paused || !isPrimaryPointer(e)) return;
+      if (displayedLayer && displayedLayer.vid && displayedLayer.vid.paused) playLayer(displayedLayer);
       if (phase === "waiting") {
         triggerPayoff();
       } else if (phase === "intro") {

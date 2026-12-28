@@ -101,6 +101,9 @@
   transition: none;
   background: transparent;
 }
+.bd-layer.is-active .bd-video:not(.is-video-ready) {
+  opacity: 0.001;
+}
 .bd-video.is-video-ready {
   opacity: 1;
 }

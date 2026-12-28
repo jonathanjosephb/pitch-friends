@@ -71,6 +71,9 @@
   transition: none;
   background: transparent;
 }
+.sf-layer.is-active .sf-video:not(.is-video-ready) {
+  opacity: 0.001;
+}
 .sf-video.is-video-ready {
   opacity: 1;
 }
