@@ -60,6 +60,29 @@ html, body {
   touch-action: manipulation;
 }
 
+/* v9k: iPhone Safari double-tap zoom guard.
+   touch-action is not inherited, so carry manipulation down to the app shell,
+   screens, menu and controls. Mode rules that set touch-action: none for
+   drawing are more specific and keep none. Pinch zoom stays available. */
+#app,
+.screen,
+.mode-picker,
+.mode-card,
+.mode-preview,
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+html, body, #app, .screen.start, .mode-picker, .mode-card, .mode-preview {
+  max-width: 100%;
+}
+html, body, #app {
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
 button { font: inherit; color: inherit; }
 
 #app {

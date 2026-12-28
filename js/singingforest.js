@@ -18,8 +18,8 @@
     {
       id: "s1",
       title: "The Waking Glade",
-      vid: "video/singingforest/s1.mp4?v=v9j",
-      jpg: "video/singingforest/s1.jpg?v=v9j",
+      vid: "video/singingforest/s1.mp4?v=v9k",
+      jpg: "video/singingforest/s1.jpg?v=v9k",
       focusX: 0.52,
       // Coordinates of the glowing magical object inside the 4:3 image (0..1)
       targetX: 0.60,
@@ -38,8 +38,8 @@
     {
       id: "s2",
       title: "The Singing Brook",
-      vid: "video/singingforest/s2.mp4?v=v9j",
-      jpg: "video/singingforest/s2.jpg?v=v9j",
+      vid: "video/singingforest/s2.mp4?v=v9k",
+      jpg: "video/singingforest/s2.jpg?v=v9k",
       focusX: 0.52,
       targetX: 0.62,
       targetY: 0.64,
@@ -57,8 +57,8 @@
     {
       id: "s3",
       title: "The Golden Acorn Bell",
-      vid: "video/singingforest/s3.mp4?v=v9j",
-      jpg: "video/singingforest/s3.jpg?v=v9j",
+      vid: "video/singingforest/s3.mp4?v=v9k",
+      jpg: "video/singingforest/s3.jpg?v=v9k",
       focusX: 0.52,
       targetX: 0.60,
       targetY: 0.30,
@@ -76,8 +76,8 @@
     {
       id: "s4",
       title: "The Moonflower Hollow",
-      vid: "video/singingforest/s4.mp4?v=v9j",
-      jpg: "video/singingforest/s4.jpg?v=v9j",
+      vid: "video/singingforest/s4.mp4?v=v9k",
+      jpg: "video/singingforest/s4.jpg?v=v9k",
       focusX: 0.55,
       targetX: 0.67,
       targetY: 0.58,
@@ -95,8 +95,8 @@
     {
       id: "s5",
       title: "The Starlight Bridge",
-      vid: "video/singingforest/s5.mp4?v=v9j",
-      jpg: "video/singingforest/s5.jpg?v=v9j",
+      vid: "video/singingforest/s5.mp4?v=v9k",
+      jpg: "video/singingforest/s5.jpg?v=v9k",
       focusX: 0.52,
       targetX: 0.61,
       targetY: 0.28,
@@ -114,8 +114,8 @@
     {
       id: "s6",
       title: "The Rainbow Music Tree",
-      vid: "video/singingforest/s6.mp4?v=v9j",
-      jpg: "video/singingforest/s6.jpg?v=v9j",
+      vid: "video/singingforest/s6.mp4?v=v9k",
+      jpg: "video/singingforest/s6.jpg?v=v9k",
       focusX: 0.50,
       targetX: 0.52,
       targetY: 0.34,

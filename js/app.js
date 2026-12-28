@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9j";
+  const APP_VERSION = "v9k";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -12561,6 +12561,33 @@
 
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
+
+  /* v9k: stop iPhone Safari double-tap-to-zoom.
+     Recent iOS builds can still zoom on two quick taps even with
+     touch-action: manipulation, and with touch-action: none (many game
+     screens) the zoom can get stuck and persist across the menu and reloads.
+     Cancelling the second touchend of a quick same-spot double tap stops the
+     zoom. Taps on different spots keep their click, so fast play is unaffected.
+     pointerdown/pointerup still fire, so double-tap skip-ahead keeps working. */
+  (() => {
+    let lastEnd = 0;
+    let lastX = 0;
+    let lastY = 0;
+    document.addEventListener("touchend", (e) => {
+      if (!e.changedTouches || e.changedTouches.length !== 1) return;
+      if (e.touches && e.touches.length > 0) return;
+      const t = e.changedTouches[0];
+      const now = Date.now();
+      const dt = now - lastEnd;
+      const near = Math.hypot(t.clientX - lastX, t.clientY - lastY) <= 48;
+      if (lastEnd && dt > 0 && dt <= 350 && near && e.cancelable) {
+        e.preventDefault();
+      }
+      lastEnd = now;
+      lastX = t.clientX;
+      lastY = t.clientY;
+    }, { capture: true, passive: false });
+  })();
   document.addEventListener("contextmenu", (e) => e.preventDefault());
 
   function previewRow(ids) {
