@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9l";
+  const APP_VERSION = "v9m";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -133,7 +133,8 @@
     bluesdance: $("screen-bluesdance"),
     auroraharmony: $("screen-auroraharmony"),
     enchantedlibrary: $("screen-enchantedlibrary"),
-    cloudballoon: $("screen-cloudballoon")
+    cloudballoon: $("screen-cloudballoon"),
+    magicalbakery: $("screen-magicalbakery")
   };
 
   function later(ms, fn) {
@@ -1847,7 +1848,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary", "cloudballoon"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary", "cloudballoon", "magicalbakery"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -10702,6 +10703,98 @@
 
 
 
+  /* Mode 51: Blue's Magical Bakery — toss toppings to living baked treats. */
+  let bakeryRunning = false, bakeryStarting = false, bakeryGame = null;
+  let bakeryVoices = {}, bakeryLoading = null;
+  const BK_SCENES = [{"title": "Pancake Morning", "topping": "strawberry", "intro": "Good morning! The pancakes are ready for breakfast.", "prompt": "Pick a fruity topping and toss it to the pancakes!", "x": 0.76, "y": 0.34}, {"title": "Croissant Hop", "topping": "blueberry", "intro": "Hop, hop! Here comes a bouncy croissant.", "prompt": "Pick a fruity topping and toss it to the croissant!", "x": 0.73, "y": 0.27}, {"title": "Cupcake Twirl", "topping": "cherry", "intro": "Look at this swirly pink cupcake!", "prompt": "Pick a fruity topping and toss it to the cupcake!", "x": 0.75, "y": 0.3}, {"title": "Donut Roll", "topping": "banana", "intro": "The donut is rolling in to say hello.", "prompt": "Pick a fruity topping and toss it to the donut!", "x": 0.76, "y": 0.3}, {"title": "Waffle Dance", "topping": "strawberry", "intro": "Here is a golden waffle, ready to dance.", "prompt": "Pick a fruity topping and toss it to the waffle!", "x": 0.72, "y": 0.43}, {"title": "Macaron Bounce", "topping": "raspberry", "intro": "Boing! A little macaron bounces over.", "prompt": "Pick a fruity topping and toss it to the macaron!", "x": 0.76, "y": 0.43}, {"title": "Pretzel Twist", "topping": "blueberry", "intro": "Twist and turn, here comes the pretzel!", "prompt": "Pick a fruity topping and toss it to the pretzel!", "x": 0.27, "y": 0.36}, {"title": "Cookie Giggles", "topping": "cherry", "intro": "This giggly cookie wants to play with Blue.", "prompt": "Pick a fruity topping and toss it to the cookie!", "x": 0.75, "y": 0.43}, {"title": "Cinnamon Swirl", "topping": "banana", "intro": "Round and round goes the cinnamon roll.", "prompt": "Pick a fruity topping and toss it to the cinnamon roll!", "x": 0.27, "y": 0.34}, {"title": "Ice Cream Scoop", "topping": "raspberry", "intro": "Brrr! Here comes a cool ice cream friend.", "prompt": "Pick a fruity topping and toss it to the ice cream!", "x": 0.73, "y": 0.4}, {"title": "Gingerbread Buddy", "topping": "strawberry", "intro": "Woof! A gingerbread puppy runs to Blue.", "prompt": "Pick a fruity topping and toss it to the gingerbread puppy!", "x": 0.72, "y": 0.39}, {"title": "Birthday Cake Party", "topping": "cherry", "intro": "Hooray! All the bakery friends are here for a party.", "prompt": "Pick a fruity topping and toss it to the birthday cake!", "x": 0.75, "y": 0.43}];
+
+  function loadMagicalBakeryAudio() {
+    if (!bakeryLoading) {
+      bakeryLoading = Promise.all([
+        ...MagicalBakery.NOTES.map(async id => {
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9m", "audio/" + id + ".mp3?v=v9m"]);
+        }),
+        ...MagicalBakery.VOICE_KEYS.map(async key => {
+          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v9m", "audio/magicalbakery/" + key + ".mp3?v=v9m"]);
+        })
+      ]).catch(err => { bakeryLoading = null; throw err; });
+    }
+    return bakeryLoading;
+  }
+
+  async function startMagicalBakery() {
+    if (bakeryStarting || bakeryRunning) return;
+    bakeryStarting = true;
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach(el => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadMagicalBakeryAudio();
+    } catch (err) {
+      console.error(err);
+      bakeryStarting = false;
+      picks.forEach(el => { el.disabled = false; });
+      return;
+    }
+    bakeryStarting = false;
+    picks.forEach(el => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    stopSound();
+    if (!bakeryGame) {
+      bakeryGame = window.MagicalBakery.create($("screen-magicalbakery"), {
+        scenes: BK_SCENES,
+        context: () => ensureContext(),
+        output: () => masterGain,
+        voice: key => bakeryVoices[key],
+        note: id => buffers[id]
+      });
+    }
+    bakeryRunning = true;
+    showScreen("magicalbakery");
+    if (beat.setSilent) beat.setSilent(true);
+    bakeryGame.start();
+    window.__bkGame = bakeryGame;
+  }
+
+  function exitMagicalBakery() {
+    if (!bakeryRunning) return;
+    guardMenuClicks();
+    bakeryRunning = false;
+    if (bakeryGame) bakeryGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+
+  (function wireMagicalBakery() {
+    $("mode-magicalbakery").addEventListener("click", () => startMagicalBakery());
+    const btn = $("magicalbakery-exit");
+    let holdTimer = 0;
+    const cancel = () => { clearTimeout(holdTimer); holdTimer = 0; btn.classList.remove("holding"); };
+    const begin = e => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitMagicalBakery(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", e => { e.stopPropagation(); begin(e); });
+    ["pointerup","pointerleave","pointercancel"].forEach(t => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", e => e.preventDefault());
+    document.addEventListener("keydown", e => {
+      if (currentScreen !== "magicalbakery" || !bakeryGame || e.repeat) return;
+      if (e.key === "Escape") { exitMagicalBakery(); return; }
+      if (e.target && e.target.closest && e.target.closest("#screen-magicalbakery button")) return;
+      if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); bakeryGame.onKey(e.key); }
+    });
+  })();
+
   /* Mode 50: Blue's Cloud-Balloon Show — continuous interactive movie. */
   let cbRunning = false, cbStarting = false, cbGame = null;
   let cbVoices = {}, cbLoading = null;
@@ -10714,7 +10807,7 @@
           if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
         }),
         ...CloudBalloon.VOICE_KEYS.map(async key => {
-          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v9l", "audio/cloudballoon/" + key + ".mp3?v=v9l"]);
+          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v9m", "audio/cloudballoon/" + key + ".mp3?v=v9m"]);
         })
       ]).catch(err => { cbLoading = null; throw err; });
     }
@@ -12656,7 +12749,7 @@
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
 
-  /* v9l: stop iPhone Safari double-tap-to-zoom.
+  /* v9m: stop iPhone Safari double-tap-to-zoom.
      Recent iOS builds can still zoom on two quick taps even with
      touch-action: manipulation, and with touch-action: none (many game
      screens) the zoom can get stuck and persist across the menu and reloads.
