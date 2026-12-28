@@ -1,409 +1,75 @@
-/* Mode 47: Blue's Perfect Pitch Dance — Full-bleed Disney Interactive Storybook */
+/* Mode 47: Blue's Perfect Pitch Dance */
 #screen-bluesdance.screen {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  padding: 0;
-  margin: 0;
-  background: #0b1320;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: manipulation;
+  position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh;
+  overflow: hidden; padding: 0; margin: 0; background: #30204f;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   font-family: "Nunito", "Quicksand", "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
 }
-
-.bd-stage {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  cursor: pointer;
-  isolation: isolate;
-  background: #0b1320;
+#screen-bluesdance * { box-sizing: border-box; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.bd-stage { position:absolute; inset:0; overflow:hidden; cursor:pointer; isolation:isolate; }
+.bd-ambient { position:absolute; inset:-8%; overflow:hidden; filter:blur(32px) saturate(1.25) brightness(.72); pointer-events:none; z-index:0; }
+.bd-ambient-img,.bd-ambient-canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scale(1.1); }
+.bd-ambient-canvas { opacity:0; }
+.bd-film { position:absolute; inset:0; overflow:hidden; z-index:1; pointer-events:none; }
+.bd-poster,.bd-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 50%; pointer-events:none; }
+.bd-poster { z-index:1; }
+.bd-video { z-index:2; opacity:.001; background:transparent; transform:translateZ(0); -webkit-backface-visibility:hidden; backface-visibility:hidden; }
+.bd-video.is-video-ready { opacity:1; }
+.bd-video::-webkit-media-controls,.bd-video::-webkit-media-controls-start-playback-button { display:none !important; -webkit-appearance:none; }
+.bd-flash { position:absolute; inset:0; z-index:3; opacity:0; background:radial-gradient(circle at var(--fx,50%) var(--fy,50%),rgba(255,255,255,.42),var(--bd-color,#fff) 12%,transparent 48%); mix-blend-mode:screen; }
+.bd-fx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5; }
+.bd-pill {
+ position:absolute; z-index:10; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+ display:flex; align-items:center; gap:8px; padding:4px 14px 4px 4px; max-width:calc(100% - 132px);
+ border-radius:999px; background:rgba(39,25,78,.48); border:1px solid rgba(255,255,255,.48);
+ box-shadow:0 4px 18px rgba(30,15,70,.22),0 0 16px rgba(255,255,255,.16);
+ -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); color:#fff; pointer-events:none;
 }
-
-/* Two stacked full-bleed cinema layers for seamless zero-flash crossfades */
-.bd-layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  transition: opacity 0.5s ease-in-out;
-  z-index: 0;
-  overflow: hidden;
-  isolation: isolate;
-  background: #0b1320;
-  pointer-events: none;
-  transform: translateZ(0);
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
+.bd-pill-note { flex:none; min-width:34px; height:34px; padding:0 5px; display:grid; place-items:center; border-radius:999px; background:var(--bd-color,#ff5d73); color:#fff; font-size:19px; font-weight:900; text-shadow:0 1px 3px rgba(40,20,70,.8); }
+.bd-pill-title { font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 3px rgba(30,15,60,.8); }
+.bd-pill.is-singing { box-shadow:0 0 24px var(--bd-color),0 0 8px #fff; }
+.bd-caption {
+ position:absolute; z-index:8; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 58px); left:50%; transform:translateX(-50%);
+ width:max-content; max-width:min(88%,440px); padding:7px 15px; border-radius:18px;
+ background:rgba(35,22,70,.48); color:white; font-size:17px; line-height:1.3; font-weight:800; text-align:center;
+ text-shadow:0 1px 4px rgba(25,10,50,.9); opacity:0; transition:opacity .2s; pointer-events:none;
 }
-.bd-layer.is-below {
-  opacity: 1;
-  z-index: 1;
-  transition: none;
-}
-.bd-layer.is-active {
-  opacity: 1;
-  z-index: 2;
-}
-
-/* v9a: soft full-bleed ambient backdrop of the same scene, so the uncropped
-   4:3 foreground never sits on black letterbox bars. */
-.bd-ambient {
-  position: absolute;
-  inset: -8%;
-  width: 116%;
-  height: 116%;
-  object-fit: cover;
-  object-position: 50% 50%;
-  pointer-events: none;
-  transform: scale(1.15);
-  filter: blur(28px) saturate(1.15) brightness(0.72);
-  z-index: 0;
-}
-
-/* v9a: foreground shows 100% of the 4:3 artwork (object-fit: contain) and its
-   outer ~2% is feathered so it melts into the matching ambient backdrop. */
-/* v9b: native 9:16 portrait art. Landscape keeps the full frame (contain)
-   over the blurred matching backdrop. Portrait fills the screen (cover). */
-.bd-poster,
-.bd-video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: 50% 50%;
-  pointer-events: none;
-}
-
-@media (orientation: portrait) {
-  .bd-poster,
-  .bd-video {
-    object-fit: cover;
-    object-position: 50% 50%;
-  }
-  .bd-ambient {
-    display: none;
-  }
-}
-.bd-poster {
-  z-index: 1;
-}
-.bd-video {
-  z-index: 2;
-  opacity: 0;
-  transition: none;
-  background: transparent;
-}
-.bd-layer.is-active .bd-video:not(.is-video-ready) {
-  opacity: 0.001;
-}
-.bd-video.is-video-ready {
-  opacity: 1;
-}
-.bd-video::-webkit-media-controls,
-.bd-video::-webkit-media-controls-start-playback-button {
-  display: none !important;
-  -webkit-appearance: none;
-}
-.bd-hotspot.is-reset {
-  transition: none;
-}
-
-/* Soft theatrical vignette so UI and edges feel like a painted storybook film */
-.bd-vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 3;
-  background: radial-gradient(
-    ellipse at 50% 48%,
-    rgba(0, 0, 0, 0) 56%,
-    rgba(8, 12, 24, 0.28) 100%
-  );
-}
-
-/* Ambient fireflies + tap payoff stardust canvas */
-.bd-fx-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 4;
-}
-
-/* Diegetic luminous storybook tap target right over the magical object */
-.bd-hotspot {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 176px;
-  height: 176px;
-  transform: translate(-50%, -50%) scale(0.72);
-  border: 0;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-  z-index: 6;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-  -webkit-tap-highlight-color: transparent;
-}
-.bd-hotspot.is-visible {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translate(-50%, -50%) scale(1);
-}
-.bd-hotspot:active {
-  transform: translate(-50%, -50%) scale(1.12);
-}
-
-.bd-aura-outer {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    var(--bd-glow-core, rgba(255, 242, 175, 0.32)) 0%,
-    var(--bd-glow-mid, rgba(255, 214, 102, 0.16)) 46%,
-    rgba(255, 214, 102, 0) 74%
-  );
-  animation: bdBreathe 2.3s ease-in-out infinite;
-}
-
-.bd-aura-ring {
-  position: absolute;
-  inset: 22px;
-  border-radius: 50%;
-  border: 2.5px solid var(--bd-ring-col, rgba(255, 244, 194, 0.85));
-  box-shadow:
-    0 0 22px var(--bd-ring-glow, rgba(255, 216, 110, 0.75)),
-    inset 0 0 18px var(--bd-ring-glow, rgba(255, 216, 110, 0.45));
-  animation: bdRingPulse 2.3s ease-in-out infinite;
-}
-
-.bd-aura-ripple {
-  position: absolute;
-  inset: 26px;
-  border-radius: 50%;
-  border: 2px solid var(--bd-ring-col, rgba(255, 244, 194, 0.7));
-  animation: bdRipple 2.4s ease-out infinite;
-}
-
-/* Soft floating scale-degree emblem tucked below the glowing aura */
-.bd-deg-pill {
-  position: absolute;
-  left: 50%;
-  bottom: -10px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: rgba(18, 22, 36, 0.56);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1.5px solid rgba(255, 238, 178, 0.65);
-  color: #fff9e6;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), 0 0 14px var(--bd-ring-glow, rgba(255, 216, 110, 0.45));
-}
-
-@keyframes bdBreathe {
-  0%, 100% { transform: scale(0.94); opacity: 0.82; }
-  50% { transform: scale(1.08); opacity: 1; }
-}
-@keyframes bdRingPulse {
-  0%, 100% { transform: scale(0.95); opacity: 0.85; }
-  50% { transform: scale(1.06); opacity: 1; }
-}
-@keyframes bdRipple {
-  0% { transform: scale(0.92); opacity: 0.75; }
-  100% { transform: scale(1.48); opacity: 0; }
-}
-
-/* Floating golden harmony banner during payoff only */
-.bd-chord-ribbon {
-  position: absolute;
-  left: 50%;
-  max-width: calc(100vw - 24px);
-  bottom: max(28px, env(safe-area-inset-bottom, 24px));
-  transform: translateX(-50%) translateY(14px);
-  z-index: 7;
-  padding: 10px 24px;
-  border-radius: 999px;
-  background: rgba(16, 22, 38, 0.54);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(255, 236, 175, 0.62);
-  color: #fffaf0;
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3), 0 0 22px rgba(255, 216, 115, 0.35);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  white-space: nowrap;
-}
-.bd-chord-ribbon.is-visible {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* Subtle top chrome: story pearls center, quiet pause right */
-.bd-dots {
-  position: absolute;
-  top: max(16px, env(safe-area-inset-top, 14px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 8;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: rgba(12, 18, 30, 0.32);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 244, 210, 0.22);
-}
-.bd-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  background: rgba(255, 245, 214, 0.36);
-  transition: transform 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
-}
-.bd-dot.is-done {
-  background: rgba(255, 224, 130, 0.78);
-}
-.bd-dot.is-current {
-  background: #fff4c2;
-  transform: scale(1.38);
-  box-shadow: 0 0 12px rgba(255, 224, 130, 0.95);
-}
-
-.bd-pause-btn {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 12px));
-  right: max(14px, env(safe-area-inset-right, 14px));
-  z-index: 8;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 244, 210, 0.3);
-  background: rgba(12, 18, 30, 0.36);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: rgba(255, 250, 235, 0.92);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  transition: background 0.2s ease, transform 0.15s ease;
-}
-.bd-pause-btn:active {
-  transform: scale(0.92);
-}
-.bd-pause-btn svg {
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
-}
-
-/* Soft storybook exit button override so it blends subtly into top-left */
+.bd-caption.is-visible { opacity:1; }
+.bd-controls { position:absolute; z-index:12; left:50%; transform:translateX(-50%); bottom:max(14px,env(safe-area-inset-bottom)); width:min(100%,480px); padding:0 16px; display:flex; align-items:center; gap:12px; pointer-events:none; }
+.bd-controls button { pointer-events:auto; appearance:none; -webkit-appearance:none; flex:none; width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.5); background:rgba(39,25,78,.48); color:#fff; font-size:17px; display:grid; place-items:center; padding:0; cursor:pointer; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+.bd-progress { flex:1; height:6px; border-radius:99px; background:rgba(255,255,255,.35); overflow:hidden; box-shadow:0 1px 5px rgba(30,15,60,.3); pointer-events:none; }
+.bd-progress-fill { width:100%; height:100%; transform:scaleX(0); transform-origin:left center; border-radius:inherit; background:linear-gradient(90deg,#ff6b81,#ffd65c,#6ce6a5,#55cfff,#c58aff); }
+.bd-end { position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; pointer-events:none; background:radial-gradient(ellipse at center,rgba(35,20,80,.38),transparent 65%); animation:bdFade .4s ease-out; }
+.bd-end[hidden] { display:none; }
+.bd-end-title { color:#fff8d9; font-size:48px; font-weight:900; text-shadow:0 3px 12px rgba(65,25,110,.85),0 0 28px rgba(255,220,130,.8); }
+.bd-replay { pointer-events:auto; appearance:none; -webkit-appearance:none; border:3px solid #fff9df; border-radius:999px; padding:15px 30px; background:linear-gradient(135deg,#ff6fae,#a66cff 52%,#548dff); color:#fff; font-size:25px; font-weight:900; text-shadow:0 2px 4px rgba(60,20,100,.6); box-shadow:0 0 30px rgba(255,235,160,.85),0 8px 24px rgba(40,15,90,.4); cursor:pointer; }
+.bd-replay:active { transform:scale(.95); }
 #screen-bluesdance .bluesdance-exit {
-  top: max(12px, env(safe-area-inset-top, 12px));
-  left: max(14px, env(safe-area-inset-left, 14px));
-  right: auto;
-  z-index: 9;
-  background: rgba(12, 18, 30, 0.36);
-  border: 1px solid rgba(255, 244, 210, 0.3);
-  color: rgba(255, 250, 235, 0.9);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+ top:max(12px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); right:auto; z-index:30;
+ background:rgba(39,25,78,.48); border:1px solid rgba(255,244,210,.4); color:rgba(255,250,235,.95);
+ -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
 }
+.bluesdance-preview { display:block; width:100%; height:180px; margin-top:10px; overflow:hidden; border-radius:12px; }
+.bluesdance-preview img { width:100%; height:100%; object-fit:cover; object-position:50% 48%; display:block; }
+@media (orientation:landscape) {
+ .bd-film { left:50%; right:auto; top:0; bottom:0; height:100%; width:auto; aspect-ratio:9/16; transform:translateX(-50%); box-shadow:0 0 80px rgba(20,10,50,.45); }
+ .bd-controls { width:min(100%,480px); }
+}
+@media (orientation:portrait) { .bd-ambient { display:none; } }
+@keyframes bdFade { from { opacity:0; } to { opacity:1; } }
 
-/* Warm glowing "Watch Again" emblem after finale */
-.bd-replay-btn {
-  position: absolute;
-  left: 50%;
-  bottom: max(42px, env(safe-area-inset-bottom, 36px));
-  translate: -50% 0;
-  transform: scale(0.86);
-  z-index: 8;
-  padding: 15px 34px;
-  border-radius: 999px;
-  border: 2px solid rgba(255, 242, 186, 0.85);
-  background: linear-gradient(135deg, rgba(255, 206, 98, 0.88), rgba(255, 166, 78, 0.88));
-  color: #2b1806;
-  font-size: 21px;
-  font-weight: 900;
-  letter-spacing: 0.03em;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.38), 0 0 28px rgba(255, 218, 118, 0.72);
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-  white-space: nowrap;
+#screen-bluesdance.screen { max-width:100vw; overflow-x:hidden; touch-action:manipulation; }
+#screen-bluesdance, #screen-bluesdance * { touch-action:manipulation; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; }
+.bluesdance-preview { display:block; width:100%; height:180px; margin-top:10px; overflow:hidden; border-radius:12px; }
+.bluesdance-preview img { width:100%; height:100%; object-fit:cover; object-position:50% 48%; display:block; }
+#mode-picker .mode-card.mode-bluesdance, .mode-card.mode-bluesdance {
+ background:linear-gradient(135deg,#214569 0%,#37668f 48%,#63497d 100%); border-color:rgba(255,226,138,.65); color:#fffaf0;
 }
-.bd-replay-btn.is-visible {
-  opacity: 1;
-  pointer-events: auto;
-  translate: -50% 0;
-  transform: scale(1);
-  animation: bdReplayBreathe 2.6s ease-in-out infinite;
-}
-
-@keyframes bdReplayBreathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.025); }
-}
-
-@media (max-width: 560px) {
-  .bd-hotspot {
-    width: 156px;
-    height: 156px;
-  }
-  .bd-deg-pill {
-    font-size: 14px;
-    padding: 4px 12px;
-  }
-  .bd-chord-ribbon {
-    font-size: 17px;
-    padding: 9px 20px;
-  }
-  .bd-replay-btn {
-    font-size: 19px;
-    padding: 13px 28px;
-  }
-}
-
-/* Menu card styling for Mode 47 */
-.mode-card.mode-bluesdance {
-  background: linear-gradient(135deg, #214569 0%, #37668f 48%, #63497d 100%);
-  border-color: rgba(255, 226, 138, 0.65);
-  color: #fffaf0;
-}
-.mode-card.mode-bluesdance .mode-title {
-  color: #ffe89e;
-}
+#mode-picker .mode-card.mode-bluesdance .mode-title,
+#mode-picker .mode-card.mode-bluesdance .mode-letters,
+.mode-card.mode-bluesdance .mode-title,
 .mode-card.mode-bluesdance .mode-letters {
-  color: rgba(255, 250, 236, 0.9);
+ color:#fffaf0 !important; -webkit-text-fill-color:#fffaf0 !important; opacity:1 !important;
+ text-shadow:0 1px 3px rgba(15,10,25,.9) !important;
 }

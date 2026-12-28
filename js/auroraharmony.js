@@ -1,1325 +1,654 @@
-/* Mode 48: Blue's Aurora Lights (js/auroraharmony.js)
-   An auto-progressing full-bleed classic 1950s Disney interactive storybook film
-   starring Blue and her dancing animal friends, explaining what perfect pitch is
-   across all 12 chromatic notes (C, D♭, D, E♭, E, F, G♭, G, A♭, A, B♭, B) from jj's real C4..B4 recordings, with v9a unclipped narration. */
+/* Mode 48: Blue's Aurora Lights — one continuous interactive animated episode. */
 (function () {
   "use strict";
+  const VERSION = "v9o";
+  const NOTES = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+  const LABELS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+  const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
+  const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
+  const SCENES = [{"title":"Nukka","start":0.0,"lead":0.2,"narration":"Tap anywhere for aurora magic!"},{"title":"Arctic Fox","start":14.083333,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Harp Seal","start":26.416667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Snowy Owl","start":38.916667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Reindeer","start":51.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Puffin","start":64.25,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Beluga","start":76.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Arctic Hare","start":89.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Narwhal","start":101.791667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Husky Pup","start":114.25,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Baby Moose","start":126.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"The Rainbow Northern Lights Crown","start":138.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"}];
+  const TOTAL = 151.125;
+  const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1) + "_intro");
+  const EFFECTS = ["auroraharmony"];
+  const SHAPES = ["aurora", "crystal", "stardust", "aurora", "crystal", "stardust"];
+  const THEME_COLORS = ["#62ffd0", "#70d9ff", "#b69cff", "#a5ffb0", "#f5a8ff", "#ffffff"];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-  const IMG_W = 540;
-  const IMG_H = 960;
-
-  const SCENES = [
-    {
-      id: "s1",
-      title: "Nukka's Starry Aurora Shore",
-      vid: "video/auroraharmony/s1.mp4?v=v9g",
-      jpg: "video/auroraharmony/s1.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.25,
-      noteIdx: 0,
-      noteLetter: "C",
-      introKey: "s1_intro",
-      promptKey: "s1_prompt",
-      joyKey: "s1_joy",
-      glowCore: "rgba(170, 255, 214, 0.38)",
-      glowMid: "rgba(72, 226, 158, 0.20)",
-      ringCol: "rgba(206, 255, 232, 0.92)",
-      ringGlow: "rgba(86, 238, 170, 0.84)",
-      sparkleCols: ["#c8ffe4", "#5ef0aa", "#fff5c2", "#ffffff"]
-    },
-    {
-      id: "s2",
-      title: "Arctic Fox's Crystal Ice Cave",
-      vid: "video/auroraharmony/s2.mp4?v=v9g",
-      jpg: "video/auroraharmony/s2.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.24,
-      noteIdx: 1,
-      noteLetter: "D♭",
-      introKey: "s2_intro",
-      promptKey: "s2_prompt",
-      joyKey: "s2_joy",
-      glowCore: "rgba(182, 238, 255, 0.38)",
-      glowMid: "rgba(96, 198, 255, 0.20)",
-      ringCol: "rgba(214, 246, 255, 0.92)",
-      ringGlow: "rgba(110, 210, 255, 0.84)",
-      sparkleCols: ["#d6f6ff", "#78d2ff", "#e8f8ff", "#ffffff"]
-    },
-    {
-      id: "s3",
-      title: "Harp Seal's Frozen Lagoon",
-      vid: "video/auroraharmony/s3.mp4?v=v9g",
-      jpg: "video/auroraharmony/s3.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.24,
-      noteIdx: 2,
-      noteLetter: "D",
-      introKey: "s3_intro",
-      promptKey: "s3_prompt",
-      joyKey: "s3_joy",
-      glowCore: "rgba(168, 255, 248, 0.38)",
-      glowMid: "rgba(64, 224, 218, 0.20)",
-      ringCol: "rgba(206, 255, 252, 0.92)",
-      ringGlow: "rgba(76, 234, 226, 0.84)",
-      sparkleCols: ["#c6fffb", "#5ce8e0", "#fff5c2", "#ffffff"]
-    },
-    {
-      id: "s4",
-      title: "Snowy Owl's Moonlit Ridge",
-      vid: "video/auroraharmony/s4.mp4?v=v9g",
-      jpg: "video/auroraharmony/s4.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.24,
-      noteIdx: 3,
-      noteLetter: "E♭",
-      introKey: "s4_intro",
-      promptKey: "s4_prompt",
-      joyKey: "s4_joy",
-      glowCore: "rgba(226, 198, 255, 0.38)",
-      glowMid: "rgba(168, 120, 255, 0.20)",
-      ringCol: "rgba(238, 220, 255, 0.92)",
-      ringGlow: "rgba(182, 136, 255, 0.84)",
-      sparkleCols: ["#ebd6ff", "#be8eff", "#fff2d6", "#ffffff"]
-    },
-    {
-      id: "s5",
-      title: "Reindeer's Frosty Stone Bridge",
-      vid: "video/auroraharmony/s5.mp4?v=v9g",
-      jpg: "video/auroraharmony/s5.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.23,
-      noteIdx: 4,
-      noteLetter: "E",
-      introKey: "s5_intro",
-      promptKey: "s5_prompt",
-      joyKey: "s5_joy",
-      glowCore: "rgba(255, 236, 166, 0.38)",
-      glowMid: "rgba(255, 192, 74, 0.20)",
-      ringCol: "rgba(255, 242, 186, 0.92)",
-      ringGlow: "rgba(255, 198, 82, 0.84)",
-      sparkleCols: ["#fff2b2", "#ffc452", "#ffe8a3", "#ffffff"]
-    },
-    {
-      id: "s6",
-      title: "Puffin's Sea-Ice Cliff",
-      vid: "video/auroraharmony/s6.mp4?v=v9g",
-      jpg: "video/auroraharmony/s6.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.24,
-      noteIdx: 5,
-      noteLetter: "F",
-      introKey: "s6_intro",
-      promptKey: "s6_prompt",
-      joyKey: "s6_joy",
-      glowCore: "rgba(255, 196, 230, 0.38)",
-      glowMid: "rgba(255, 122, 192, 0.20)",
-      ringCol: "rgba(255, 218, 240, 0.92)",
-      ringGlow: "rgba(255, 134, 200, 0.84)",
-      sparkleCols: ["#ffd2ec", "#ff8ac8", "#fff5c2", "#ffffff"]
-    },
-    {
-      id: "s7",
-      title: "Beluga's Starlit Fjord",
-      vid: "video/auroraharmony/s7.mp4?v=v9g",
-      jpg: "video/auroraharmony/s7.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.24,
-      noteIdx: 6,
-      noteLetter: "G♭",
-      introKey: "s7_intro",
-      promptKey: "s7_prompt",
-      joyKey: "s7_joy",
-      glowCore: "rgba(196, 248, 255, 0.38)",
-      glowMid: "rgba(116, 218, 242, 0.20)",
-      ringCol: "rgba(222, 252, 255, 0.92)",
-      ringGlow: "rgba(128, 226, 248, 0.84)",
-      sparkleCols: ["#dcfaff", "#8ce4f8", "#e8f8ff", "#ffffff"]
-    },
-    {
-      id: "s8",
-      title: "Arctic Hare's Snowdrift Meadow",
-      vid: "video/auroraharmony/s8.mp4?v=v9g",
-      jpg: "video/auroraharmony/s8.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.24,
-      noteIdx: 7,
-      noteLetter: "G",
-      introKey: "s8_intro",
-      promptKey: "s8_prompt",
-      joyKey: "s8_joy",
-      glowCore: "rgba(182, 255, 202, 0.38)",
-      glowMid: "rgba(90, 228, 134, 0.20)",
-      ringCol: "rgba(212, 255, 224, 0.92)",
-      ringGlow: "rgba(98, 236, 142, 0.84)",
-      sparkleCols: ["#d4ffe0", "#76f09e", "#fff5c2", "#ffffff"]
-    },
-    {
-      id: "s9",
-      title: "Narwhal's Shimmering Ice Arch",
-      vid: "video/auroraharmony/s9.mp4?v=v9g",
-      jpg: "video/auroraharmony/s9.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.24,
-      noteIdx: 8,
-      noteLetter: "A♭",
-      introKey: "s9_intro",
-      promptKey: "s9_prompt",
-      joyKey: "s9_joy",
-      glowCore: "rgba(238, 186, 255, 0.38)",
-      glowMid: "rgba(198, 102, 240, 0.20)",
-      ringCol: "rgba(246, 214, 255, 0.92)",
-      ringGlow: "rgba(210, 120, 248, 0.84)",
-      sparkleCols: ["#f4d2ff", "#d87eff", "#ffe99e", "#ffffff"]
-    },
-    {
-      id: "s10",
-      title: "Husky Pup's Lantern Igloo",
-      vid: "video/auroraharmony/s10.mp4?v=v9g",
-      jpg: "video/auroraharmony/s10.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.24,
-      noteIdx: 9,
-      noteLetter: "A",
-      introKey: "s10_intro",
-      promptKey: "s10_prompt",
-      joyKey: "s10_joy",
-      glowCore: "rgba(255, 216, 182, 0.38)",
-      glowMid: "rgba(255, 158, 96, 0.20)",
-      ringCol: "rgba(255, 232, 206, 0.92)",
-      ringGlow: "rgba(255, 170, 110, 0.84)",
-      sparkleCols: ["#ffe2c4", "#ffad70", "#fff5c2", "#ffffff"]
-    },
-    {
-      id: "s11",
-      title: "Baby Moose's Pine Clearing",
-      vid: "video/auroraharmony/s11.mp4?v=v9g",
-      jpg: "video/auroraharmony/s11.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.24,
-      noteIdx: 10,
-      noteLetter: "B♭",
-      introKey: "s11_intro",
-      promptKey: "s11_prompt",
-      joyKey: "s11_joy",
-      glowCore: "rgba(255, 202, 208, 0.38)",
-      glowMid: "rgba(255, 126, 146, 0.20)",
-      ringCol: "rgba(255, 224, 228, 0.92)",
-      ringGlow: "rgba(255, 140, 158, 0.84)",
-      sparkleCols: ["#ffd8dc", "#ff8ea0", "#fff5c2", "#ffffff"]
-    },
-    {
-      id: "s12",
-      title: "The Rainbow Northern Lights Crown",
-      vid: "video/auroraharmony/s12.mp4?v=v9g",
-      jpg: "video/auroraharmony/s12.jpg?v=v9g",
-      focusX: 0.50,
-      targetX: 0.50,
-      targetY: 0.22,
-      noteIdx: 11,
-      noteLetter: "B",
-      introKey: "s12_intro",
-      promptKey: "s12_prompt",
-      joyKey: "s12_joy",
-      isFinale: true,
-      glowCore: "rgba(255, 246, 198, 0.42)",
-      glowMid: "rgba(130, 238, 210, 0.22)",
-      ringCol: "rgba(255, 250, 214, 0.95)",
-      ringGlow: "rgba(140, 240, 220, 0.88)",
-      sparkleCols: ["#c8ffe4", "#78d2ff", "#ebd6ff", "#ffd2ec", "#fff2b2", "#ffffff"]
-    }
-  ];
-
-  const VOICE_KEYS = [
-    "s1_intro", "s1_prompt", "s1_joy", "s2_intro", "s2_prompt", "s2_joy", "s3_intro", "s3_prompt", "s3_joy", "s4_intro", "s4_prompt", "s4_joy", "s5_intro", "s5_prompt", "s5_joy", "s6_intro", "s6_prompt", "s6_joy", "s7_intro", "s7_prompt", "s7_joy", "s8_intro", "s8_prompt", "s8_joy", "s9_intro", "s9_prompt", "s9_joy", "s10_intro", "s10_prompt", "s10_joy", "s11_intro", "s11_prompt", "s11_joy", "s12_intro", "s12_prompt", "s12_joy", "nudge", "again"
-  ];
-
-  function create(sectionEl, canvasEl, callbacks) {
-    const cb = callbacks || {};
-    const ctx = canvasEl.getContext("2d");
-
-    // Build DOM inside sectionEl (keeping existing exit button & canvas intact)
+  function create(root, legacyCanvas, opts) {
+    if (!opts) { opts = legacyCanvas; }
+    const posterUrl = "video/auroraharmony/poster.jpg?v=" + VERSION;
+    const videoUrl = "video/auroraharmony/episode.mp4?v=" + VERSION;
     const stage = document.createElement("div");
     stage.className = "ah-stage";
+    stage.innerHTML =
+      '<div class="ah-ambient" aria-hidden="true"><img class="ah-ambient-img" alt=""><canvas class="ah-ambient-canvas" width="96" height="170"></canvas></div>' +
+      '<div class="ah-film"><img class="ah-poster" alt="" draggable="false"><video class="ah-video" autoplay muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><div class="ah-flash"></div></div>' +
+      '<canvas class="ah-fx" aria-hidden="true"></canvas>' +
+      '<div class="ah-pill" aria-live="off"><span class="ah-pill-note">C</span><span class="ah-pill-title">Blue\'s Aurora Lights</span></div>' +
+      '<div class="ah-caption" aria-live="polite"></div>' +
+      '<div class="ah-controls"><button type="button" class="ah-pause" aria-label="Pause episode">Ⅱ</button><div class="ah-progress" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="ah-progress-fill"></div></div><button type="button" class="ah-skip" aria-label="Skip to next scene">⏭</button></div>' +
+      '<div class="ah-end" hidden><div class="ah-end-title">The End</div><button type="button" class="ah-replay">▶ Watch Again</button></div>';
+    root.prepend(stage);
+    const q = (s) => stage.querySelector(s);
+    const video = q(".ah-video"), poster = q(".ah-poster");
+    const canvas = q(".ah-fx"), ctx = canvas.getContext("2d");
+    const ambientImg = q(".ah-ambient-img"), ambient = q(".ah-ambient-canvas"), actx = ambient.getContext("2d");
+    const pill = q(".ah-pill"), pillNote = q(".ah-pill-note"), pillTitle = q(".ah-pill-title");
+    const caption = q(".ah-caption"), pauseBtn = q(".ah-pause"), skipBtn = q(".ah-skip");
+    const progress = q(".ah-progress"), fill = q(".ah-progress-fill");
+    const end = q(".ah-end"), replay = q(".ah-replay"), flash = q(".ah-flash");
+    const titles = SCENES.map(s => s.title);
 
-    function makeLayer(cls) {
-      const wrap = document.createElement("div");
-      wrap.className = "ah-layer " + cls;
-      const ambient = document.createElement("img");
-      ambient.className = "ah-ambient";
-      ambient.alt = "";
-      ambient.decoding = "async";
-      const poster = document.createElement("img");
-      poster.className = "ah-poster";
-      poster.alt = "";
-      poster.decoding = "async";
-      const vid = document.createElement("video");
-      vid.className = "ah-video";
-      vid.muted = true;
-      vid.loop = true;
-      vid.playsInline = true;
-      vid.setAttribute("playsinline", "");
-      vid.setAttribute("webkit-playsinline", "");
-      vid.preload = "auto";
-      wrap.appendChild(ambient);
-      wrap.appendChild(poster);
-      wrap.appendChild(vid);
-      return { wrap, ambient, poster, vid };
-    }
+    video.muted = true;
+    video.defaultMuted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.loop = false;
+    video.preload = "auto";
+    ["autoplay","muted","playsinline","webkit-playsinline"].forEach(a => video.setAttribute(a, ""));
+    video.setAttribute("aria-label", "Blue's Aurora Lights animated episode");
 
-    const layerA = makeLayer("ah-layer-a");
-    const layerB = makeLayer("ah-layer-b");
-    const vignette = document.createElement("div");
-    vignette.className = "ah-vignette";
+    let active = false, userPaused = false, ended = false;
+    let generation = 0, chapter = -1, busy = false, pending = -1;
+    let raf = 0, poll = 0, lastFrame = 0, lastAmbient = 0, lastPlay = 0;
+    let width = 1, height = 1, dpr = 1;
+    let particles = [], rings = [], badges = [];
+    let taps = 0, log = [], mainVoices = new Set(), tapVoices = [];
+    let compressor = null, limiter = null, busCtx = null;
+    let startedAudio = false;
 
-    const hotspot = document.createElement("button");
-    hotspot.type = "button";
-    hotspot.className = "ah-hotspot";
-    hotspot.setAttribute("aria-label", "Tap the glowing magic");
-    hotspot.innerHTML =
-      '<span class="ah-aura-outer"></span>' +
-      '<span class="ah-aura-ripple"></span>' +
-      '<span class="ah-aura-ring"></span>' +
-      '<span class="ah-deg-pill">C</span>';
-    const degPill = hotspot.querySelector(".ah-deg-pill");
-
-    const chordRibbon = document.createElement("div");
-    chordRibbon.className = "ah-chord-ribbon";
-    chordRibbon.setAttribute("aria-live", "polite");
-
-    const dotsWrap = document.createElement("div");
-    dotsWrap.className = "ah-dots";
-    const dotBtns = SCENES.map((sc, i) => {
-      const d = document.createElement("button");
-      d.type = "button";
-      d.className = "ah-dot";
-      d.setAttribute("aria-label", "Scene " + (i + 1) + ": " + sc.title);
-      d.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (!running) return;
-        if (i === sceneIdx && (phase === "loading" || phase === "intro")) return;
-        paused = false;
-        updatePauseIcon();
-        enterScene(i);
-      });
-      dotsWrap.appendChild(d);
-      return d;
-    });
-
-    const pauseBtn = document.createElement("button");
-    pauseBtn.type = "button";
-    pauseBtn.className = "ah-pause-btn";
-    pauseBtn.setAttribute("aria-label", "Pause story");
-
-    const replayBtn = document.createElement("button");
-    replayBtn.type = "button";
-    replayBtn.className = "ah-replay-btn";
-    replayBtn.textContent = "✨ Watch Again";
-
-    stage.appendChild(layerA.wrap);
-    stage.appendChild(layerB.wrap);
-    stage.appendChild(vignette);
-    stage.appendChild(hotspot);
-    stage.appendChild(chordRibbon);
-    stage.appendChild(dotsWrap);
-    stage.appendChild(pauseBtn);
-    stage.appendChild(replayBtn);
-
-    // Insert stage behind canvasEl so canvas stardust renders cleanly above videos
-    sectionEl.insertBefore(stage, canvasEl);
-    // Keep interactive overlays above canvasEl
-    stage.style.zIndex = "1";
-    canvasEl.style.zIndex = "4";
-    hotspot.style.zIndex = "6";
-    chordRibbon.style.zIndex = "7";
-    dotsWrap.style.zIndex = "8";
-    pauseBtn.style.zIndex = "8";
-    replayBtn.style.zIndex = "8";
-    // Move interactive controls directly under sectionEl so they stack above canvasEl
-    sectionEl.appendChild(hotspot);
-    sectionEl.appendChild(chordRibbon);
-    sectionEl.appendChild(dotsWrap);
-    sectionEl.appendChild(pauseBtn);
-    sectionEl.appendChild(replayBtn);
-
-    let running = false;
-    let paused = false;
-    let sceneIdx = 0;
-    let phase = "idle"; // intro | waiting | payoff | finale_done
-    let activeLayer = 0; // 0 = A, 1 = B
-    let timers = [];
-    let rafId = 0;
-    let seq = 0;            // invalidates pending speech continuations on scene change / stop
-    let speechActive = false;
-    let speechDone = Promise.resolve();
-    let vw = window.innerWidth;
-    let vh = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    // Ambient fireflies + burst sparkles
-    const fireflies = [];
-    const bursts = [];
-
-    function initFireflies() {
-      fireflies.length = 0;
-      for (let i = 0; i < 28; i++) {
-        fireflies.push({
-          x: Math.random() * vw,
-          y: Math.random() * vh,
-          vx: (Math.random() - 0.5) * 0.35,
-          vy: -0.15 - Math.random() * 0.3,
-          r: 1.8 + Math.random() * 3.0,
-          ph: Math.random() * Math.PI * 2,
-          sp: 0.018 + Math.random() * 0.024
-        });
+    function audio() {
+      const ac = opts.context();
+      if (ac && (ac.state === "suspended" || ac.state === "interrupted") && !userPaused) {
+        const p = ac.resume(); if (p && p.catch) p.catch(() => {});
       }
-    }
-
-    function spawnBurst(cx, cy, colors, count) {
-      const n = count || 42;
-      for (let i = 0; i < n; i++) {
-        const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.35;
-        const spd = 2.2 + Math.random() * 6.4;
-        bursts.push({
-          x: cx,
-          y: cy,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 1.2,
-          r: 2.5 + Math.random() * 5.2,
-          life: 1,
-          decay: 0.011 + Math.random() * 0.012,
-          col: colors[i % colors.length],
-          star: i % 3 === 0
-        });
+      if (ac && busCtx !== ac) {
+        compressor = ac.createDynamicsCompressor();
+        compressor.threshold.value = -16;
+        compressor.knee.value = 12;
+        compressor.ratio.value = 6;
+        compressor.attack.value = .003;
+        compressor.release.value = .25;
+        limiter = ac.createDynamicsCompressor();
+        limiter.threshold.value = -3;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = .001;
+        limiter.release.value = .15;
+        compressor.connect(limiter);
+        limiter.connect(opts.output());
+        busCtx = ac;
       }
+      return ac;
     }
 
-    function clearTimers() {
-      timers.forEach((id) => clearTimeout(id));
-      timers = [];
-    }
-
-    function after(ms, fn) {
-      const id = setTimeout(() => {
-        timers = timers.filter((t) => t !== id);
-        if (!running) return;
-        fn();
-      }, ms);
-      timers.push(id);
-      return id;
-    }
-
-    function updatePauseIcon() {
-      pauseBtn.setAttribute("aria-label", paused ? "Resume story" : "Pause story");
-      pauseBtn.innerHTML = paused
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
-    }
-    updatePauseIcon();
-
-    // Project an image-space (imgX, imgY) coordinate onto screen pixels matching object-fit: cover + object-position
-    // v9a: foreground uses object-fit: contain, so map image coords onto the
-    // fully visible 4:3 rectangle (letterboxed/pillarboxed over the ambient backdrop).
-    // v9b: portrait videos are native 9:16. On upright screens they fill the
-    // viewport with object-fit: cover (no top/bottom bars). On landscape they
-    // use object-fit: contain over the blurred matching backdrop.
-    function projectTarget(sc) {
-      const portrait = vh >= vw;
-      const scale = portrait
-        ? Math.max(vw / IMG_W, vh / IMG_H)
-        : Math.min(vw / IMG_W, vh / IMG_H);
-      const drawW = IMG_W * scale;
-      const drawH = IMG_H * scale;
-      const offsetX = (vw - drawW) * 0.5;
-      const offsetY = (vh - drawH) * 0.5;
-      let sx = offsetX + sc.targetX * drawW;
-      let sy = offsetY + sc.targetY * drawH;
-      const padX = Math.min(78, vw * 0.20);
-      const padTop = 86;
-      const padBot = 104;
-      sx = Math.max(padX, Math.min(vw - padX, sx));
-      sy = Math.max(padTop, Math.min(vh - padBot, sy));
-      return { x: sx, y: sy };
-    }
-
-    function positionHotspot() {
-      const sc = SCENES[sceneIdx];
-      if (!sc) return;
-      const pt = projectTarget(sc);
-      hotspot.style.left = pt.x + "px";
-      hotspot.style.top = pt.y + "px";
-      hotspot.style.setProperty("--ah-glow-core", sc.glowCore);
-      hotspot.style.setProperty("--ah-glow-mid", sc.glowMid);
-      hotspot.style.setProperty("--ah-ring-col", sc.ringCol);
-      hotspot.style.setProperty("--ah-ring-glow", sc.ringGlow);
-      degPill.textContent = sc.noteLetter;
-    }
-
-    function updateDots() {
-      dotBtns.forEach((d, i) => {
-        d.classList.toggle("is-current", i === sceneIdx);
-        d.classList.toggle("is-done", i < sceneIdx);
-      });
-    }
-
-    let loadCounter = 0;
-    let displayedLayer = null;
-    let fading = null;
-    let visualToken = 0;
-    let fadeTimer = 0;
-    let preloadTimer = 0;
-    let speechKey = null;
-    let interruptedSpeech = null;
-    let storyStarted = false;
-    let notePlayed = false;
-    let introStarted = false;
-    let introDone = false;
-    let promptDone = false;
-    let joyDone = false;
-    let finaleIndex = -1;
-    let revealedAt = 0;
-
-    function otherLayer(layer) {
-      return layer === layerA ? layerB : layerA;
-    }
-
-    function hideLayer(layer) {
-      layer.wrap.style.transition = "none";
-      layer.wrap.classList.remove("is-active", "is-below");
-      layer.wrap.style.zIndex = "0";
-      if (layer.vid) {
-        try { layer.vid.pause(); } catch (e) { /* ignore */ }
-      }
-    }
-
-    function releaseLayer(layer) {
-      layer.loadToken = ++loadCounter;
-      if (layer.cleanup) {
-        layer.cleanup();
-        layer.cleanup = null;
-      }
-      if (layer.vid) {
-        const v = layer.vid;
-        v.classList.remove("is-video-ready");
-        try {
-          v.pause();
-          v.removeAttribute("src");
-          v.load();
-        } catch (e) { /* ignore */ }
-      }
-      layer.wrap.replaceChildren();
-      layer.vid = null;
-      layer.poster = null;
-      layer.ambient = null;
-      layer.sceneIdx = -1;
-      layer.decoded = false;
-      layer.videoReady = false;
-      layer.consumed = false;
-      layer.ready = Promise.resolve(false);
-      delete layer.wrap.dataset.scene;
-    }
-
-    function decodeImage(img) {
-      return new Promise((resolve) => {
-        let done = false;
-        let timer = 0;
-        const finish = (ok) => {
-          if (done) return;
-          done = true;
-          clearTimeout(timer);
-          img.removeEventListener("load", onLoad);
-          img.removeEventListener("error", onError);
-          resolve(ok);
-        };
-        const loaded = () => img.complete && img.naturalWidth > 0;
-        const onLoad = () => {
-          if (!loaded()) { finish(false); return; }
-          if (typeof img.decode === "function") {
-            img.decode().then(() => finish(true), () => finish(loaded()));
-          } else finish(true);
-        };
-        const onError = () => finish(false);
-        img.addEventListener("load", onLoad);
-        img.addEventListener("error", onError);
-        timer = setTimeout(() => finish(loaded()), 8000);
-        if (typeof img.decode === "function") {
-          img.decode().then(() => finish(true), () => {
-            if (loaded()) finish(true);
-            else if (img.complete) finish(false);
-          });
-        } else if (img.complete) {
-          finish(loaded());
-        }
-      });
-    }
-
-    function prepareLayer(layer, idx) {
-      if (layer.sceneIdx === idx && !layer.consumed && layer.vid) return layer.ready;
-      hideLayer(layer);
-      releaseLayer(layer);
-
-      const sc = SCENES[idx];
-      const token = layer.loadToken;
-      layer.sceneIdx = idx;
-      layer.wrap.dataset.scene = sc.id;
-
-      // Fresh elements cannot retain a previous scene's compositor frame on Safari.
-      const ambient = document.createElement("img");
-      ambient.className = "ah-ambient";
-      ambient.alt = "";
-      ambient.decoding = "sync";
-      const poster = document.createElement("img");
-      poster.className = "ah-poster";
-      poster.alt = "";
-      poster.decoding = "sync";
-      const vid = document.createElement("video");
-      vid.className = "ah-video";
-      vid.muted = true;
-      vid.defaultMuted = true;
-      vid.loop = true;
-      vid.autoplay = true;
-      vid.playsInline = true;
-      vid.controls = false;
-      vid.disablePictureInPicture = true;
-      vid.setAttribute("muted", "");
-      vid.setAttribute("loop", "");
-      vid.setAttribute("autoplay", "");
-      vid.setAttribute("playsinline", "");
-      vid.setAttribute("webkit-playsinline", "");
-      vid.preload = "auto";
-      vid.dataset.sceneId = sc.id;
-
-      layer.ambient = ambient;
-      layer.poster = poster;
-      layer.vid = vid;
-      ambient.src = sc.jpg;
-      poster.src = sc.jpg;
-      layer.wrap.appendChild(ambient);
-      layer.wrap.appendChild(poster);
-      layer.wrap.appendChild(vid);
-
-      const expectedVideo = new URL(sc.vid, document.baseURI).href;
-      let frameId = null;
-      let poll = 0;
-      let fallbackRaf = 0;
-      let lastPlayTry = 0;
-      let disposed = false;
-      const current = () => !disposed && running && layer.loadToken === token && layer.vid === vid;
-      const isWanted = () => current() && !paused &&
-        (layer === displayedLayer || (fading && (fading.next === layer || fading.prev === layer)));
-      const hasFrame = () => current() && vid.currentSrc === expectedVideo &&
-        vid.readyState >= 2 && !vid.seeking && vid.videoWidth > 0;
-
-      function markReady() {
-        if (!hasFrame()) return false;
-        layer.videoReady = true;
-        vid.dataset.frameScene = sc.id;
-        vid.classList.add("is-video-ready");
-        clearInterval(poll);
-        poll = 0;
-        return true;
-      }
-
-      function onFrame() {
-        frameId = null;
-        if (!current() || layer.videoReady) return;
-        if (!markReady()) frameId = vid.requestVideoFrameCallback(onFrame);
-      }
-
-      function onCanPlay() {
-        if (isWanted() && vid.paused) playLayer(layer);
-      }
-
-      function onPlayingOrTime() {
-        if (!current() || layer.videoReady) return;
-        if (hasFrame() && (!vid.paused || vid.currentTime > 0)) {
-          if (vid.currentTime > 0 || vid.readyState >= 3) markReady();
-        }
-      }
-
-      vid.addEventListener("loadeddata", onCanPlay);
-      vid.addEventListener("canplay", onCanPlay);
-      vid.addEventListener("playing", onPlayingOrTime);
-      vid.addEventListener("timeupdate", onPlayingOrTime);
-
-      const supportsFrames = typeof vid.requestVideoFrameCallback === "function";
-      vid.src = sc.vid;
-      vid.load();
-      if (supportsFrames) frameId = vid.requestVideoFrameCallback(onFrame);
-
-      poll = setInterval(() => {
-        if (!current()) { clearInterval(poll); poll = 0; return; }
-        if (layer.videoReady) { clearInterval(poll); poll = 0; return; }
-        if (isWanted() && vid.paused && !vid.error && vid.readyState >= 1) {
-          const now = performance.now();
-          if (now - lastPlayTry >= 450) {
-            lastPlayTry = now;
-            playLayer(layer);
-          }
-        }
-        if (!hasFrame() || vid.paused || vid.currentTime <= 0) return;
-        if (fallbackRaf) return;
-        fallbackRaf = requestAnimationFrame(() => {
-          fallbackRaf = requestAnimationFrame(() => {
-            fallbackRaf = 0;
-            if (current()) markReady();
-          });
-        });
-      }, 150);
-
-      layer.cleanup = () => {
-        disposed = true;
-        clearInterval(poll);
-        vid.removeEventListener("loadeddata", onCanPlay);
-        vid.removeEventListener("canplay", onCanPlay);
-        vid.removeEventListener("playing", onPlayingOrTime);
-        vid.removeEventListener("timeupdate", onPlayingOrTime);
-        if (fallbackRaf) cancelAnimationFrame(fallbackRaf);
-        if (frameId !== null && typeof vid.cancelVideoFrameCallback === "function") {
-          vid.cancelVideoFrameCallback(frameId);
-        }
-      };
-
-      const posterReady = decodeImage(poster);
-      const ambientReady = decodeImage(ambient);
-      layer.ready = Promise.all([
-        posterReady,
-        vw > vh ? ambientReady : Promise.resolve(true)
-      ]).then(async ([posterOk]) => {
-        if (!current()) return false;
-        if (posterOk) {
-          layer.decoded = true;
-          return true;
-        }
-        // If the still image fails, wait for a real video frame instead.
-        return new Promise((resolve) => {
-          const started = performance.now();
-          const check = () => {
-            if (!current()) { resolve(false); return; }
-            if (layer.videoReady || hasFrame()) {
-              markReady();
-              resolve(layer.videoReady);
-              return;
-            }
-            if (performance.now() - started > 8000) { resolve(false); return; }
-            if (!paused && !vid.error && vid.paused) {
-              const p = vid.play();
-              if (p && p.catch) p.catch(() => {});
-            }
-            setTimeout(check, 100);
-          };
-          check();
-        });
-      });
-      return layer.ready;
-    }
-
-    function playLayer(layer) {
-      if (!running || paused || !layer || !layer.vid) return;
-      const vid = layer.vid;
-      const token = layer.loadToken;
+    function fade(v, seconds) {
+      if (!v || v.done) return;
+      const ac = v.ac, t = ac.currentTime;
       try {
-        const p = vid.play();
-        if (p && typeof p.then === "function") {
-          p.then(() => {
-            const wanted = running && !paused &&
-              (layer === displayedLayer || (fading && fading.prev === layer));
-            if (layer.loadToken === token && !wanted) {
-              try { vid.pause(); } catch (e) { /* ignore */ }
-            }
-          }).catch(() => {});
-        }
-      } catch (e) { /* poster remains visible */ }
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + seconds);
+        v.entry.cut = true;
+        v.src.stop(t + seconds + .01);
+      } catch (e) { /* already stopped */ }
     }
 
-    function completeFade() {
-      clearTimeout(fadeTimer);
-      fadeTimer = 0;
-      if (!fading) return;
-      const { prev, next } = fading;
-      fading = null;
-      next.wrap.style.transition = "none";
-      next.wrap.classList.remove("is-below");
-      next.wrap.classList.add("is-active");
-      next.wrap.style.zIndex = "2";
-      if (prev && prev !== next) hideLayer(prev);
-    }
-
-    function preloadFollowing() {
-      clearTimeout(preloadTimer);
-      preloadTimer = 0;
-      if (!running || fading || !displayedLayer) return;
-      if (displayedLayer.sceneIdx !== sceneIdx) return;
-      const next = otherLayer(displayedLayer);
-      prepareLayer(next, (sceneIdx + 1) % SCENES.length);
-    }
-
-    function showScene(idx) {
-      clearTimeout(preloadTimer);
-      preloadTimer = 0;
-      completeFade();
-      const myVisual = ++visualToken;
-      const prev = displayedLayer;
-      const next = prev ? otherLayer(prev) : layerA;
-      const ready = prepareLayer(next, idx);
-      const token = next.loadToken;
-
-      ready.then((ok) => {
-        if (!running || myVisual !== visualToken || next.loadToken !== token) return;
-        if (!ok) {
-          // Keep the previous scene on screen if the new media could not load.
-          // Still allow the story to continue rather than trapping the child.
-          startStory();
-          return;
-        }
-        next.consumed = true;
-        next.wrap.style.transition = "none";
-        next.wrap.classList.remove("is-active", "is-below");
-        next.wrap.style.zIndex = "2";
-        if (prev) {
-          prev.wrap.style.transition = "none";
-          prev.wrap.classList.remove("is-active");
-          prev.wrap.classList.add("is-below");
-          prev.wrap.style.zIndex = "1";
-        }
-        // Commit the transparent starting state before enabling the fade.
-        void next.wrap.offsetWidth;
-        next.wrap.style.transition = "";
-        next.wrap.classList.add("is-active");
-        displayedLayer = next;
-        activeLayer = next === layerA ? 0 : 1;
-        fading = { prev, next, started: performance.now() };
-        revealedAt = performance.now();
-        playLayer(next);
-
-        const finish = () => {
-          if (!running || myVisual !== visualToken || !fading) return;
-          const opacity = parseFloat(getComputedStyle(next.wrap).opacity);
-          if (opacity < 0.999 && performance.now() - fading.started < 1500) {
-            fadeTimer = setTimeout(finish, 50);
-            return;
-          }
-          completeFade();
-          preloadTimer = setTimeout(() => {
-            preloadTimer = 0;
-            if (running && myVisual === visualToken) preloadFollowing();
-          }, 100);
+    function playBuffer(kind, i, buffer, volume) {
+      const ac = audio();
+      if (!active || !ac || !buffer) return Promise.resolve();
+      return new Promise(resolve => {
+        const src = ac.createBufferSource();
+        const gain = ac.createGain();
+        const t = ac.currentTime;
+        src.buffer = buffer;
+        gain.gain.setValueAtTime(.0001, t);
+        gain.gain.linearRampToValueAtTime(volume, t + .012);
+        src.connect(gain);
+        gain.connect(compressor);
+        const entry = {kind, chapter:i, note:LABELS[i], id:NOTES[i], start:performance.now(), videoStart:video.currentTime, duration:buffer.duration, end:null, cut:false};
+        log.push(entry);
+        if (log.length > 300) log.shift();
+        const v = {src, gain, ac, entry, done:false, finish:null};
+        v.finish = () => {
+          if (v.done) return;
+          v.done = true;
+          entry.end = performance.now();
+          entry.videoEnd = video.currentTime;
+          mainVoices.delete(v);
+          tapVoices = tapVoices.filter(x => x !== v);
+          try { src.disconnect(); gain.disconnect(); } catch (e) {}
+          resolve();
         };
-        fadeTimer = setTimeout(finish, 550);
-        startStory();
+        src.onended = v.finish;
+        if (kind === "tap") tapVoices.push(v); else mainVoices.add(v);
+        src.start(t);
       });
     }
 
-    function speak(key) {
-      const my = seq;
-      speechActive = true;
-      speechKey = key;
-      let ret = 0;
-      try { ret = cb.onSpeak ? cb.onSpeak(key) : 0; } catch (e) { ret = 0; }
-      const p = (ret && typeof ret.then === "function") ? ret : Promise.resolve();
-      speechDone = p.then(() => {
-        if (my === seq && speechKey === key) {
-          speechActive = false;
-          speechKey = null;
+    function stopAudio() {
+      [...mainVoices, ...tapVoices].forEach(v => {
+        v.src.onended = null;
+        try { v.src.stop(); } catch (e) {}
+        v.entry.cut = true;
+        v.finish();
+      });
+      mainVoices.clear();
+      tapVoices = [];
+    }
+
+    function wait(ms, gen) {
+      return new Promise(resolve => {
+        let remaining = ms, prev = performance.now();
+        function tick() {
+          if (!active || gen !== generation) { resolve(false); return; }
+          const now = performance.now();
+          if (!userPaused && (!video.paused || ended)) remaining -= now - prev;
+          prev = now;
+          if (remaining <= 0) resolve(true);
+          else setTimeout(tick, Math.min(40, Math.max(10, remaining)));
         }
-      }, () => {
-        if (my === seq && speechKey === key) {
-          speechActive = false;
-          speechKey = null;
+        setTimeout(tick, Math.min(40, ms));
+      });
+    }
+
+    function chapterAt(t) {
+      let i=0;
+      while(i+1<SCENES.length && t+.0001>=SCENES[i+1].start) i++;
+      return i;
+    }
+
+    async function runChapter(i) {
+      const gen = generation;
+      busy = true;
+      pending = -1;
+      try {
+        if (!await wait(SCENES[i].lead * 1000, gen)) return;
+        const speaking = playBuffer("narration", i, opts.voice(VOICE_KEYS[i]), .92);
+        caption.textContent = SCENES[i].narration;
+        if (i === 0) caption.classList.add("is-visible");
+        await speaking;
+        if (!active || gen !== generation) return;
+        caption.classList.remove("is-visible");
+        if (!await wait(150, gen)) return;
+        while (active && gen === generation && tapVoices.some(v => !v.done && v.entry.chapter !== i)) {
+          if (!await wait(40, gen)) return;
         }
-      });
-      return speechDone;
-    }
-
-    function whenSpeechDone() {
-      return speechActive ? speechDone : Promise.resolve();
-    }
-
-    function alive(my) {
-      return running && !paused && my === seq;
-    }
-
-    function enterScene(idx) {
-      if (!running || !SCENES[idx]) return;
-      clearTimers();
-      seq++;
-      speechActive = false;
-      speechKey = null;
-      interruptedSpeech = null;
-      speechDone = Promise.resolve();
-      if (cb.onStop) cb.onStop();
-
-      sceneIdx = idx;
-      phase = "loading";
-      storyStarted = false;
-      notePlayed = false;
-      introStarted = false;
-      introDone = false;
-      promptDone = false;
-      joyDone = false;
-      finaleIndex = -1;
-      updateDots();
-      hotspot.classList.remove("is-visible");
-      hotspot.classList.add("is-reset");
-      chordRibbon.classList.remove("is-visible");
-      replayBtn.classList.remove("is-visible");
-      bursts.length = 0;
-      showScene(idx);
-    }
-
-    function playSceneNote() {
-      if (notePlayed) return;
-      notePlayed = true;
-      if (cb.onNote) cb.onNote(SCENES[sceneIdx].noteIdx, 0.8);
-    }
-
-    function schedulePrompt() {
-      const my = seq;
-      after(1800, () => {
-        if (!alive(my) || promptDone) return;
-        if (phase !== "intro" && phase !== "waiting") return;
-        if (phase === "intro" || speechActive) {
-          schedulePrompt();
-          return;
-        }
-        promptDone = true;
-        speak(SCENES[sceneIdx].promptKey);
-      });
-    }
-
-    function playIntro() {
-      const my = seq;
-      introStarted = true;
-      speak(SCENES[sceneIdx].introKey).then(() => {
-        if (!alive(my)) return;
-        introDone = true;
-        schedulePrompt();
-      });
-    }
-
-    function startStory() {
-      if (!running || storyStarted) return;
-      if (paused) {
-        phase = "intro";
-        return;
-      }
-      storyStarted = true;
-      phase = "intro";
-      const my = seq;
-      after(150, () => {
-        if (alive(my)) playSceneNote();
-      });
-      after(200, () => {
-        if (alive(my)) playIntro();
-      });
-      after(1000, () => {
-        if (alive(my) && phase === "intro") beginWaiting();
-      });
-    }
-
-    function beginWaiting() {
-      if (!running || paused || phase === "payoff" || phase === "finale_done" ||
-          phase === "replaying" || phase === "loading" || phase === "waiting") return;
-      phase = "waiting";
-      const sc = SCENES[sceneIdx];
-      positionHotspot();
-      hotspot.classList.remove("is-reset");
-      hotspot.classList.add("is-visible");
-
-      const pt = projectTarget(sc);
-      spawnBurst(pt.x, pt.y, sc.sparkleCols, 16);
-      scheduleNudge();
-    }
-
-    function scheduleNudge() {
-      const my = seq;
-      after(6500, () => {
-        if (!alive(my) || phase !== "waiting") return;
-        if (speechActive) {
-          scheduleNudge();
-          return;
-        }
-        const sc = SCENES[sceneIdx];
-        const pt = projectTarget(sc);
-        spawnBurst(pt.x, pt.y, sc.sparkleCols, 14);
-        speak("nudge");
-        scheduleNudge();
-      });
-    }
-
-    function playFinaleNote() {
-      const my = seq;
-      if (!alive(my) || phase !== "payoff") return;
-      const sc = SCENES[sceneIdx];
-      if (finaleIndex < 12) {
-        const i = finaleIndex++;
-        spawnBurst(vw * (0.16 + 0.06 * i), vh * 0.36, sc.sparkleCols, 22);
-        let ret = null;
-        try { ret = cb.onNote ? cb.onNote(i, 0.82) : null; } catch (e) { ret = null; }
-        const done = (ret && typeof ret.then === "function") ? ret : Promise.resolve();
-        done.then(() => {
-          if (!alive(my) || phase !== "payoff") return;
-          after(200, playFinaleNote);
-        });
-      } else {
-        after(450, () => {
-          if (!alive(my)) return;
-          phase = "finale_done";
-          chordRibbon.classList.remove("is-visible");
-          replayBtn.classList.add("is-visible");
-        });
-      }
-    }
-
-    function afterJoy() {
-      const my = seq;
-      const sc = SCENES[sceneIdx];
-      after(350, () => {
-        if (!alive(my) || phase !== "payoff") return;
-        if (sc.isFinale) {
-          chordRibbon.textContent = "C · D♭ · D · E♭ · E · F · G♭ · G · A♭ · A · B♭ · B";
-          finaleIndex = 0;
-          playFinaleNote();
-        } else {
-          enterScene(sceneIdx + 1);
-        }
-      });
-    }
-
-    function playJoy() {
-      const my = seq;
-      if (!alive(my) || phase !== "payoff") return;
-      speak(SCENES[sceneIdx].joyKey).then(() => {
-        if (!alive(my) || phase !== "payoff") return;
-        joyDone = true;
-        afterJoy();
-      });
-    }
-
-    function continuePayoff(gap) {
-      const my = seq;
-      whenSpeechDone().then(() => {
-        if (!alive(my) || phase !== "payoff") return;
-        after(gap, () => {
-          if (alive(my) && phase === "payoff") playJoy();
-        });
-      });
-    }
-
-    function triggerPayoff() {
-      if (!running || paused || phase !== "waiting") return;
-      if (performance.now() - revealedAt < 550) return;
-      clearTimers();
-      phase = "payoff";
-
-      const sc = SCENES[sceneIdx];
-      hotspot.classList.remove("is-visible");
-
-      const pt = projectTarget(sc);
-      spawnBurst(pt.x, pt.y, sc.sparkleCols, sc.isFinale ? 72 : 48);
-
-      chordRibbon.textContent = "Note " + sc.noteLetter;
-      chordRibbon.classList.add("is-visible");
-
-      if (cb.onNote) cb.onNote(sc.noteIdx, 0.88);
-      continuePayoff(speechActive ? 200 : 400);
-    }
-
-    function isPrimaryPointer(e) {
-      return e.isPrimary !== false && (e.button === undefined || e.button === 0);
-    }
-
-    hotspot.addEventListener("pointerdown", (e) => {
-      e.stopPropagation();
-      if (displayedLayer && displayedLayer.vid && displayedLayer.vid.paused && !paused) playLayer(displayedLayer);
-      if (isPrimaryPointer(e) && phase === "waiting") triggerPayoff();
-    });
-
-    hotspot.addEventListener("click", (e) => {
-      e.stopPropagation();
-      // Assistive technology can activate a button without a pointer event.
-      if (e.detail === 0 && phase === "waiting") triggerPayoff();
-    });
-
-    stage.addEventListener("pointerdown", (e) => {
-      if (!running || paused || !isPrimaryPointer(e)) return;
-      if (displayedLayer && displayedLayer.vid && displayedLayer.vid.paused) playLayer(displayedLayer);
-      if (phase === "waiting") {
-        triggerPayoff();
-      } else if (phase === "intro") {
-        const sc = SCENES[sceneIdx];
-        if (sc) {
-          const pt = projectTarget(sc);
-          spawnBurst(pt.x, pt.y, sc.sparkleCols, 10);
-        }
-      }
-    });
-
-    function startReplaySpeech() {
-      const my = seq;
-      speak("again").then(() => {
-        if (!alive(my) || phase !== "replaying") return;
-        after(200, () => {
-          if (alive(my) && phase === "replaying") enterScene(0);
-        });
-      });
-    }
-
-    pauseBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (!running) return;
-      paused = !paused;
-      updatePauseIcon();
-      if (paused) {
-        interruptedSpeech = speechActive ? speechKey : null;
-        clearTimers();
-        seq++;
-        speechActive = false;
-        speechKey = null;
-        speechDone = Promise.resolve();
-        if (cb.onStop) cb.onStop();
-        [layerA, layerB].forEach((layer) => {
-          if (layer.vid) {
-            try { layer.vid.pause(); } catch (err) { /* ignore */ }
+        if (!active || gen !== generation) return;
+        pill.classList.add("is-singing");
+        await playBuffer("note", i, opts.note(NOTES[i]), .82);
+        if (!active || gen !== generation) return;
+        pill.classList.remove("is-singing");
+      } finally {
+        if (gen === generation) {
+          busy = false;
+          if (active) {
+            if (pending >= 0) {
+              const next = pending;
+              pending = -1;
+              runChapter(next);
+            } else if (ended) showEnd();
           }
-        });
-        hotspot.classList.remove("is-visible");
-        replayBtn.classList.remove("is-visible");
-      } else {
-        if (displayedLayer) playLayer(displayedLayer);
-        if (fading && fading.prev) playLayer(fading.prev);
-        const interrupted = interruptedSpeech;
-        interruptedSpeech = null;
-        const sc = SCENES[sceneIdx];
+        }
+      }
+    }
 
-        if (phase === "loading") return;
-        if (!storyStarted) {
-          startStory();
-          return;
+    function showEnd() {
+      if (!active || !ended) return;
+      end.hidden = false;
+      caption.classList.remove("is-visible");
+      pauseBtn.textContent = "▶";
+      pauseBtn.setAttribute("aria-label", "Watch episode again");
+    }
+
+    function sync() {
+      if (!active) return;
+      const t = video.currentTime || 0;
+      const i = chapterAt(t);
+      if (i !== chapter) {
+        chapter = i;
+        pillNote.textContent = LABELS[i];
+        pillTitle.textContent = titles[i];
+        pill.style.setProperty("--ah-color", COLORS[i]);
+        if (startedAudio) {
+          if (busy) pending = i;
+          else runChapter(i);
         }
-        if (phase === "intro" || phase === "waiting") {
-          if (phase === "intro") {
-            beginWaiting();
-          } else {
-            hotspot.classList.add("is-visible");
-            scheduleNudge();
-          }
-          if (!notePlayed && !introStarted) playSceneNote();
-          if (!introStarted || interrupted === sc.introKey) {
-            playIntro();
-          } else if (interrupted) {
-            speak(interrupted);
-          } else if (introDone && !promptDone) {
-            schedulePrompt();
-          }
-        } else if (phase === "payoff") {
-          if (finaleIndex >= 0) {
-            playFinaleNote();
-          } else if (joyDone) {
-            afterJoy();
-          } else if (interrupted && interrupted !== sc.joyKey) {
-            speak(interrupted);
-            continuePayoff(200);
-          } else {
-            playJoy();
-          }
-        } else if (phase === "replaying") {
-          startReplaySpeech();
-        } else if (phase === "finale_done") {
-          replayBtn.classList.add("is-visible");
-        }
+      }
+      if (!startedAudio && !video.paused && video.readyState >= 2 && t > 0) {
+        startedAudio = true;
+        runChapter(i);
+      }
+      const d = Number.isFinite(video.duration) ? video.duration : TOTAL;
+      const pct = Math.max(0, Math.min(100, t / d * 100));
+      fill.style.transform = "scaleX(" + (pct / 100) + ")";
+      progress.setAttribute("aria-valuenow", String(Math.round(pct)));
+    }
+
+    function reveal() {
+      if (active && !video.seeking && video.readyState >= 2 && !video.paused && video.currentTime > 0) {
+        video.classList.add("is-video-ready");
+        stage.classList.add("is-video-ready");
+      }
+    }
+
+    function tryPlay(force) {
+      if (!active || userPaused || ended || video.ended) return;
+      video.muted = true;
+      video.defaultMuted = true;
+      if (!video.paused && !force) return;
+      const now = performance.now();
+      if (!force && now - lastPlay < 350) return;
+      lastPlay = now;
+      try {
+        const p = video.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* retry on next event */ }
+    }
+
+    ["loadedmetadata","loadeddata","canplay","canplaythrough"].forEach(ev => {
+      video.addEventListener(ev, () => { tryPlay(false); reveal(); });
+    });
+    ["playing","timeupdate"].forEach(ev => video.addEventListener(ev, () => { reveal(); sync(); }));
+    video.addEventListener("pause", () => {
+      if (active && !userPaused && !ended && !video.ended) setTimeout(() => tryPlay(false), 80);
+    });
+    video.addEventListener("ended", () => {
+      if (!active) return;
+      ended = true;
+      fill.style.transform = "scaleX(1)";
+      progress.setAttribute("aria-valuenow", "100");
+      if (!busy) {
+        if (pending >= 0) { const next=pending; pending=-1; runChapter(next); }
+        else showEnd();
       }
     });
+/* PART2 */
 
-    function requestReplay() {
-      if (!running || paused || phase !== "finale_done") return;
-      clearTimers();
-      seq++;
-      phase = "replaying";
-      replayBtn.classList.remove("is-visible");
-      hotspot.classList.remove("is-visible");
-      startReplaySpeech();
-    }
-
-    replayBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      requestReplay();
-    });
-
-    function drawStar(x, y, r, alpha, col) {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = col;
-      ctx.translate(x, y);
-      ctx.beginPath();
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2;
-        ctx.lineTo(Math.cos(a) * r * 1.9, Math.sin(a) * r * 1.9);
-        ctx.lineTo(Math.cos(a + Math.PI / 4) * r * 0.45, Math.sin(a + Math.PI / 4) * r * 0.45);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function tick() {
-      if (!running) return;
-      ctx.clearRect(0, 0, vw, vh);
-
-      // Gentle floating Disney fireflies
-      for (let i = 0; i < fireflies.length; i++) {
-        const f = fireflies[i];
-        f.x += f.vx;
-        f.y += f.vy;
-        f.ph += f.sp;
-        if (f.y < -12) { f.y = vh + 12; f.x = Math.random() * vw; }
-        if (f.x < -12) f.x = vw + 12;
-        if (f.x > vw + 12) f.x = -12;
-        const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(f.ph));
-        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 3.2);
-        g.addColorStop(0, "rgba(255, 248, 200, " + a.toFixed(3) + ")");
-        g.addColorStop(1, "rgba(255, 224, 120, 0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r * 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Payoff bursts
-      for (let i = bursts.length - 1; i >= 0; i--) {
-        const p = bursts[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.975;
-        p.vy = p.vy * 0.975 + 0.055;
-        p.life -= p.decay;
-        if (p.life <= 0) {
-          bursts.splice(i, 1);
-          continue;
-        }
-        if (p.star) {
-          drawStar(p.x, p.y, p.r * p.life, p.life, p.col);
-        } else {
-          ctx.save();
-          ctx.globalAlpha = p.life;
-          ctx.fillStyle = p.col;
-          ctx.shadowColor = p.col;
-          ctx.shadowBlur = 10;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-
-      rafId = requestAnimationFrame(tick);
-    }
-
-    let lastW = 0;
-    let lastH = 0;
-    let lastDpr = 0;
     function resize() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      const d = Math.min(window.devicePixelRatio || 1, 2);
-      if (w === lastW && h === lastH && d === lastDpr) return;
-      lastW = w;
-      lastH = h;
-      lastDpr = d;
-      vw = w;
-      vh = h;
-      dpr = d;
-      canvasEl.width = Math.round(vw * dpr);
-      canvasEl.height = Math.round(vh * dpr);
-      canvasEl.style.width = vw + "px";
-      canvasEl.style.height = vh + "px";
+      const r = root.getBoundingClientRect();
+      width = Math.max(1, r.width || window.innerWidth);
+      height = Math.max(1, r.height || window.innerHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      positionHotspot();
+    }
+
+    function starPath(c, x, y, r, points, inner) {
+      c.beginPath();
+      for (let j = 0; j < points * 2; j++) {
+        const a = -Math.PI / 2 + j * Math.PI / points;
+        const rr = j % 2 ? r * inner : r;
+        c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      c.closePath();
+    }
+    function heartPath(c, r) {
+      c.beginPath();
+      c.moveTo(0, r * .85);
+      c.bezierCurveTo(-r * 1.5, -r * .1, -r * .65, -r * 1.25, 0, -r * .45);
+      c.bezierCurveTo(r * .65, -r * 1.25, r * 1.5, -r * .1, 0, r * .85);
+      c.closePath();
+    }
+
+    function burst(x, y, i, type) {
+      const scale = Math.max(.85, Math.min(1.25, Math.min(width, 600) / 390));
+      rings.push({x, y, age:0, life:.75, color:COLORS[i], max:125 * scale});
+      rings.push({x, y, age:-.08, life:.85, color:"#fff4bd", max:82 * scale});
+      badges.push({x:Math.max(38, Math.min(width - 38, x)), y:Math.max(85, Math.min(height - 100, y)), age:0, life:1.25, label:LABELS[i], color:COLORS[i], tilt:rand(-.18,.18)});
+      const count = 42;
+      for (let j = 0; j < count; j++) {
+        const a = (j / count) * Math.PI * 2 + rand(-.12,.12);
+        const speed = rand(100, 350) * scale;
+        const shape = SHAPES[j % SHAPES.length];
+        const color = THEME_COLORS[(j + taps) % THEME_COLORS.length];
+        let vx = Math.cos(a) * speed, vy = Math.sin(a) * speed;
+        let gravity = 180, size = rand(5, 10) * scale, life = rand(.9, 1.65);
+        if (shape === "confetti") {
+          size=rand(4,8)*scale; vy=-Math.abs(vy)*.85-100; gravity=480;
+        } else if (shape === "firefly" || shape === "page" || shape === "book") {
+          size=rand(7,12)*scale; vx*=.65; vy=vy*.65-85; gravity=-45;
+        } else if (shape === "leaf") {
+          size=rand(7,12)*scale; gravity=150;
+        } else if (shape === "aurora" || shape === "ribbon") {
+          size=rand(8,14)*scale; vx*=.55; vy=vy*.55-45; gravity=-20;
+        } else if (shape === "crystal" || shape === "musical" || shape === "note") {
+          size=rand(7,12)*scale;
+        } else if (shape === "stardust") {
+          size=rand(3,7)*scale; gravity=-15;
+        }
+        particles.push({x,y,vx,vy,gravity,size,color,shape,age:0,life,rot:rand(0,6.28),vr:rand(-4,4),phase:rand(0,6.28)});
+      }
+      if (particles.length > 650) particles.splice(0, particles.length - 650);
+      if (badges.length > 10) badges.shift();
+      if (rings.length > 24) rings.splice(0, rings.length - 24);
+      const fr = flash.getBoundingClientRect();
+      const rr = root.getBoundingClientRect();
+      flash.style.setProperty("--fx", (x + rr.left - fr.left) + "px");
+      flash.style.setProperty("--fy", (y + rr.top - fr.top) + "px");
+      flash.style.setProperty("--ah-color", COLORS[i]);
+      if (flash.animate) flash.animate([{opacity:.85},{opacity:0}], {duration:450,easing:"ease-out"});
+    }
+
+    function draw(now) {
+      if (!active) return;
+      const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 1 / 60;
+      lastFrame = now;
+      ctx.clearRect(0, 0, width, height);
+      rings = rings.filter(r => (r.age += dt) < r.life);
+      particles = particles.filter(p => (p.age += dt) < p.life);
+      badges = badges.filter(b => (b.age += dt) < b.life);
+
+      for (const r of rings) {
+        if (r.age < 0) continue;
+        const k = r.age / r.life, e = 1 - Math.pow(1 - k, 3);
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * .9;
+        ctx.strokeStyle = r.color;
+        ctx.shadowColor = r.color;
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 1 + 9 * (1 - k);
+        ctx.beginPath(); ctx.arc(r.x, r.y, 8 + r.max * e, 0, Math.PI * 2); ctx.stroke();
+        if (k < .3) {
+          const g = ctx.createRadialGradient(r.x,r.y,0,r.x,r.y,65);
+          g.addColorStop(0,"rgba(255,255,255,.85)");
+          g.addColorStop(.35,"rgba(255,240,180,.4)");
+          g.addColorStop(1,"rgba(255,240,180,0)");
+          ctx.fillStyle = g; ctx.fillRect(r.x-65,r.y-65,130,130);
+        }
+        ctx.restore();
+      }
+
+      for (const p of particles) {
+        const drag = Math.pow(p.shape === "confetti" ? .12 : .08, dt);
+        p.vx *= drag; p.vy = p.vy * drag + p.gravity * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        const k = p.age / p.life;
+        ctx.save();
+        ctx.globalAlpha = k < .65 ? 1 : Math.max(0, (1-k)/.35);
+        ctx.translate(p.x,p.y);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = p.shape === "confetti" ? 3 : 12;
+        if (p.shape === "spark") {
+          ctx.rotate(Math.atan2(p.vy,p.vx));
+          ctx.strokeStyle = p.color; ctx.lineCap = "round"; ctx.lineWidth = Math.max(2,p.size*.55);
+          ctx.beginPath(); ctx.moveTo(-p.size*1.8,0); ctx.lineTo(p.size*.5,0); ctx.stroke();
+          ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(0,0,p.size*.25,0,Math.PI*2); ctx.fill();
+        } else if (p.shape === "star") {
+          ctx.rotate(p.rot);
+          starPath(ctx,0,0,p.size*(.85+.15*Math.sin(p.age*18+p.phase)),5,.45);
+          ctx.fill(); ctx.shadowBlur=0; ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.lineWidth=1; ctx.stroke();
+        } else if (p.shape === "bubble") {
+          const pop = k > .88;
+          const r = p.size * (pop ? 1 + (k-.88)*5 : 1);
+          const g = ctx.createRadialGradient(-r*.35,-r*.35,r*.1,0,0,r);
+          g.addColorStop(0,"rgba(255,255,255,.8)");
+          g.addColorStop(.25,"rgba(180,240,255,.12)");
+          g.addColorStop(.75,"rgba(220,150,255,.18)");
+          g.addColorStop(1,"rgba(120,230,255,.8)");
+          ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+          ctx.strokeStyle="rgba(255,255,255,.9)"; ctx.lineWidth=1.5; ctx.stroke();
+          ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(-r*.35,-r*.4,r*.23,r*.13,-.6,0,Math.PI*2); ctx.fill();
+        } else if (p.shape === "confetti") {
+          ctx.rotate(p.rot); ctx.scale(1,Math.cos(p.age*12+p.phase));
+          ctx.fillRect(-p.size,-p.size*.45,p.size*2,p.size*.9);
+        } else if (p.shape === "firefly") {
+          const g=ctx.createRadialGradient(0,0,0,0,0,p.size*1.8);
+          g.addColorStop(0,"rgba(255,255,225,1)"); g.addColorStop(.25,p.color); g.addColorStop(1,"rgba(180,255,100,0)");
+          ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,p.size*1.8,0,Math.PI*2); ctx.fill();
+          ctx.fillStyle="rgba(255,255,240,.65)";
+          const flap=Math.abs(Math.sin(p.age*25+p.phase));
+          ctx.beginPath(); ctx.ellipse(-p.size*.45,-p.size*.4,p.size*.55,p.size*(.2+.3*flap),-.5,0,Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(p.size*.45,-p.size*.4,p.size*.55,p.size*(.2+.3*flap),.5,0,Math.PI*2); ctx.fill();
+        } else if (p.shape === "leaf") {
+          ctx.rotate(p.rot); ctx.scale(1,.65+.35*Math.cos(p.age*5+p.phase));
+          ctx.fillStyle=p.color==="#b8f56b" ? "#e8b83e" : "#ffc83d";
+          ctx.beginPath(); ctx.moveTo(0,-p.size*1.4);
+          ctx.quadraticCurveTo(p.size*1.5,-p.size*.2,0,p.size*1.4);
+          ctx.quadraticCurveTo(-p.size*1.5,-p.size*.2,0,-p.size*1.4); ctx.fill();
+          ctx.shadowBlur=0; ctx.strokeStyle="rgba(255,249,211,.9)"; ctx.lineWidth=1.2;
+          ctx.beginPath(); ctx.moveTo(0,-p.size); ctx.lineTo(0,p.size*1.7); ctx.stroke();
+        } else if (p.shape === "musical") {
+          ctx.rotate(Math.sin(p.age*5+p.phase)*.3);
+          starPath(ctx,0,0,p.size*1.45,5,.5); ctx.fill();
+          ctx.shadowBlur=0; ctx.strokeStyle="#fff"; ctx.lineWidth=1.2; ctx.stroke();
+          ctx.fillStyle="#44236d"; ctx.font="900 "+Math.round(p.size*1.5)+"px sans-serif";
+          ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("♪",0,1);
+        } else if (p.shape === "ribbon" || p.shape === "aurora") {
+          ctx.rotate(Math.sin(p.age*3+p.phase)*.65 + (p.phase-3.14)*.35);
+          const len=p.size*(p.shape==="aurora"?4.2:3.2);
+          ctx.lineCap="round";
+          ctx.beginPath();
+          for(let z=0;z<=16;z++) {
+            const u=z/16;
+            const xx=(u-.5)*len;
+            const yy=Math.sin(u*Math.PI*2+p.age*6+p.phase)*p.size*.65;
+            if(z===0) ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);
+          }
+          if(p.shape==="aurora") {
+            const grad=ctx.createLinearGradient(-len/2,0,len/2,0);
+            grad.addColorStop(0,"rgba(98,255,208,0)"); grad.addColorStop(.3,"#62ffd0");
+            grad.addColorStop(.65,"#70bfff"); grad.addColorStop(1,"rgba(190,140,255,0)");
+            ctx.strokeStyle=grad; ctx.lineWidth=p.size*1.25; ctx.stroke();
+            ctx.strokeStyle="rgba(255,255,255,.65)"; ctx.lineWidth=1.5; ctx.stroke();
+          } else {
+            ctx.strokeStyle=p.color; ctx.lineWidth=Math.max(3,p.size*.55); ctx.stroke();
+          }
+        } else if (p.shape === "crystal") {
+          ctx.rotate(p.rot*.25);
+          ctx.strokeStyle=p.color; ctx.lineWidth=2.2; ctx.lineCap="round";
+          ctx.beginPath();
+          for(let z=0;z<6;z++) {
+            const a=z*Math.PI/3, ca=Math.cos(a), sa=Math.sin(a), r=p.size*1.35;
+            ctx.moveTo(0,0); ctx.lineTo(ca*r,sa*r);
+            ctx.moveTo(ca*r*.55,sa*r*.55);
+            ctx.lineTo(Math.cos(a+.65)*r*.8,Math.sin(a+.65)*r*.8);
+            ctx.moveTo(ca*r*.55,sa*r*.55);
+            ctx.lineTo(Math.cos(a-.65)*r*.8,Math.sin(a-.65)*r*.8);
+          }
+          ctx.stroke();
+        } else if (p.shape === "stardust") {
+          ctx.globalAlpha*=.55+.45*Math.sin(p.age*20+p.phase)**2;
+          ctx.rotate(p.rot); starPath(ctx,0,0,p.size,4,.28); ctx.fill();
+        } else if (p.shape === "page") {
+          ctx.rotate(Math.sin(p.age*4+p.phase)*.55);
+          ctx.scale(.55+.45*Math.abs(Math.cos(p.age*5+p.phase)),1);
+          const r=p.size;
+          ctx.fillStyle="#fff4cc"; ctx.strokeStyle="#ffc94d"; ctx.lineWidth=1.5;
+          ctx.beginPath(); ctx.moveTo(-r*.8,-r*1.15); ctx.lineTo(r*.4,-r*1.15);
+          ctx.lineTo(r*.85,-r*.65); ctx.lineTo(r*.85,r*1.15);
+          ctx.quadraticCurveTo(0,r*.9,-r*.8,r*1.15); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.shadowBlur=0; ctx.strokeStyle="#c99b43"; ctx.lineWidth=1;
+          ctx.beginPath();
+          for(let z=-1;z<=1;z++){ctx.moveTo(-r*.45,z*r*.45);ctx.lineTo(r*.5,z*r*.45);}
+          ctx.stroke();
+        } else if (p.shape === "book") {
+          ctx.rotate(Math.sin(p.age*4+p.phase)*.3);
+          const r=p.size*1.2;
+          ctx.fillStyle="#ffd45c"; ctx.strokeStyle="#fff8dc"; ctx.lineWidth=1.5;
+          ctx.beginPath(); ctx.moveTo(0,-r*.55);
+          ctx.quadraticCurveTo(-r*.7,-r*1.1,-r*1.35,-r*.7); ctx.lineTo(-r*1.35,r*.8);
+          ctx.quadraticCurveTo(-r*.6,r*.45,0,r); 
+          ctx.quadraticCurveTo(r*.6,r*.45,r*1.35,r*.8); ctx.lineTo(r*1.35,-r*.7);
+          ctx.quadraticCurveTo(r*.7,-r*1.1,0,-r*.55); ctx.lineTo(0,r); ctx.fill(); ctx.stroke();
+        } else if (p.shape === "heart") {
+          ctx.rotate(Math.sin(p.age*5+p.phase)*.25);
+          heartPath(ctx,p.size); ctx.fill();
+          ctx.shadowBlur=0; ctx.strokeStyle="rgba(255,255,255,.8)"; ctx.lineWidth=1.3; ctx.stroke();
+        } else if (p.shape === "note") {
+          ctx.rotate(Math.sin(p.age*4+p.phase)*.2);
+          ctx.font = "900 " + Math.round(p.size*2.2) + "px sans-serif";
+          ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("♪",0,0);
+        }
+        ctx.restore();
+      }
+
+      for (const b of badges) {
+        const k=b.age/b.life;
+        let s;
+        if (b.age < .16) s = .3 + (b.age/.16)*1.0;
+        else if (b.age < .3) s = 1.3 - ((b.age-.16)/.14)*.3;
+        else s=1;
+        const y=b.y-20-k*65;
+        ctx.save();
+        ctx.globalAlpha=k>.7 ? Math.max(0,(1-k)/.3) : 1;
+        ctx.translate(b.x,y); ctx.rotate(b.tilt); ctx.scale(s,s);
+        const r=b.label.length>1 ? 31 : 28;
+        ctx.shadowColor="rgba(255,245,190,.95)"; ctx.shadowBlur=22;
+        const g=ctx.createRadialGradient(-8,-10,2,0,0,r+4);
+        g.addColorStop(0,"#ffffff"); g.addColorStop(.18,b.color); g.addColorStop(1,b.color);
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+        ctx.shadowBlur=5; ctx.shadowColor="rgba(40,20,70,.5)";
+        ctx.lineWidth=3; ctx.strokeStyle="#fffbe8"; ctx.stroke();
+        ctx.font="900 30px Nunito, Quicksand, Avenir Next, sans-serif";
+        ctx.textAlign="center"; ctx.textBaseline="middle";
+        ctx.lineJoin="round"; ctx.lineWidth=5; ctx.strokeStyle="rgba(55,30,90,.85)";
+        ctx.strokeText(b.label,0,2); ctx.fillStyle="#fff"; ctx.fillText(b.label,0,2);
+        ctx.restore();
+      }
+
+      if (window.innerWidth > window.innerHeight && now-lastAmbient>120 && video.readyState>=2) {
+        lastAmbient=now;
+        try { actx.drawImage(video,0,0,ambient.width,ambient.height); ambient.style.opacity="1"; } catch(e) {}
+      }
+      sync();
+      raf=requestAnimationFrame(draw);
+    }
+
+    function tap(x,y) {
+      if (!active) return;
+      const r=root.getBoundingClientRect();
+      const i=chapterAt(video.currentTime||0);
+      const type=EFFECTS[taps % EFFECTS.length];
+      taps++;
+      burst(x-r.left,y-r.top,i,type);
+      tryPlay(false);
+      if (userPaused) return;
+      const live=tapVoices.filter(v=>!v.done);
+      const narrating=[...mainVoices].some(v=>v.entry.kind==="narration");
+      const soundChapter=i;
+      // Rapid taps always create visuals; limit stacked audio without cutting notes.
+      // Every tap plays the complete current note through the shared compressor.
+      playBuffer("tap",soundChapter,opts.note(NOTES[soundChapter]),(narrating ? .24 : .43)/Math.sqrt(1+live.length*.5));
+    }
+
+    root.addEventListener("pointerdown", e => {
+      if (!active) return;
+      if (e.target.closest && e.target.closest("button")) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      tap(e.clientX,e.clientY);
+    });
+    root.addEventListener("contextmenu",e=>e.preventDefault());
+
+    function setPaused(p) {
+      if (!active || ended) return;
+      userPaused=p;
+      const ac=opts.context();
+      if(p) {
+        video.pause();
+        if(ac && ac.state==="running") ac.suspend().catch(()=>{});
+      } else {
+        if(ac) ac.resume().catch(()=>{});
+        tryPlay(true);
+      }
+      pauseBtn.textContent=p ? "▶" : "Ⅱ";
+      pauseBtn.setAttribute("aria-label",p ? "Play episode" : "Pause episode");
+      stage.classList.toggle("is-paused",p);
+    }
+
+    function skip() {
+      if(!active || ended) return;
+      const i=chapterAt(video.currentTime||0);
+      if(i>=SCENES.length-1) return;
+      generation++;
+      stopAudio();
+      busy=false; pending=-1; startedAudio=false;
+      caption.classList.remove("is-visible");
+      pill.classList.remove("is-singing");
+      chapter=-1;
+      video.currentTime=SCENES[i+1].start+.02;
+      if(!userPaused) tryPlay(true);
+    }
+
+    function resetVisuals() {
+      particles=[]; rings=[]; badges=[];
+      ctx.clearRect(0,0,width,height);
     }
 
     function start() {
-      if (running) stop();
-      running = true;
-      paused = false;
-      updatePauseIcon();
-      resize();
-      initFireflies();
-      bursts.length = 0;
-      ctx.clearRect(0, 0, vw, vh);
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(tick);
-      enterScene(0);
+      generation++;
+      stopAudio();
+      active=true; userPaused=false; ended=false;
+      busy=false; pending=-1; startedAudio=false;
+      taps=0; log=[];
+      end.hidden=true;
+      caption.classList.remove("is-visible");
+      pill.classList.remove("is-singing");
+      pauseBtn.textContent="Ⅱ";
+      pauseBtn.setAttribute("aria-label","Pause episode");
+      stage.classList.remove("is-paused");
+      audio();
+      resize(); resetVisuals();
+      if(!video.getAttribute("src")) {
+        poster.src=posterUrl; video.poster=posterUrl; ambientImg.src=posterUrl;
+        video.src=videoUrl;
+        video.load();
+      } else {
+        video.classList.remove("is-video-ready");
+        stage.classList.remove("is-video-ready");
+        try { video.currentTime=0; } catch(e) {}
+      }
+      chapter=0;
+      pillNote.textContent=LABELS[0]; pillTitle.textContent=titles[0];
+      pill.style.setProperty("--ah-color",COLORS[0]);
+      tryPlay(true);
+      cancelAnimationFrame(raf); clearInterval(poll);
+      lastFrame=0; raf=requestAnimationFrame(draw);
+      poll=setInterval(()=>{
+        if(!active) return;
+        if(!userPaused && !ended && video.paused) tryPlay(false);
+        reveal(); sync();
+      },250);
     }
 
     function stop() {
-      running = false;
-      paused = false;
-      phase = "idle";
-      seq++;
-      visualToken++;
-      speechActive = false;
-      speechKey = null;
-      interruptedSpeech = null;
-      clearTimers();
-      clearTimeout(fadeTimer);
-      clearTimeout(preloadTimer);
-      fadeTimer = 0;
-      preloadTimer = 0;
-      fading = null;
-      displayedLayer = null;
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = 0;
-      hotspot.classList.remove("is-visible");
-      chordRibbon.classList.remove("is-visible");
-      replayBtn.classList.remove("is-visible");
-      [layerA, layerB].forEach((layer) => {
-        hideLayer(layer);
-        releaseLayer(layer);
-      });
-      bursts.length = 0;
-      ctx.clearRect(0, 0, vw, vh);
-      updatePauseIcon();
+      active=false; generation++;
+      stopAudio();
+      busy=false; pending=-1;
+      video.pause();
+      cancelAnimationFrame(raf); clearInterval(poll);
+      const ac=opts.context();
+      if(userPaused && ac) ac.resume().catch(()=>{});
+      userPaused=false;
+      resetVisuals();
+      end.hidden=true;
     }
 
-    function onKey(key) {
-      if (!running) return;
-      if (key === " " || key === "Enter") {
-        if (paused) return;
-        if (phase === "waiting") triggerPayoff();
-        else if (phase === "finale_done") requestReplay();
-      } else if (key === "ArrowRight" && sceneIdx < SCENES.length - 1) {
-        paused = false;
-        updatePauseIcon();
-        enterScene(sceneIdx + 1);
-      } else if (key === "ArrowLeft" && sceneIdx > 0) {
-        paused = false;
-        updatePauseIcon();
-        enterScene(sceneIdx - 1);
-      }
-    }
+    pauseBtn.addEventListener("click",e=>{
+      e.stopPropagation();
+      if(ended) start(); else setPaused(!userPaused);
+    });
+    skipBtn.addEventListener("click",e=>{e.stopPropagation();skip();});
+    replay.addEventListener("click",e=>{e.stopPropagation();start();});
+    document.addEventListener("visibilitychange",()=>{
+      if(active && !document.hidden) tryPlay(false);
+    });
+    window.addEventListener("resize",()=>{if(active) resize();});
 
     return {
-      start,
-      stop,
-      resize,
-      onKey,
-      getState: () => ({ sceneIdx, phase, paused, sceneId: SCENES[sceneIdx] && SCENES[sceneIdx].id })
+      start,stop,resize,skip,
+      onKey(key) {
+        if(key===" ") setPaused(!userPaused);
+        else if(key==="ArrowRight") skip();
+      },
+      state() {
+        return {active,userPaused,ended,chapter,note:LABELS[chapterAt(video.currentTime||0)],time:video.currentTime,duration:video.duration,paused:video.paused,ready:video.classList.contains("is-video-ready"),taps,particles:particles.length,shapes:[...new Set(particles.map(p=>p.shape))],busy,pending,log:log.map(x=>({...x}))};
+      }
     };
   }
-
-  window.AuroraHarmony = {
-    create,
-    SCENES,
-    VOICE_KEYS
-  };
+  window.AuroraHarmony={create,VOICE_KEYS,NOTES,SCENES};
 })();
