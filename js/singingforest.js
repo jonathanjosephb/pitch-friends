@@ -1,13 +1,13 @@
 /* Mode 46: Luna's Singing Forest — one continuous interactive animated episode. */
 (function () {
   "use strict";
-  const VERSION = "v9o";
+  const VERSION = "v9p";
   const NOTES = ["C4", "D4", "E4", "F4", "G4", "A4"];
   const LABELS = ["C", "D", "E", "F", "G", "A"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const SCENES = [{"title":"The Waking Glade","start":0.0,"lead":0.2,"narration":"Tap anywhere for forest magic!"},{"title":"The Singing Brook","start":10.416667,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Golden Acorn Bell","start":20.666667,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Moonflower Hollow","start":29.833333,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Starlight Bridge","start":40.291667,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Rainbow Music Tree","start":51.75,"lead":0.4,"narration":"Tap anywhere for forest magic!"}];
-  const TOTAL = 61.041667;
+  const SCENES = [{"title":"The Waking Glade","start":0.0,"lead":0,"narration":"Tap anywhere for forest magic!"},{"title":"The Singing Brook","start":11.916667,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Golden Acorn Bell","start":22.166667,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Moonflower Hollow","start":31.333333,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Starlight Bridge","start":41.791667,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Rainbow Music Tree","start":53.25,"lead":0.4,"narration":"Tap anywhere for forest magic!"}];
+  const TOTAL = 62.541667;
   const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1) + "_intro");
   const EFFECTS = ["singingforest"];
   const SHAPES = ["firefly", "leaf", "spark", "firefly", "star", "leaf"];

@@ -1,13 +1,13 @@
 /* Mode 48: Blue's Aurora Lights — one continuous interactive animated episode. */
 (function () {
   "use strict";
-  const VERSION = "v9o";
+  const VERSION = "v9p";
   const NOTES = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
   const LABELS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const SCENES = [{"title":"Nukka","start":0.0,"lead":0.2,"narration":"Tap anywhere for aurora magic!"},{"title":"Arctic Fox","start":14.083333,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Harp Seal","start":26.416667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Snowy Owl","start":38.916667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Reindeer","start":51.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Puffin","start":64.25,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Beluga","start":76.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Arctic Hare","start":89.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Narwhal","start":101.791667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Husky Pup","start":114.25,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Baby Moose","start":126.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"The Rainbow Northern Lights Crown","start":138.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"}];
-  const TOTAL = 151.125;
+  const SCENES = [{"title":"Nukka","start":0.0,"lead":0,"narration":"Tap anywhere for aurora magic!"},{"title":"Arctic Fox","start":15.583333,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Harp Seal","start":27.916667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Snowy Owl","start":40.416667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Reindeer","start":52.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Puffin","start":65.75,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Beluga","start":77.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Arctic Hare","start":91.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Narwhal","start":103.291667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Husky Pup","start":115.75,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Baby Moose","start":128.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"The Rainbow Northern Lights Crown","start":140.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"}];
+  const TOTAL = 152.625;
   const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1) + "_intro");
   const EFFECTS = ["auroraharmony"];
   const SHAPES = ["aurora", "crystal", "stardust", "aurora", "crystal", "stardust"];

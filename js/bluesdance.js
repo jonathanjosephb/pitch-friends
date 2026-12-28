@@ -1,13 +1,13 @@
 /* Mode 47: Blue's Perfect Pitch Dance — one continuous interactive animated episode. */
 (function () {
   "use strict";
-  const VERSION = "v9o";
+  const VERSION = "v9p";
   const NOTES = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
   const LABELS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const SCENES = [{"title":"Baby Bear","start":0.0,"lead":0.2,"narration":"Tap anywhere to dance!"},{"title":"Squirrel","start":12.166667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Bunny","start":23.916667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Baby Fawn","start":35.666667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Red Fox","start":47.166667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Duckling","start":58.666667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Hedgehog","start":71.125,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Owl","start":82.708333,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Frog","start":94.875,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Robin","start":106.208333,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Baby Otter","start":117.0,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Starlit Perfect Pitch Finale","start":128.208333,"lead":0.4,"narration":"Tap anywhere to dance!"}];
-  const TOTAL = 140.875;
+  const SCENES = [{"title":"Baby Bear","start":0.0,"lead":0,"narration":"Tap anywhere to dance!"},{"title":"Squirrel","start":13.666667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Bunny","start":25.416667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Baby Fawn","start":37.166667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Red Fox","start":48.666667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Duckling","start":60.166667,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Hedgehog","start":72.625,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Owl","start":84.208333,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Frog","start":96.375,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Robin","start":107.708333,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Baby Otter","start":118.5,"lead":0.4,"narration":"Tap anywhere to dance!"},{"title":"Starlit Perfect Pitch Finale","start":129.708333,"lead":0.4,"narration":"Tap anywhere to dance!"}];
+  const TOTAL = 142.375;
   const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1) + "_intro");
   const EFFECTS = ["bluesdance"];
   const SHAPES = ["confetti", "musical", "ribbon", "confetti", "note", "musical"];

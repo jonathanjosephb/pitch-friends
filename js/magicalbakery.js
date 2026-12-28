@@ -1,7 +1,7 @@
 /* Mode 51: Blue's Magical Bakery — one continuous interactive animated bakery movie. */
 (function () {
   "use strict";
-  const VERSION = "v9o";
+  const VERSION = "v9p";
   const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
