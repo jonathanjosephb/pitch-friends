@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9m";
+  const APP_VERSION = "v9n";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -10703,19 +10703,19 @@
 
 
 
-  /* Mode 51: Blue's Magical Bakery — toss toppings to living baked treats. */
+  /* Mode 51: Blue's Magical Bakery — continuous interactive movie. */
   let bakeryRunning = false, bakeryStarting = false, bakeryGame = null;
   let bakeryVoices = {}, bakeryLoading = null;
-  const BK_SCENES = [{"title": "Pancake Morning", "topping": "strawberry", "intro": "Good morning! The pancakes are ready for breakfast.", "prompt": "Pick a fruity topping and toss it to the pancakes!", "x": 0.76, "y": 0.34}, {"title": "Croissant Hop", "topping": "blueberry", "intro": "Hop, hop! Here comes a bouncy croissant.", "prompt": "Pick a fruity topping and toss it to the croissant!", "x": 0.73, "y": 0.27}, {"title": "Cupcake Twirl", "topping": "cherry", "intro": "Look at this swirly pink cupcake!", "prompt": "Pick a fruity topping and toss it to the cupcake!", "x": 0.75, "y": 0.3}, {"title": "Donut Roll", "topping": "banana", "intro": "The donut is rolling in to say hello.", "prompt": "Pick a fruity topping and toss it to the donut!", "x": 0.76, "y": 0.3}, {"title": "Waffle Dance", "topping": "strawberry", "intro": "Here is a golden waffle, ready to dance.", "prompt": "Pick a fruity topping and toss it to the waffle!", "x": 0.72, "y": 0.43}, {"title": "Macaron Bounce", "topping": "raspberry", "intro": "Boing! A little macaron bounces over.", "prompt": "Pick a fruity topping and toss it to the macaron!", "x": 0.76, "y": 0.43}, {"title": "Pretzel Twist", "topping": "blueberry", "intro": "Twist and turn, here comes the pretzel!", "prompt": "Pick a fruity topping and toss it to the pretzel!", "x": 0.27, "y": 0.36}, {"title": "Cookie Giggles", "topping": "cherry", "intro": "This giggly cookie wants to play with Blue.", "prompt": "Pick a fruity topping and toss it to the cookie!", "x": 0.75, "y": 0.43}, {"title": "Cinnamon Swirl", "topping": "banana", "intro": "Round and round goes the cinnamon roll.", "prompt": "Pick a fruity topping and toss it to the cinnamon roll!", "x": 0.27, "y": 0.34}, {"title": "Ice Cream Scoop", "topping": "raspberry", "intro": "Brrr! Here comes a cool ice cream friend.", "prompt": "Pick a fruity topping and toss it to the ice cream!", "x": 0.73, "y": 0.4}, {"title": "Gingerbread Buddy", "topping": "strawberry", "intro": "Woof! A gingerbread puppy runs to Blue.", "prompt": "Pick a fruity topping and toss it to the gingerbread puppy!", "x": 0.72, "y": 0.39}, {"title": "Birthday Cake Party", "topping": "cherry", "intro": "Hooray! All the bakery friends are here for a party.", "prompt": "Pick a fruity topping and toss it to the birthday cake!", "x": 0.75, "y": 0.43}];
+  const BK_SCENES = [{"title": "Pancake Morning", "narration": "Fluffy pancakes! Listen for C!"}, {"title": "Croissant Hop", "narration": "A bouncy croissant! This is D flat!"}, {"title": "Cupcake Twirl", "narration": "A swirly cupcake! Listen for D!"}, {"title": "Donut Roll", "narration": "A wiggly donut! This is E flat!"}, {"title": "Waffle Dance", "narration": "A dancing waffle! Listen for E!"}, {"title": "Macaron Bounce", "narration": "A springy macaron! This is F!"}, {"title": "Pretzel Twist", "narration": "A twisty pretzel! Listen for G flat!"}, {"title": "Cookie Giggles", "narration": "A giggly cookie! This is G!"}, {"title": "Cinnamon Swirl", "narration": "A cinnamon roll! Listen for A flat!"}, {"title": "Ice Cream Scoop", "narration": "Cool ice cream! This is A!"}, {"title": "Gingerbread Buddy", "narration": "A gingerbread puppy! Listen for B flat!"}, {"title": "Birthday Cake Party", "narration": "Birthday cake party! This is B!"}];
 
   function loadMagicalBakeryAudio() {
     if (!bakeryLoading) {
       bakeryLoading = Promise.all([
         ...MagicalBakery.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9m", "audio/" + id + ".mp3?v=v9m"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9n", "audio/" + id + ".mp3?v=v9n"]);
         }),
         ...MagicalBakery.VOICE_KEYS.map(async key => {
-          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v9m", "audio/magicalbakery/" + key + ".mp3?v=v9m"]);
+          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v9n", "audio/magicalbakery/" + key + ".mp3?v=v9n"]);
         })
       ]).catch(err => { bakeryLoading = null; throw err; });
     }
@@ -10807,7 +10807,7 @@
           if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
         }),
         ...CloudBalloon.VOICE_KEYS.map(async key => {
-          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v9m", "audio/cloudballoon/" + key + ".mp3?v=v9m"]);
+          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v9n", "audio/cloudballoon/" + key + ".mp3?v=v9n"]);
         })
       ]).catch(err => { cbLoading = null; throw err; });
     }
@@ -12749,7 +12749,7 @@
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
 
-  /* v9m: stop iPhone Safari double-tap-to-zoom.
+  /* v9n: stop iPhone Safari double-tap-to-zoom.
      Recent iOS builds can still zoom on two quick taps even with
      touch-action: manipulation, and with touch-action: none (many game
      screens) the zoom can get stuck and persist across the menu and reloads.

@@ -1,560 +1,628 @@
-/* Mode 51: Blue's Magical Bakery — choose and toss fruit toppings to living baked treats. */
+/* Mode 51: Blue's Magical Bakery — one continuous interactive animated bakery movie. */
 (function () {
   "use strict";
-  const VERSION = "v9m";
+  const VERSION = "v9n";
   const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
-  const SPRINKLES = ["#ff4f70","#ffb52e","#fff3a6","#69e58c","#43d5ff","#a77cff","#ffffff"];
-  const VOICE_KEYS = [];
-  for (let i=1;i<=12;i++) VOICE_KEYS.push("s"+i+"_intro","s"+i+"_prompt","s"+i+"_joy");
-  VOICE_KEYS.push("nudge","finale","again");
-  const FRUITS = {
-    strawberry: '<svg viewBox="0 0 100 100"><defs><radialGradient id="mb-st" cx="35%" cy="35%"><stop offset="0" stop-color="#ff8b83"/><stop offset=".45" stop-color="#f43d50"/><stop offset="1" stop-color="#b91536"/></radialGradient></defs><path d="M50 91C30 80 12 57 16 37c3-17 22-18 34-9 13-10 32-8 35 9 4 21-15 44-35 54z" fill="url(#mb-st)" stroke="#a81232" stroke-width="2"/><g fill="#ffe5a0"><ellipse cx="34" cy="43" rx="2.5" ry="4"/><ellipse cx="51" cy="40" rx="2.5" ry="4"/><ellipse cx="67" cy="44" rx="2.5" ry="4"/><ellipse cx="28" cy="57" rx="2.5" ry="4"/><ellipse cx="43" cy="56" rx="2.5" ry="4"/><ellipse cx="60" cy="57" rx="2.5" ry="4"/><ellipse cx="73" cy="55" rx="2" ry="3.5"/><ellipse cx="37" cy="70" rx="2.5" ry="4"/><ellipse cx="53" cy="71" rx="2.5" ry="4"/><ellipse cx="65" cy="68" rx="2" ry="3.5"/><ellipse cx="49" cy="83" rx="2" ry="3"/></g><path d="M50 32 29 18l4 15-17 1 20 10 14-7 15 8 18-13-18-1 8-13z" fill="#55b94d" stroke="#318c39" stroke-width="2" stroke-linejoin="round"/><path d="M50 29c0-12 4-17 10-20" fill="none" stroke="#3e9d3e" stroke-width="6" stroke-linecap="round"/></svg>',
-    blueberry: '<svg viewBox="0 0 100 100"><defs><radialGradient id="mb-bl" cx="32%" cy="28%"><stop offset="0" stop-color="#b5c5ff"/><stop offset=".35" stop-color="#6479e8"/><stop offset=".75" stop-color="#3d49b8"/><stop offset="1" stop-color="#292b83"/></radialGradient></defs><circle cx="34" cy="61" r="27" fill="url(#mb-bl)"/><circle cx="68" cy="63" r="25" fill="url(#mb-bl)"/><circle cx="51" cy="35" r="28" fill="url(#mb-bl)"/><g fill="#30327f"><path d="m51 25 4 8 9-1-5 7 5 7-9-2-4 8-4-8-9 2 5-7-5-7 9 1z"/><path d="m30 54 3 6 7-1-4 6 4 6-7-1-3 6-3-6-7 1 4-6-4-6 7 1z"/><path d="m69 56 3 6 7-1-4 6 4 6-7-1-3 6-3-6-7 1 4-6-4-6 7 1z"/></g><ellipse cx="39" cy="20" rx="8" ry="4" transform="rotate(-35 39 20)" fill="#fff" opacity=".65"/></svg>',
-    cherry: '<svg viewBox="0 0 100 100"><defs><radialGradient id="mb-ch" cx="32%" cy="30%"><stop offset="0" stop-color="#ff8c8c"/><stop offset=".4" stop-color="#ed2946"/><stop offset="1" stop-color="#a60e32"/></radialGradient></defs><path d="M32 53C39 32 49 20 65 13M69 55C66 37 65 24 65 13" fill="none" stroke="#4e8e32" stroke-width="6" stroke-linecap="round"/><path d="M64 17c12-15 26-10 29-6-8 14-19 16-29 6z" fill="#65c451" stroke="#3d963c" stroke-width="2"/><circle cx="30" cy="66" r="24" fill="url(#mb-ch)"/><circle cx="70" cy="68" r="24" fill="url(#mb-ch)"/><ellipse cx="22" cy="57" rx="6" ry="9" transform="rotate(35 22 57)" fill="#fff" opacity=".7"/><ellipse cx="62" cy="59" rx="6" ry="9" transform="rotate(35 62 59)" fill="#fff" opacity=".7"/></svg>',
-    banana: '<svg viewBox="0 0 100 100"><defs><linearGradient id="mb-ba" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff59c"/><stop offset=".5" stop-color="#ffda3d"/><stop offset="1" stop-color="#f0a91d"/></linearGradient></defs><path d="M15 25c-3 39 20 64 51 61 15-2 25-12 27-23-19 13-39 10-51-3C32 49 27 34 25 20z" fill="url(#mb-ba)" stroke="#d89518" stroke-width="3" stroke-linejoin="round"/><path d="M24 39c5 27 25 40 48 35" fill="none" stroke="#fff8bd" stroke-width="5" stroke-linecap="round"/><path d="m16 26-2-12 11-2 2 10" fill="#8b6a32"/><path d="m88 65 7-6 3 5-8 9" fill="#8b6a32"/></svg>',
-    raspberry: '<svg viewBox="0 0 100 100"><path d="M50 29 29 16l3 16-16 1 20 12h29l20-13-17-1 4-15z" fill="#55b94d"/><g fill="#e83d78" stroke="#c52b62" stroke-width="2"><circle cx="30" cy="43" r="13"/><circle cx="50" cy="39" r="13"/><circle cx="70" cy="43" r="13"/><circle cx="23" cy="60" r="13"/><circle cx="41" cy="57" r="13"/><circle cx="60" cy="57" r="13"/><circle cx="77" cy="60" r="12"/><circle cx="33" cy="75" r="13"/><circle cx="51" cy="73" r="13"/><circle cx="68" cy="75" r="12"/><circle cx="50" cy="86" r="11"/></g><g fill="#ff9bbd" opacity=".8"><circle cx="27" cy="39" r="3.5"/><circle cx="47" cy="35" r="3.5"/><circle cx="67" cy="39" r="3.5"/><circle cx="20" cy="56" r="3"/><circle cx="38" cy="53" r="3.5"/><circle cx="57" cy="53" r="3.5"/><circle cx="30" cy="71" r="3"/><circle cx="48" cy="69" r="3.5"/><circle cx="65" cy="71" r="3"/></g></svg>'
-  };
-  // Give every inline SVG unique gradient ids so hidden copies cannot break rendering.
-  let svgCounter=0;
-  function fruitSVG(name) {
-    const n=++svgCounter;
-    return FRUITS[name].replace(/mb-(st|bl|ch|ba)/g, "mb-$1-"+n);
-  }
-  const CANCEL = {cancelled:true};
+  const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
+  const STEP = 142 / 24;
+  const VOICE_KEYS = NOTES.map((_, i) => "movie" + (i + 1));
+  const EFFECTS = ["sprinkles","frosting","berries","stars","toss"];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
   function create(root, opts) {
-    const scenes=opts.scenes;
-    const stage=document.createElement("div");
-    stage.className="mb-stage";
+    const posterUrl = "video/magicalbakery/poster.jpg?v=" + VERSION;
+    const videoUrl = "video/magicalbakery/episode.mp4?v=" + VERSION;
+    const stage = document.createElement("div");
+    stage.className = "mb-stage";
     stage.innerHTML =
-      '<div class="mb-layers"></div>'+
-      '<canvas class="mb-fx" aria-hidden="true"></canvas>'+
-      '<div class="mb-pill"><span class="mb-note">C</span><span class="mb-title"></span></div>'+
-      '<button type="button" class="mb-skip" aria-label="Skip to next scene">⏭</button>'+
-      '<div class="mb-caption" aria-live="polite"></div>'+
-      '<div class="mb-choices" hidden><div class="mb-choice" data-choice="0" role="button" aria-label="Toss topping"></div><div class="mb-choice" data-choice="1" role="button" aria-label="Toss topping"></div></div>'+
-      '<div class="mb-landed" hidden></div>'+
-      '<div class="mb-tray" aria-label="Toppings delivered"></div>'+
-      '<div class="mb-end" hidden><div class="mb-end-title">Yummy party!</div><button type="button" class="mb-replay">↻ Bake Again</button></div>';
+      '<div class="mb-ambient" aria-hidden="true"><img class="mb-ambient-img" alt=""><canvas class="mb-ambient-canvas" width="96" height="170"></canvas></div>' +
+      '<div class="mb-film"><img class="mb-poster" alt="" draggable="false"><video class="mb-video" autoplay muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><div class="mb-flash"></div></div>' +
+      '<canvas class="mb-fx" aria-hidden="true"></canvas>' +
+      '<div class="mb-pill" aria-live="off"><span class="mb-pill-note">C</span><span class="mb-pill-title">Pancake Morning</span></div>' +
+      '<div class="mb-caption" aria-live="polite"></div>' +
+      '<div class="mb-controls"><button type="button" class="mb-pause" aria-label="Pause episode">Ⅱ</button><div class="mb-progress" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="mb-progress-fill"></div></div><button type="button" class="mb-skip" aria-label="Skip to next scene">⏭</button></div>' +
+      '<div class="mb-end" hidden><div class="mb-end-title">Yummy! The End</div><button type="button" class="mb-replay">▶ Watch Again</button></div>';
     root.prepend(stage);
-    const q=s=>stage.querySelector(s);
-    const layers=q(".mb-layers"), canvas=q(".mb-fx"), ctx=canvas.getContext("2d");
-    const pill=q(".mb-pill"), noteEl=q(".mb-note"), titleEl=q(".mb-title");
-    const caption=q(".mb-caption"), choices=q(".mb-choices"), landed=q(".mb-landed");
-    const tray=q(".mb-tray"), end=q(".mb-end"), replay=q(".mb-replay"), skipBtn=q(".mb-skip");
-    const choiceEls=[...choices.querySelectorAll(".mb-choice")];
+    const q = (s) => stage.querySelector(s);
+    const video = q(".mb-video"), poster = q(".mb-poster");
+    const canvas = q(".mb-fx"), ctx = canvas.getContext("2d");
+    const ambientImg = q(".mb-ambient-img"), ambient = q(".mb-ambient-canvas"), actx = ambient.getContext("2d");
+    const pill = q(".mb-pill"), pillNote = q(".mb-pill-note"), pillTitle = q(".mb-pill-title");
+    const caption = q(".mb-caption"), pauseBtn = q(".mb-pause"), skipBtn = q(".mb-skip");
+    const progress = q(".mb-progress"), fill = q(".mb-progress-fill");
+    const end = q(".mb-end"), replay = q(".mb-replay"), flash = q(".mb-flash");
+    const titles = opts.scenes.map(s => s.title);
 
-    let active=false, gen=0, visual=0, idx=0, phase="idle";
-    let displayed=null, allLayers=[], log=[], currentAudio=null;
-    let compressor=null, busCtx=null, width=1, height=1, dpr=1, raf=0, watchdog=0;
-    let particles=[], flights=[], delivered=[], selected=null;
-    let pendingTap=0, lastTap=null, drag=null, endAt=0, ambientTick=0;
-    let queued=null;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.loop = false;
+    video.preload = "auto";
+    ["autoplay","muted","playsinline","webkit-playsinline"].forEach(a => video.setAttribute(a, ""));
+    video.setAttribute("aria-label", "Blue's Magical Bakery animated movie");
 
-    tray.innerHTML=NOTES.map((_,i)=>'<span class="mb-slot" data-i="'+i+'">'+LABELS[i]+'</span>').join("");
+    let active = false, userPaused = false, ended = false;
+    let audioQueue = [];
+    let generation = 0, chapter = -1, busy = false, pending = -1;
+    let raf = 0, poll = 0, lastFrame = 0, lastAmbient = 0, lastPlay = 0;
+    let width = 1, height = 1, dpr = 1;
+    let particles = [], rings = [], badges = [];
+    let taps = 0, log = [], mainVoices = new Set(), tapVoices = [];
+    let compressor = null, limiter = null, busCtx = null;
+    let startedAudio = false;
 
-    function alive(g){return active && g===gen;}
-    function check(g){if(!alive(g)) throw CANCEL;}
-    function wait(ms,g){
-      return new Promise((resolve,reject)=>{
-        setTimeout(()=>{ if(alive(g)) resolve(); else reject(CANCEL); },ms);
-      });
-    }
-    function audio(){
-      const ac=opts.context();
-      if(ac && (ac.state==="suspended" || ac.state==="interrupted")){
-        const p=ac.resume(); if(p&&p.catch)p.catch(()=>{});
+    function audio() {
+      const ac = opts.context();
+      if (ac && (ac.state === "suspended" || ac.state === "interrupted") && !userPaused) {
+        const p = ac.resume(); if (p && p.catch) p.catch(() => {});
       }
-      if(ac && busCtx!==ac){
-        compressor=ac.createDynamicsCompressor();
-        compressor.threshold.value=-16; compressor.knee.value=12; compressor.ratio.value=6;
-        compressor.attack.value=.003; compressor.release.value=.25;
-        compressor.connect(opts.output());
-        busCtx=ac;
+      if (ac && busCtx !== ac) {
+        compressor = ac.createDynamicsCompressor();
+        compressor.threshold.value = -16;
+        compressor.knee.value = 12;
+        compressor.ratio.value = 6;
+        compressor.attack.value = .003;
+        compressor.release.value = .25;
+        limiter = ac.createDynamicsCompressor();
+        limiter.threshold.value = -3;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = .001;
+        limiter.release.value = .15;
+        compressor.connect(limiter);
+        limiter.connect(opts.output());
+        busCtx = ac;
       }
       return ac;
     }
-    async function sound(kind,i,key,g){
-      check(g);
-      const ac=audio();
-      const buffer=kind==="note" ? opts.note(NOTES[i]) : opts.voice(key);
-      if(!ac || !buffer) throw new Error("Missing bakery audio: "+(key||NOTES[i]));
-      await new Promise((resolve,reject)=>{
-        const src=ac.createBufferSource(), gain=ac.createGain();
-        src.buffer=buffer;
-        gain.gain.value=kind==="note" ? .82 : .94;
-        src.connect(gain); gain.connect(compressor);
-        const entry={kind,scene:i,note:LABELS[i],id:kind==="note"?NOTES[i]:key,phase,start:performance.now(),duration:buffer.duration,end:null,cut:false,compressed:true};
+
+    function fade(v, seconds) {
+      if (!v || v.done) return;
+      const ac = v.ac, t = ac.currentTime;
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + seconds);
+        v.entry.cut = true;
+        v.src.stop(t + seconds + .01);
+      } catch (e) { /* already stopped */ }
+    }
+
+    function playBuffer(kind, i, buffer, volume) {
+      const ac = audio();
+      if (!active || !ac || !buffer) return Promise.resolve();
+      return new Promise(resolve => {
+        const src = ac.createBufferSource();
+        const gain = ac.createGain();
+        const t = ac.currentTime;
+        src.buffer = buffer;
+        gain.gain.setValueAtTime(.0001, t);
+        gain.gain.linearRampToValueAtTime(volume, t + .012);
+        src.connect(gain);
+        gain.connect(compressor);
+        const entry = {kind, chapter:i, note:LABELS[i], id:NOTES[i], start:performance.now(), videoStart:video.currentTime, duration:buffer.duration, end:null, cut:false};
         log.push(entry);
-        const v={src,gain,entry,done:false,finish:null};
-        v.finish=(cut)=>{
-          if(v.done)return;
-          v.done=true; entry.end=performance.now(); entry.cut=!!cut;
-          if(currentAudio===v)currentAudio=null;
-          try{src.disconnect();gain.disconnect();}catch(e){}
-          if(cut)reject(CANCEL); else resolve();
+        if (log.length > 300) log.shift();
+        const v = {src, gain, ac, entry, done:false, finish:null};
+        v.finish = () => {
+          if (v.done) return;
+          v.done = true;
+          entry.end = performance.now();
+          entry.videoEnd = video.currentTime;
+          mainVoices.delete(v);
+          tapVoices = tapVoices.filter(x => x !== v);
+          try { src.disconnect(); gain.disconnect(); } catch (e) {}
+          resolve();
         };
-        currentAudio=v;
-        src.onended=()=>v.finish(false);
-        src.start();
-      });
-      await wait(250,g);
-    }
-    function stopAudio(){
-      if(!currentAudio)return;
-      const v=currentAudio;
-      v.src.onended=null;
-      try{v.src.stop();}catch(e){}
-      v.finish(true);
-    }
-    function say(key,text,g,i=idx){
-      caption.textContent=text||"";
-      caption.classList.toggle("is-visible",!!text);
-      return sound("narration",i,key,g).then(()=>{
-        if(alive(g))caption.classList.remove("is-visible");
-      });
-    }
-    async function note(i,g){
-      pill.classList.add("is-singing");
-      setHeader(i);
-      try{await sound("note",i,null,g);}
-      finally{if(alive(g))pill.classList.remove("is-singing");}
-    }
-    function setHeader(i){
-      noteEl.textContent=LABELS[i];
-      titleEl.textContent=phase==="finale" ? "Bakery Party Finale" : scenes[i].title;
-      pill.style.setProperty("--mb-color",COLORS[i]);
-      [...tray.children].forEach((el,j)=>el.classList.toggle("is-current",j===i));
-    }
-    function updateTray(){
-      [...tray.children].forEach((el,j)=>{
-        const f=delivered[j];
-        el.classList.toggle("is-filled",!!f);
-        el.innerHTML=f ? fruitSVG(f) : LABELS[j];
+        src.onended = v.finish;
+        if (kind === "tap") tapVoices.push(v); else mainVoices.add(v);
+        src.start(t);
       });
     }
 
-    function tryPlay(l){
-      if(!active || !l || l.disposed)return;
-      const v=l.video;
-      v.muted=true; v.defaultMuted=true;
-      try{
-        const p=v.play();
-        if(p&&p.catch)p.catch(()=>{});
-      }catch(e){}
-    }
-    function release(l){
-      if(!l || l.disposed)return;
-      l.disposed=true;
-      try{l.video.pause();l.video.removeAttribute("src");l.video.load();}catch(e){}
-      l.wrap.remove();
-      allLayers=allLayers.filter(x=>x!==l);
-    }
-    function makeLayer(i){
-      const wrap=document.createElement("div");
-      wrap.className="mb-layer";
-      wrap.dataset.scene=String(i+1);
-      const ambient=document.createElement("canvas");
-      ambient.className="mb-ambient"; ambient.width=96; ambient.height=170;
-      const film=document.createElement("div"); film.className="mb-film";
-      const v=document.createElement("video");
-      v.className="mb-video";
-      v.muted=true; v.defaultMuted=true; v.autoplay=true; v.loop=true; v.playsInline=true;
-      v.controls=false; v.disablePictureInPicture=true; v.preload="auto";
-      ["autoplay","muted","loop","playsinline","webkit-playsinline"].forEach(a=>v.setAttribute(a,""));
-      v.dataset.scene=String(i+1);
-      film.appendChild(v); wrap.appendChild(ambient); wrap.appendChild(film);
-      layers.appendChild(wrap);
-      const l={wrap,ambient,actx:ambient.getContext("2d"),video:v,index:i,disposed:false,frame:false};
-      allLayers.push(l);
-      ["loadedmetadata","loadeddata","canplay","canplaythrough"].forEach(ev=>v.addEventListener(ev,()=>{
-        if(!l.disposed && v.paused)tryPlay(l);
-      }));
-      v.addEventListener("pause",()=>{
-        if(active&&!l.disposed&&!document.hidden)setTimeout(()=>{if(!l.disposed&&v.paused)tryPlay(l);},100);
+    function stopAudio() {
+      [...mainVoices, ...tapVoices].forEach(v => {
+        v.src.onended = null;
+        try { v.src.stop(); } catch (e) {}
+        v.entry.cut = true;
+        v.finish();
       });
-      v.src="video/magicalbakery/s"+(i+1)+".mp4?v="+VERSION;
-      v.load();
-      tryPlay(l);
-      return l;
+      mainVoices.clear();
+      tapVoices = [];
     }
-    function showScene(i,g){
-      const my=++visual;
-      // Keep the last fully visible scene underneath until the new video is moving.
-      allLayers.slice().forEach(l=>{if(l!==displayed)release(l);});
-      const prev=displayed;
-      const l=makeLayer(i);
-      l.wrap.style.zIndex="3";
-      if(prev)prev.wrap.style.zIndex="2";
-      return new Promise((resolve,reject)=>{
-        let done=false;
-        const v=l.video;
-        function poll(){
-          if(done)return;
-          if(!alive(g)||my!==visual||l.disposed){done=true;reject(CANCEL);return;}
-          if(v.readyState>=3 && !v.paused && v.currentTime>0 && v.videoWidth>0){
-            done=true;
-            l.frame=true;
-            v.classList.add("is-ready");
-            drawAmbient(l);
-            void l.wrap.offsetWidth;
-            l.wrap.classList.add("is-visible");
-            displayed=l;
-            setTimeout(()=>{
-              if(prev && prev!==displayed)release(prev);
-            },600);
-            if(i<11){
-              // Warm the browser cache for the next clip without creating another decoder.
-              const next="video/magicalbakery/s"+(i+2)+".mp4?v="+VERSION;
-              preload(next);
-            }
-            resolve();
-            return;
-          }
-          setTimeout(poll,50);
+
+    function wait(ms, gen) {
+      return new Promise(resolve => {
+        let remaining = ms, prev = performance.now();
+        function tick() {
+          if (!active || gen !== generation) { resolve(false); return; }
+          const now = performance.now();
+          if (!userPaused && (!video.paused || ended)) remaining -= now - prev;
+          prev = now;
+          if (remaining <= 0) resolve(true);
+          else setTimeout(tick, Math.min(40, Math.max(10, remaining)));
         }
-        poll();
+        setTimeout(tick, Math.min(40, ms));
       });
     }
-    const preloaded=new Set();
-    function preload(url){
-      if(preloaded.has(url))return;
-      preloaded.add(url);
-      // Only a lightweight image prefetch; video itself loads when the scene starts.
-      const im=new Image();
-      im.src=url.replace(".mp4",".jpg");
+
+    function chapterAt(t) {
+      return Math.max(0, Math.min(11, Math.floor((t + .0001) / STEP)));
     }
 
-    function resize(){
+    async function runChapter(i) {
+      const gen = generation;
+      busy = true;
+      pending = -1;
+      try {
+        const speaking = playBuffer("narration", i, opts.voice(VOICE_KEYS[i]), .92);
+        caption.textContent = opts.scenes[i].narration;
+        caption.classList.add("is-visible");
+        await speaking;
+        if (!active || gen !== generation) return;
+        caption.classList.remove("is-visible");
+        if (!await wait(250, gen)) return;
+        while (active && gen === generation && tapVoices.some(v => !v.done && v.entry.chapter !== i)) {
+          if (!await wait(40, gen)) return;
+        }
+        if (!active || gen !== generation) return;
+        pill.classList.add("is-singing");
+        await playBuffer("note", i, opts.note(NOTES[i]), .82);
+        if (!active || gen !== generation) return;
+        pill.classList.remove("is-singing");
+        if (!await wait(250, gen)) return;
+      } finally {
+        if (gen === generation) {
+          busy = false;
+          if (active) {
+            if (audioQueue.length) {
+              const next = audioQueue.shift();
+              pending = audioQueue.length ? audioQueue[audioQueue.length-1] : -1;
+              runChapter(next);
+            } else if (ended) showEnd();
+          }
+        }
+      }
+    }
+
+    function showEnd() {
+      if (!active || !ended) return;
+      end.hidden = false;
+      caption.classList.remove("is-visible");
+      pauseBtn.textContent = "▶";
+      pauseBtn.setAttribute("aria-label", "Watch episode again");
+    }
+
+    function sync() {
+      if (!active) return;
+      const t = video.currentTime || 0;
+      const i = chapterAt(t);
+      if (i !== chapter) {
+        chapter = i;
+        pillNote.textContent = LABELS[i];
+        pillTitle.textContent = titles[i];
+        pill.style.setProperty("--mb-color", COLORS[i]);
+        if (startedAudio) {
+          if (busy) { audioQueue.push(i); pending = i; }
+          else runChapter(i);
+        }
+      }
+      if (!startedAudio && !video.paused && video.readyState >= 2 && t > 0) {
+        startedAudio = true;
+        runChapter(i);
+      }
+      const d = video.duration || (12 * 154 / 24 - 11 * 12 / 24);
+      const pct = Math.max(0, Math.min(100, t / d * 100));
+      fill.style.transform = "scaleX(" + (pct / 100) + ")";
+      progress.setAttribute("aria-valuenow", String(Math.round(pct)));
+    }
+
+    function reveal() {
+      if (active && video.readyState >= 2 && !video.paused && video.currentTime > 0) {
+        video.classList.add("is-video-ready");
+        stage.classList.add("is-video-ready");
+      }
+    }
+
+    function tryPlay(force) {
+      if (!active || userPaused || ended || video.ended) return;
+      video.muted = true;
+      video.defaultMuted = true;
+      if (!video.paused && !force) return;
+      const now = performance.now();
+      if (!force && now - lastPlay < 350) return;
+      lastPlay = now;
+      try {
+        const p = video.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* retry on next event */ }
+    }
+
+    ["loadedmetadata","loadeddata","canplay","canplaythrough"].forEach(ev => {
+      video.addEventListener(ev, () => { tryPlay(false); reveal(); });
+    });
+    ["playing","timeupdate"].forEach(ev => video.addEventListener(ev, () => { reveal(); sync(); }));
+    video.addEventListener("pause", () => {
+      if (active && !userPaused && !ended && !video.ended) setTimeout(() => tryPlay(false), 80);
+    });
+    video.addEventListener("ended", () => {
+      if (!active) return;
+      ended = true;
+      fill.style.transform = "scaleX(1)";
+      progress.setAttribute("aria-valuenow", "100");
+      if (!busy && pending < 0) showEnd();
+    });
+/* PART2 */
+
+    function resize() {
+      const r = root.getBoundingClientRect();
+      width = Math.max(1, r.width || window.innerWidth);
+      height = Math.max(1, r.height || window.innerHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function starPath(c, x, y, r, points, inner) {
+      c.beginPath();
+      for (let j = 0; j < points * 2; j++) {
+        const a = -Math.PI / 2 + j * Math.PI / points;
+        const rr = j % 2 ? r * inner : r;
+        c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      c.closePath();
+    }
+    function heartPath(c, r) {
+      c.beginPath();
+      c.moveTo(0, r * .85);
+      c.bezierCurveTo(-r * 1.5, -r * .1, -r * .65, -r * 1.25, 0, -r * .45);
+      c.bezierCurveTo(r * .65, -r * 1.25, r * 1.5, -r * .1, 0, r * .85);
+      c.closePath();
+    }
+
+    function burst(x, y, i, type) {
+      const scale = Math.max(.85, Math.min(1.25, Math.min(width, 600) / 390));
+      rings.push({x, y, age:0, life:.75, color:COLORS[i], max:125 * scale});
+      rings.push({x, y, age:-.08, life:.85, color:"#fff4bd", max:82 * scale});
+      badges.push({x:Math.max(38, Math.min(width - 38, x)), y:Math.max(85, Math.min(height - 100, y)), age:0, life:1.25, label:LABELS[i], color:COLORS[i], tilt:rand(-.18,.18)});
+      rings.push({x, y, age:0, life:1.05, color:pick(["#ff9ec7","#fff3df","#b9f0dc","#d8b8ff"]), max:78 * scale, frosting:true});
+      const count = type === "sprinkles" ? 54 : 42;
+      for (let j = 0; j < count; j++) {
+        const a = (j / count) * Math.PI * 2 + rand(-.12,.12);
+        const speed = rand(100, 390) * scale;
+        let shape = "spark", color = RAINBOW[j % RAINBOW.length];
+        let vx = Math.cos(a) * speed, vy = Math.sin(a) * speed;
+        let gravity = 260, size = rand(4, 9) * scale, life = rand(.75, 1.45);
+        if (type === "fireworks") {
+          shape = j % 5 === 0 ? "star" : "spark";
+        } else if (type === "stars") {
+          shape = "star"; color = pick(["#fff3a6","#ffd84d","#fffbe6","#ffbf36"]);
+          size = rand(5, 13) * scale; gravity = 180;
+        } else if (type === "bubbles") {
+          shape = "bubble"; size = rand(7, 20) * scale;
+          vx *= .48; vy = vy * .48 - 100; gravity = -65; life = rand(.8, 1.5);
+        } else if (type === "confetti") {
+          shape = "confetti"; size = rand(4, 8) * scale;
+          vy = -Math.abs(vy) * .85 - 100; gravity = 520; life = rand(1, 1.7);
+        } else if (type === "hearts") {
+          shape = j % 3 === 0 ? "note" : "heart";
+          color = shape === "note" ? pick(["#fff5b8","#ffffff","#a8f0ff"]) : pick(["#ff5f91","#ff85b3","#ffb0d0","#f56cff"]);
+          size = rand(8, 17) * scale; vx *= .55; vy = -Math.abs(vy) * .55 - 70; gravity = -35;
+        }
+        if (type === "sprinkles") {
+          shape = j % 7 === 0 ? "star" : "confetti";
+          size = rand(3.5, 6.5) * scale;
+        } else if (type === "frosting") {
+          shape = j % 3 === 0 ? "confetti" : "drop";
+          color = pick(["#ff8fc0","#fff4dc","#a9efd5","#cbb5ff","#ffd6e8"]);
+          size = rand(5, 12) * scale;
+        } else if (type === "berries") {
+          shape = j % 3 === 0 ? "berry" : j % 3 === 1 ? "confetti" : "star";
+          size = shape === "berry" ? rand(9, 16) * scale : size;
+          vy = -Math.abs(vy) * .8 - 100; gravity = 420;
+        } else if (type === "toss") {
+          shape = j % 4 === 0 ? "berry" : j % 4 === 1 ? "star" : "confetti";
+          if (shape === "berry") size = rand(8, 13) * scale;
+        }
+        if (shape === "spark") { shape = "confetti"; size = rand(3.5, 6) * scale; }
+        particles.push({x,y,vx,vy,gravity,size,color,shape,berry:j%3,age:0,life,rot:rand(0,6.28),vr:rand(-8,8),phase:rand(0,6.28)});
+      }
+      if (type === "toss" || type === "berries") {
+        for (let j=0;j<3;j++) {
+          particles.push({x:x+(j-1)*35,y:Math.min(height-30,y+150),vx:(j-1)*-20,vy:-390-j*25,gravity:520,size:22*scale,color:"#f43d50",shape:"berry",berry:j,age:0,life:1.35,rot:rand(-.4,.4),vr:rand(-3,3),phase:0});
+        }
+      }
+      if (particles.length > 650) particles.splice(0, particles.length - 650);
+      if (badges.length > 10) badges.shift();
+      if (rings.length > 24) rings.splice(0, rings.length - 24);
+      const fr = flash.getBoundingClientRect();
+      const rr = root.getBoundingClientRect();
+      flash.style.setProperty("--fx", (x + rr.left - fr.left) + "px");
+      flash.style.setProperty("--fy", (y + rr.top - fr.top) + "px");
+      flash.style.setProperty("--mb-color", COLORS[i]);
+      if (flash.animate) flash.animate([{opacity:.85},{opacity:0}], {duration:450,easing:"ease-out"});
+    }
+
+    function draw(now) {
+      if (!active) return;
+      const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 1 / 60;
+      lastFrame = now;
+      ctx.clearRect(0, 0, width, height);
+      rings = rings.filter(r => (r.age += dt) < r.life);
+      particles = particles.filter(p => (p.age += dt) < p.life);
+      badges = badges.filter(b => (b.age += dt) < b.life);
+
+      for (const r of rings) {
+        if (r.age < 0) continue;
+        if (r.frosting) {
+          const k=r.age/r.life;
+          ctx.save();ctx.globalAlpha=Math.max(0,1-k);
+          ctx.translate(r.x,r.y);ctx.rotate(k*1.8);
+          const grow=Math.min(1,.25+k*3);
+          ctx.beginPath();
+          for(let j=0;j<=70;j++){
+            const t=j/70, a=t*Math.PI*4.5, rad=(5+t*r.max)*grow;
+            const px=Math.cos(a)*rad, py=Math.sin(a)*rad*.78;
+            if(j===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+          }
+          ctx.lineCap="round";ctx.lineJoin="round";
+          ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=15;ctx.stroke();
+          ctx.strokeStyle=r.color;ctx.lineWidth=11;ctx.stroke();
+          ctx.strokeStyle="rgba(255,255,255,.8)";ctx.lineWidth=3;ctx.stroke();
+          ctx.restore();continue;
+        }
+        const k = r.age / r.life, e = 1 - Math.pow(1 - k, 3);
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * .9;
+        ctx.strokeStyle = r.color;
+        ctx.shadowColor = r.color;
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 1 + 9 * (1 - k);
+        ctx.beginPath(); ctx.arc(r.x, r.y, 8 + r.max * e, 0, Math.PI * 2); ctx.stroke();
+        if (k < .3) {
+          const g = ctx.createRadialGradient(r.x,r.y,0,r.x,r.y,65);
+          g.addColorStop(0,"rgba(255,255,255,.85)");
+          g.addColorStop(.35,"rgba(255,240,180,.4)");
+          g.addColorStop(1,"rgba(255,240,180,0)");
+          ctx.fillStyle = g; ctx.fillRect(r.x-65,r.y-65,130,130);
+        }
+        ctx.restore();
+      }
+
+      for (const p of particles) {
+        const drag = Math.pow(p.shape === "confetti" ? .12 : .08, dt);
+        p.vx *= drag; p.vy = p.vy * drag + p.gravity * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        const k = p.age / p.life;
+        ctx.save();
+        ctx.globalAlpha = k < .65 ? 1 : Math.max(0, (1-k)/.35);
+        ctx.translate(p.x,p.y);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = p.shape === "confetti" ? 3 : 12;
+        if (p.shape === "spark") {
+          ctx.rotate(Math.atan2(p.vy,p.vx));
+          ctx.strokeStyle = p.color; ctx.lineCap = "round"; ctx.lineWidth = Math.max(2,p.size*.55);
+          ctx.beginPath(); ctx.moveTo(-p.size*1.8,0); ctx.lineTo(p.size*.5,0); ctx.stroke();
+          ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(0,0,p.size*.25,0,Math.PI*2); ctx.fill();
+        } else if (p.shape === "star") {
+          ctx.rotate(p.rot);
+          starPath(ctx,0,0,p.size*(.85+.15*Math.sin(p.age*18+p.phase)),5,.45);
+          ctx.fill(); ctx.shadowBlur=0; ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.lineWidth=1; ctx.stroke();
+        } else if (p.shape === "bubble") {
+          const pop = k > .88;
+          const r = p.size * (pop ? 1 + (k-.88)*5 : 1);
+          const g = ctx.createRadialGradient(-r*.35,-r*.35,r*.1,0,0,r);
+          g.addColorStop(0,"rgba(255,255,255,.8)");
+          g.addColorStop(.25,"rgba(180,240,255,.12)");
+          g.addColorStop(.75,"rgba(220,150,255,.18)");
+          g.addColorStop(1,"rgba(120,230,255,.8)");
+          ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+          ctx.strokeStyle="rgba(255,255,255,.9)"; ctx.lineWidth=1.5; ctx.stroke();
+          ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(-r*.35,-r*.4,r*.23,r*.13,-.6,0,Math.PI*2); ctx.fill();
+        } else if (p.shape === "confetti") {
+          ctx.rotate(p.rot); ctx.scale(1,Math.cos(p.age*12+p.phase));
+          ctx.fillRect(-p.size,-p.size*.45,p.size*2,p.size*.9);
+        } else if (p.shape === "heart") {
+          ctx.rotate(Math.sin(p.age*5+p.phase)*.25);
+          heartPath(ctx,p.size); ctx.fill();
+          ctx.shadowBlur=0; ctx.strokeStyle="rgba(255,255,255,.8)"; ctx.lineWidth=1.3; ctx.stroke();
+        } else if (p.shape === "drop") {
+          ctx.beginPath();ctx.arc(0,0,p.size,0,Math.PI*2);ctx.fill();
+          ctx.shadowBlur=0;ctx.fillStyle="rgba(255,255,255,.8)";
+          ctx.beginPath();ctx.arc(-p.size*.3,-p.size*.3,p.size*.28,0,Math.PI*2);ctx.fill();
+        } else if (p.shape === "berry") {
+          ctx.rotate(p.rot);ctx.shadowBlur=0;
+          const z=p.size;
+          if(p.berry===1){
+            ctx.fillStyle="#5966dc";ctx.beginPath();ctx.arc(0,0,z*.8,0,Math.PI*2);ctx.fill();
+            ctx.fillStyle="#30327f";starPath(ctx,0,-z*.1,z*.3,5,.5);ctx.fill();
+          }else if(p.berry===2){
+            ctx.strokeStyle="#3e9d3e";ctx.lineWidth=Math.max(1.5,z*.13);
+            ctx.beginPath();ctx.moveTo(-z*.45,z*.2);ctx.quadraticCurveTo(-z*.1,-z*.8,z*.25,-z);ctx.quadraticCurveTo(z*.2,-z*.3,z*.45,z*.2);ctx.stroke();
+            ctx.fillStyle="#e52345";
+            ctx.beginPath();ctx.arc(-z*.45,z*.25,z*.52,0,Math.PI*2);ctx.arc(z*.45,z*.25,z*.52,0,Math.PI*2);ctx.fill();
+          }else{
+            ctx.fillStyle="#f23850";ctx.beginPath();ctx.moveTo(0,z);
+            ctx.bezierCurveTo(-z*1.4,0,-z*.9,-z*.9,0,-z*.55);
+            ctx.bezierCurveTo(z*.9,-z*.9,z*1.4,0,0,z);ctx.fill();
+            ctx.fillStyle="#55b94d";starPath(ctx,0,-z*.6,z*.55,5,.4);ctx.fill();
+            ctx.fillStyle="#ffe5a0";
+            for(const [sx,sy] of [[-.35,-.1],[.3,-.1],[0,.2],[-.25,.4],[.3,.35]]){ctx.fillRect(sx*z,sy*z,Math.max(1,z*.09),Math.max(1.5,z*.15));}
+          }
+          ctx.fillStyle="rgba(255,255,255,.65)";ctx.beginPath();ctx.arc(-z*.35,-z*.25,z*.13,0,Math.PI*2);ctx.fill();
+        } else if (p.shape === "note") {
+          ctx.rotate(Math.sin(p.age*4+p.phase)*.2);
+          ctx.font = "900 " + Math.round(p.size*2.2) + "px sans-serif";
+          ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("♪",0,0);
+        }
+        ctx.restore();
+      }
+
+      for (const b of badges) {
+        const k=b.age/b.life;
+        let s;
+        if (b.age < .16) s = .3 + (b.age/.16)*1.0;
+        else if (b.age < .3) s = 1.3 - ((b.age-.16)/.14)*.3;
+        else s=1;
+        const y=b.y-20-k*65;
+        ctx.save();
+        ctx.globalAlpha=k>.7 ? Math.max(0,(1-k)/.3) : 1;
+        ctx.translate(b.x,y); ctx.rotate(b.tilt); ctx.scale(s,s);
+        const r=b.label.length>1 ? 31 : 28;
+        ctx.shadowColor="rgba(255,245,190,.95)"; ctx.shadowBlur=22;
+        const g=ctx.createRadialGradient(-8,-10,2,0,0,r+4);
+        g.addColorStop(0,"#ffffff"); g.addColorStop(.18,b.color); g.addColorStop(1,b.color);
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+        ctx.shadowBlur=5; ctx.shadowColor="rgba(40,20,70,.5)";
+        ctx.lineWidth=3; ctx.strokeStyle="#fffbe8"; ctx.stroke();
+        ctx.font="900 30px Nunito, Quicksand, Avenir Next, sans-serif";
+        ctx.textAlign="center"; ctx.textBaseline="middle";
+        ctx.lineJoin="round"; ctx.lineWidth=5; ctx.strokeStyle="rgba(55,30,90,.85)";
+        ctx.strokeText(b.label,0,2); ctx.fillStyle="#fff"; ctx.fillText(b.label,0,2);
+        ctx.restore();
+      }
+
+      if (window.innerWidth > window.innerHeight && now-lastAmbient>120 && video.readyState>=2) {
+        lastAmbient=now;
+        try { actx.drawImage(video,0,0,ambient.width,ambient.height); ambient.style.opacity="1"; } catch(e) {}
+      }
+      sync();
+      raf=requestAnimationFrame(draw);
+    }
+
+    function tap(x,y) {
+      if (!active) return;
       const r=root.getBoundingClientRect();
-      width=Math.max(1,r.width||innerWidth); height=Math.max(1,r.height||innerHeight);
-      dpr=Math.min(window.devicePixelRatio||1,2);
-      canvas.width=Math.round(width*dpr); canvas.height=Math.round(height*dpr);
-      ctx.setTransform(dpr,0,0,dpr,0,0);
-      positionLanded();
-    }
-    function target(i=idx){
-      const s=scenes[i];
-      let fw=width, fh=height, left=0, top=0;
-      const aspect=9/16;
-      if(width>height){
-        fw=height*aspect; left=(width-fw)/2;
-      }else if(width/height>aspect){
-        fh=width/aspect; top=(height-fh)/2;
-      }else{
-        fw=height*aspect; left=(width-fw)/2;
-      }
-      return {x:left+fw*(s.x||.7),y:top+fh*(s.y||.34)};
-    }
-    function positionLanded(){
-      if(!landed.hidden){
-        const t=target();
-        landed.style.left=t.x+"px"; landed.style.top=t.y+"px";
-      }
-    }
-    function burst(x,y,count=28){
-      for(let j=0;j<count;j++){
-        const a=Math.random()*Math.PI*2, sp=90+Math.random()*230;
-        particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-100,age:0,life:.7+Math.random()*.7,
-          color:SPRINKLES[j%SPRINKLES.length],rot:Math.random()*6,size:4+Math.random()*5});
-      }
-    }
-    function drawAmbient(l){
-      if(!l||l.disposed||l.video.readyState<2||width<=height)return;
-      try{l.actx.drawImage(l.video,0,0,96,170);}catch(e){}
-    }
-    let last=performance.now();
-    function tick(now){
-      if(!active)return;
-      const dt=Math.min(.05,Math.max(0,(now-last)/1000)); last=now;
-      ctx.clearRect(0,0,width,height);
-      flights=flights.filter(f=>{
-        const t=Math.min(1,(now-f.start)/f.duration);
-        const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-        const dest=target(f.i);
-        const x=f.x+(dest.x-f.x)*e;
-        const y=f.y+(dest.y-f.y)*e-Math.sin(Math.PI*t)*Math.min(130,height*.16);
-        f.el.style.left=x+"px"; f.el.style.top=y+"px";
-        f.el.style.transform="translate(-50%,-50%) rotate("+(360*e)+"deg) scale("+(1-.3*e)+")";
-        if(Math.random()<.8)particles.push({x,y,vx:(Math.random()-.5)*40,vy:30,age:0,life:.45,color:SPRINKLES[Math.floor(Math.random()*SPRINKLES.length)],rot:0,size:4});
-        if(t>=1){f.el.remove();f.resolve();return false;}
-        return true;
-      });
-      particles=particles.filter(p=>{
-        p.age+=dt;
-        if(p.age>=p.life)return false;
-        p.vy+=330*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.rot+=dt*5;
-        ctx.save();ctx.globalAlpha=Math.max(0,1-p.age/p.life);
-        ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.color;
-        ctx.beginPath();
-        if(ctx.roundRect)ctx.roundRect(-p.size/2,-p.size,p.size,p.size*2,p.size/2);
-        else ctx.rect(-p.size/2,-p.size,p.size,p.size*2);
-        ctx.fill();ctx.restore();return true;
-      });
-      if(++ambientTick%3===0)allLayers.forEach(l=>{if(l.frame)drawAmbient(l);});
-      raf=requestAnimationFrame(tick);
+      const i=chapterAt(video.currentTime||0);
+      const type=EFFECTS[taps % EFFECTS.length];
+      taps++;
+      burst(x-r.left,y-r.top,i,type);
+      tryPlay(false);
+      if (userPaused) return;
+      const live=tapVoices.filter(v=>!v.done && !v.entry.cut);
+      while(live.length>=3) fade(live.shift(),.08);
+      const narrating=[...mainVoices].some(v=>v.entry.kind==="narration");
+      playBuffer("tap",i,opts.note(NOTES[i]),narrating ? .24 : .43);
     }
 
-    function clearTransient(){
-      clearTimeout(pendingTap);pendingTap=0;
-      flights.forEach(f=>f.el.remove());flights=[];
-      if(drag&&drag.el){drag.el.classList.remove("is-dragging");drag.el.style.transform="";}
-      drag=null;queued=null;
-      choices.hidden=true;landed.hidden=true;
-      choiceEls.forEach(el=>{el.classList.remove("is-dragging");el.style.transform="";el.style.visibility="";});
+    root.addEventListener("pointerdown", e => {
+      if (!active) return;
+      if (e.target.closest && e.target.closest("button")) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      tap(e.clientX,e.clientY);
+    });
+    root.addEventListener("contextmenu",e=>e.preventDefault());
+
+    function setPaused(p) {
+      if (!active || ended) return;
+      userPaused=p;
+      const ac=opts.context();
+      if(p) {
+        video.pause();
+        if(ac && ac.state==="running") ac.suspend().catch(()=>{});
+      } else {
+        if(ac) ac.resume().catch(()=>{});
+        tryPlay(true);
+      }
+      pauseBtn.textContent=p ? "▶" : "Ⅱ";
+      pauseBtn.setAttribute("aria-label",p ? "Play episode" : "Pause episode");
+      stage.classList.toggle("is-paused",p);
+    }
+
+    function skip() {
+      if(!active || ended) return;
+      const i=chapterAt(video.currentTime||0);
+      if(i>=11) return;
+      generation++;
+      stopAudio();
+      busy=false; pending=-1; audioQueue=[]; startedAudio=false;
       caption.classList.remove("is-visible");
       pill.classList.remove("is-singing");
-      particles=[];
-    }
-    function begin(){
-      gen++;
-      stopAudio();
-      clearTransient();
-      end.hidden=true;
-      return gen;
-    }
-    function run(p){
-      p.catch(err=>{if(err!==CANCEL)console.error(err);});
-    }
-    function choiceNames(i){
-      const a=scenes[i].topping;
-      const order=["strawberry","blueberry","cherry","banana","raspberry"];
-      const b=order[(order.indexOf(a)+1+i%4)%order.length];
-      return [a,b===a?order[(order.indexOf(a)+1)%order.length]:b];
-    }
-    function center(el){
-      const r=el.getBoundingClientRect(), s=root.getBoundingClientRect();
-      return {x:r.left-s.left+r.width/2,y:r.top-s.top+r.height/2};
+      chapter=-1;
+      video.currentTime=(i+1)*STEP+.02;
+      if(!userPaused) tryPlay(true);
     }
 
-    async function enter(i){
-      const g=begin();
-      idx=i;phase="loading";selected=null;
-      setHeader(i);
-      await showScene(i,g);check(g);
-      phase="intro";
-      await say("s"+(i+1)+"_intro",scenes[i].intro,g);
-      check(g);
-      await note(i,g);check(g);
-      phase="prompt";
-      const names=choiceNames(i);
-      choiceEls.forEach((el,j)=>{
-        el.innerHTML='<span class="mb-fruit">'+fruitSVG(names[j])+'</span><span class="mb-arrow" aria-hidden="true">↑</span>';
-        el.dataset.fruit=names[j];
-        el.setAttribute("aria-label","Toss "+names[j]+" to Blue's friend");
-      });
-      choices.hidden=false;
-      await say("s"+(i+1)+"_prompt",scenes[i].prompt,g);check(g);
-      phase="waiting";
-      if(queued){const item=queued;queued=null;run(deliver(item));return;}
-      // Gentle reminder if the toddler needs an invitation; never advance without them.
-      let idle=0;
-      while(alive(g)&&phase==="waiting"){
-        await wait(500,g);
-        if(phase!=="waiting")return;
-        if(drag){idle=0;continue;}
-        idle+=500;
-        if(idle>=12000){
-          idle=0;
-          phase="prompt";
-          await say("nudge","Toss a fruity topping up to Blue's friend!",g);
-          check(g);
-          phase="waiting";
-          if(queued){const item=queued;queued=null;run(deliver(item));return;}
-        }
-      }
-    }
-
-    async function deliver(item){
-      if(!active)return;
-      if(phase==="prompt"){if(!queued)queued=item;return;}
-      if(phase!=="waiting")return;
-      const g=gen,i=idx;
-      phase="payoff";
-      selected=item.fruit;
-      // Stop any idle reminder only if none is playing; reminders and waiting share sequencing below.
-      choices.hidden=true;
-      const el=document.createElement("div");
-      el.className="mb-flying";el.innerHTML=fruitSVG(item.fruit);
-      el.style.left=item.x+"px";el.style.top=item.y+"px";
-      stage.appendChild(el);
-      await new Promise(resolve=>{
-        flights.push({el,x:item.x,y:item.y,i,start:performance.now(),duration:750,resolve});
-      });
-      check(g);
-      const t=target(i);
-      landed.innerHTML=fruitSVG(item.fruit);
-      landed.hidden=false;positionLanded();
-      burst(t.x,t.y,38);
-      delivered[i]=item.fruit;updateTray();
-      await note(i,g);check(g);
-      await say("s"+(i+1)+"_joy","This is "+LABELS[i]+"!",g);check(g);
-      await wait(450,g);check(g);
-      if(i<11)run(enter(i+1)); else run(finale());
-    }
-
-    async function finale(){
-      const g=begin();
-      idx=11;phase="finale";
-      setHeader(11);
-      if(!displayed || displayed.index!==11 || allLayers.some(l=>l!==displayed)){
-        await showScene(11,g);check(g);
-      }
-      await say("finale","Wonderful! Let's hear all our bakery notes!",g);check(g);
-      for(let i=0;i<12;i++){
-        check(g);
-        const f=delivered[i]||scenes[i].topping;
-        const t=target(11);
-        landed.innerHTML=fruitSVG(f);landed.hidden=false;positionLanded();
-        landed.classList.remove("is-pop");void landed.offsetWidth;landed.classList.add("is-pop");
-        burst(width*(.25+Math.random()*.5),height*(.2+Math.random()*.35),16);
-        await note(i,g);
-      }
-      check(g);
-      await say("again","What a delicious bakery party! Tap to bake with Blue again!",g);check(g);
-      showEnd();
-    }
-    function showEnd(){
-      phase="ended";endAt=performance.now();
-      choices.hidden=true;landed.hidden=true;caption.classList.remove("is-visible");
-      end.hidden=false;
-    }
-    function skipAhead(x,y){
-      if(!active||phase==="ended")return;
-      if(typeof x==="number")burst(x,y,12);
-      if(phase==="finale"){
-        begin();
-        if(!displayed||displayed.index!==11){
-          const g=gen;
-          run(showScene(11,g).then(()=>{if(alive(g))showEnd();}));
-        }else{
-          allLayers.slice().forEach(l=>{if(l!==displayed)release(l);});
-          showEnd();
-        }
-      }else if(idx<11)run(enter(idx+1));
-      else run(finale());
-    }
-
-    function point(e){
-      const r=root.getBoundingClientRect();
-      return {x:e.clientX-r.left,y:e.clientY-r.top};
-    }
-    function itemFrom(choice,p){
-      const j=choice==null?0:choice;
-      const names=choiceNames(idx);
-      const c=choiceEls[j];
-      const origin=!choices.hidden?center(c):(p||{x:width/2,y:height*.8});
-      return {fruit:names[j],x:origin.x,y:origin.y};
-    }
-    stage.addEventListener("pointerdown",e=>{
-      if(!active||e.isPrimary===false)return;
-      if(e.target.closest(".mb-skip,.mb-replay,.cards-exit"))return;
-      if(e.pointerType==="mouse"&&e.button!==0)return;
-      const p=point(e);
-      const c=e.target.closest(".mb-choice");
-      drag={id:e.pointerId,x:p.x,y:p.y,startX:p.x,startY:p.y,el:c,moved:false,
-        choice:c?Number(c.dataset.choice):null};
-      try{stage.setPointerCapture(e.pointerId);}catch(err){}
-      if(displayed&&displayed.video.paused)tryPlay(displayed);
-    });
-    stage.addEventListener("pointermove",e=>{
-      if(!active||!drag||e.pointerId!==drag.id)return;
-      const p=point(e);drag.x=p.x;drag.y=p.y;
-      const dx=p.x-drag.startX,dy=p.y-drag.startY;
-      if(Math.hypot(dx,dy)>14)drag.moved=true;
-      if(drag.moved&&drag.el&&(phase==="waiting"||phase==="prompt")){
-        drag.el.classList.add("is-dragging");
-        drag.el.style.transform="translate("+dx+"px,"+dy+"px) scale(1.12)";
-        if(particles.length<160)particles.push({x:p.x,y:p.y,vx:0,vy:40,age:0,life:.5,color:SPRINKLES[Math.floor(Math.random()*SPRINKLES.length)],rot:0,size:4});
-      }
-    });
-    stage.addEventListener("pointerup",e=>{
-      if(!active||!drag||e.pointerId!==drag.id)return;
-      const d=drag;drag=null;
-      const p=point(e);
-      if(d.el){d.el.classList.remove("is-dragging");d.el.style.transform="";}
-      if(d.moved){
-        lastTap=null;clearTimeout(pendingTap);pendingTap=0;
-        if(phase==="waiting"||phase==="prompt"){
-          const upward=d.startY-p.y;
-          if(d.el || upward>30){
-            const item=itemFrom(d.choice,p);
-            item.x=p.x;item.y=p.y;
-            run(deliver(item));
-          }
-        }
-        return;
-      }
-      const now=performance.now();
-      if(lastTap && now-lastTap.time<=340 && Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<65){
-        clearTimeout(pendingTap);pendingTap=0;lastTap=null;
-        skipAhead(p.x,p.y);
-        return;
-      }
-      lastTap={time:now,x:p.x,y:p.y};
-      const g=gen;
-      const item=itemFrom(d.choice,p);
-      pendingTap=setTimeout(()=>{
-        pendingTap=0;
-        if(!alive(g))return;
-        if(phase==="waiting"||phase==="prompt")run(deliver(item));
-        else if(phase!=="ended")burst(p.x,p.y,10);
-      },340);
-    });
-    function cancelDrag(e){
-      if(!drag||(e&&e.pointerId!==drag.id))return;
-      if(drag.el){drag.el.classList.remove("is-dragging");drag.el.style.transform="";}
-      drag=null;
-    }
-    stage.addEventListener("pointercancel",cancelDrag);
-    stage.addEventListener("touchmove",e=>{if(e.cancelable)e.preventDefault();},{passive:false});
-    stage.addEventListener("dblclick",e=>e.preventDefault());
-    stage.addEventListener("contextmenu",e=>e.preventDefault());
-    skipBtn.addEventListener("click",e=>{e.stopPropagation();lastTap=null;skipAhead();});
-    replay.addEventListener("click",e=>{
-      e.stopPropagation();
-      if(!active||phase!=="ended"||performance.now()-endAt<500)return;
-      start();
-    });
-
-    function start(){
-      stop();
-      active=true;delivered=[];log=[];lastTap=null;
-      updateTray();resize();
-      last=performance.now();
-      raf=requestAnimationFrame(tick);
-      watchdog=setInterval(()=>{
-        if(!active)return;
-        allLayers.forEach(l=>{if(!l.disposed&&l.video.paused&&!document.hidden)tryPlay(l);});
-      },500);
-      run(enter(0));
-    }
-    function stop(){
-      active=false;gen++;visual++;
-      stopAudio();clearTransient();
-      cancelAnimationFrame(raf);clearInterval(watchdog);
-      allLayers.slice().forEach(release);
-      displayed=null;phase="idle";lastTap=null;
+    function resetVisuals() {
+      particles=[]; rings=[]; badges=[];
       ctx.clearRect(0,0,width,height);
     }
-    function onKey(key){
-      if(!active)return;
-      if(key==="ArrowRight")skipAhead();
-      else if(key===" "){
-        if(phase==="waiting"||phase==="prompt")run(deliver(itemFrom(0)));
-        else if(phase==="ended")start();
+
+    function start() {
+      generation++;
+      stopAudio();
+      active=true; userPaused=false; ended=false;
+      busy=false; pending=-1; audioQueue=[]; startedAudio=false;
+      taps=0; log=[];
+      end.hidden=true;
+      caption.classList.remove("is-visible");
+      pill.classList.remove("is-singing");
+      pauseBtn.textContent="Ⅱ";
+      pauseBtn.setAttribute("aria-label","Pause episode");
+      stage.classList.remove("is-paused");
+      audio();
+      resize(); resetVisuals();
+      if(!video.getAttribute("src")) {
+        poster.src=posterUrl; video.poster=posterUrl; ambientImg.src=posterUrl;
+        video.src=videoUrl;
+        video.load();
+      } else {
+        try { video.currentTime=0; } catch(e) {}
       }
+      chapter=0;
+      pillNote.textContent=LABELS[0]; pillTitle.textContent=titles[0];
+      pill.style.setProperty("--mb-color",COLORS[0]);
+      tryPlay(true);
+      cancelAnimationFrame(raf); clearInterval(poll);
+      lastFrame=0; raf=requestAnimationFrame(draw);
+      poll=setInterval(()=>{
+        if(!active) return;
+        if(!userPaused && !ended && video.paused) tryPlay(false);
+        reveal(); sync();
+      },250);
     }
-    window.addEventListener("resize",()=>{if(active)resize();});
-    document.addEventListener("visibilitychange",()=>{if(active&&!document.hidden)allLayers.forEach(tryPlay);});
+
+    function stop() {
+      active=false; generation++;
+      stopAudio();
+      busy=false; pending=-1; audioQueue=[];
+      video.pause();
+      cancelAnimationFrame(raf); clearInterval(poll);
+      const ac=opts.context();
+      if(userPaused && ac) ac.resume().catch(()=>{});
+      userPaused=false;
+      resetVisuals();
+      end.hidden=true;
+    }
+
+    pauseBtn.addEventListener("click",e=>{
+      e.stopPropagation();
+      if(ended) start(); else setPaused(!userPaused);
+    });
+    skipBtn.addEventListener("click",e=>{e.stopPropagation();skip();});
+    replay.addEventListener("click",e=>{e.stopPropagation();start();});
+    document.addEventListener("visibilitychange",()=>{
+      if(active && !document.hidden) tryPlay(false);
+    });
+    window.addEventListener("resize",()=>{if(active) resize();});
+
     return {
-      start,stop,resize,onKey,skipAhead,
-      state:()=>({active,scene:idx,phase,delivered:delivered.slice(),selected,
-        video:displayed?{scene:displayed.index,readyState:displayed.video.readyState,currentTime:displayed.video.currentTime,paused:displayed.video.paused,src:displayed.video.currentSrc}:null}),
-      log:()=>log.map(x=>({...x}))
+      start,stop,resize,skip,
+      onKey(key) {
+        if(key===" ") setPaused(!userPaused);
+        else if(key==="ArrowRight") skip();
+      },
+      state() {
+        return {active,userPaused,ended,chapter,note:LABELS[chapterAt(video.currentTime||0)],time:video.currentTime,duration:video.duration,paused:video.paused,ready:video.classList.contains("is-video-ready"),taps,particles:particles.length,busy,pending,log:log.map(x=>({...x}))};
+      }
     };
   }
-  window.MagicalBakery={create,NOTES,VOICE_KEYS};
+  window.MagicalBakery={create,VOICE_KEYS,NOTES};
 })();
