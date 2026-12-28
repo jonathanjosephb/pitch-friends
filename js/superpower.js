@@ -1,0 +1,607 @@
+/* Mode 52: Blue's Perfect Pitch Superpower — one continuous interactive animated superhero movie. */
+(function () {
+  "use strict";
+  const VERSION = "v9q";
+  const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
+  const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+  const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
+  const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
+  const STARTS = [0.0, 9.833333, 18.708333, 27.25, 36.0, 43.75, 51.333333, 60.333333, 68.958333, 77.375, 86.75, 95.5];
+  const TOTAL = 106.916667;
+  const VOICE_KEYS = NOTES.map((_, i) => "movie" + (i + 1));
+  const EFFECTS = ["waves","stardust","notes","comic","badges"];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  function create(root, opts) {
+    const posterUrl = "video/superpower/poster.jpg?v=" + VERSION;
+    const videoUrl = "video/superpower/episode.mp4?v=" + VERSION;
+    const stage = document.createElement("div");
+    stage.className = "sp-stage";
+    stage.innerHTML =
+      '<div class="sp-ambient" aria-hidden="true"><img class="sp-ambient-img" alt=""><canvas class="sp-ambient-canvas" width="96" height="170"></canvas></div>' +
+      '<div class="sp-film"><img class="sp-poster" alt="" draggable="false"><video class="sp-video" autoplay muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><div class="sp-flash"></div></div>' +
+      '<canvas class="sp-fx" aria-hidden="true"></canvas>' +
+      '<div class="sp-pill" aria-live="off"><span class="sp-pill-note">C</span><span class="sp-pill-title">Super Ears Awaken!</span></div>' +
+      '<div class="sp-caption" aria-live="polite"></div>' +
+      '<div class="sp-controls"><button type="button" class="sp-pause" aria-label="Pause episode">Ⅱ</button><div class="sp-progress" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="sp-progress-fill"></div></div><button type="button" class="sp-skip" aria-label="Skip to next scene">⏭</button></div>' +
+      '<div class="sp-end" hidden><div class="sp-end-title">Super Blue! The End</div><button type="button" class="sp-replay">▶ Watch Again</button></div>';
+    root.prepend(stage);
+    const q = (s) => stage.querySelector(s);
+    const video = q(".sp-video"), poster = q(".sp-poster");
+    const canvas = q(".sp-fx"), ctx = canvas.getContext("2d");
+    const ambientImg = q(".sp-ambient-img"), ambient = q(".sp-ambient-canvas"), actx = ambient.getContext("2d");
+    const pill = q(".sp-pill"), pillNote = q(".sp-pill-note"), pillTitle = q(".sp-pill-title");
+    const caption = q(".sp-caption"), pauseBtn = q(".sp-pause"), skipBtn = q(".sp-skip");
+    const progress = q(".sp-progress"), fill = q(".sp-progress-fill");
+    const end = q(".sp-end"), replay = q(".sp-replay"), flash = q(".sp-flash");
+    const titles = opts.scenes.map(s => s.title);
+
+    video.muted = true;
+    video.defaultMuted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.loop = false;
+    video.preload = "auto";
+    ["autoplay","muted","playsinline","webkit-playsinline"].forEach(a => video.setAttribute(a, ""));
+    video.setAttribute("aria-label", "Blue's Perfect Pitch Superpower animated movie");
+
+    let active = false, userPaused = false, ended = false;
+    let audioQueue = [];
+    let generation = 0, chapter = -1, busy = false, pending = -1;
+    let raf = 0, poll = 0, lastFrame = 0, lastAmbient = 0, lastPlay = 0;
+    let width = 1, height = 1, dpr = 1;
+    let particles = [], rings = [], badges = [];
+    let taps = 0, log = [], mainVoices = new Set(), tapVoices = [];
+    let compressor = null, limiter = null, busCtx = null;
+    let startedAudio = false;
+
+    function audio() {
+      const ac = opts.context();
+      if (ac && (ac.state === "suspended" || ac.state === "interrupted") && !userPaused) {
+        const p = ac.resume(); if (p && p.catch) p.catch(() => {});
+      }
+      if (ac) compressor = opts.output();
+      return ac;
+    }
+
+    function fade(v, seconds) {
+      if (!v || v.done) return;
+      const ac = v.ac, t = ac.currentTime;
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + seconds);
+        v.entry.cut = true;
+        v.src.stop(t + seconds + .01);
+      } catch (e) { /* already stopped */ }
+    }
+
+    function playBuffer(kind, i, buffer, volume) {
+      const ac = audio();
+      if (!active || !ac || !buffer) return Promise.resolve();
+      return new Promise(resolve => {
+        const src = ac.createBufferSource();
+        const gain = ac.createGain();
+        const t = ac.currentTime;
+        src.buffer = buffer;
+        gain.gain.setValueAtTime(.0001, t);
+        gain.gain.linearRampToValueAtTime(volume, t + .012);
+        src.connect(gain);
+        gain.connect(compressor);
+        const entry = {kind, chapter:i, note:LABELS[i], id:NOTES[i], start:performance.now(), videoStart:video.currentTime, duration:buffer.duration, end:null, cut:false};
+        log.push(entry);
+        if (log.length > 300) log.shift();
+        const v = {src, gain, ac, entry, done:false, finish:null};
+        v.finish = () => {
+          if (v.done) return;
+          v.done = true;
+          entry.end = performance.now();
+          entry.videoEnd = video.currentTime;
+          mainVoices.delete(v);
+          tapVoices = tapVoices.filter(x => x !== v);
+          try { src.disconnect(); gain.disconnect(); } catch (e) {}
+          resolve();
+        };
+        src.onended = v.finish;
+        if (kind === "tap") tapVoices.push(v); else mainVoices.add(v);
+        src.start(t);
+      });
+    }
+
+    function stopAudio() {
+      [...mainVoices, ...tapVoices].forEach(v => {
+        v.src.onended = null;
+        try { v.src.stop(); } catch (e) {}
+        v.entry.cut = true;
+        v.finish();
+      });
+      mainVoices.clear();
+      tapVoices = [];
+    }
+
+    function wait(ms, gen) {
+      return new Promise(resolve => {
+        let remaining = ms, prev = performance.now();
+        function tick() {
+          if (!active || gen !== generation) { resolve(false); return; }
+          const now = performance.now();
+          if (!userPaused && (!video.paused || ended)) remaining -= now - prev;
+          prev = now;
+          if (remaining <= 0) resolve(true);
+          else setTimeout(tick, Math.min(40, Math.max(10, remaining)));
+        }
+        setTimeout(tick, Math.min(40, ms));
+      });
+    }
+
+    function chapterAt(t) {
+      let i=0;
+      while(i+1<STARTS.length && t+.0001>=STARTS[i+1]) i++;
+      return i;
+    }
+
+    async function runChapter(i) {
+      const gen = generation;
+      busy = true;
+      pending = -1;
+      try {
+        if (i > 0 && !await wait(500, gen)) return;
+        const speaking = playBuffer("narration", i, opts.voice(VOICE_KEYS[i]), .92);
+        caption.textContent = opts.scenes[i].narration;
+        caption.classList.add("is-visible");
+        await speaking;
+        if (!active || gen !== generation) return;
+        caption.classList.remove("is-visible");
+        if (!await wait(250, gen)) return;
+        while (active && gen === generation && tapVoices.some(v => !v.done && v.entry.chapter !== i)) {
+          if (!await wait(40, gen)) return;
+        }
+        if (!active || gen !== generation) return;
+        pill.classList.add("is-singing");
+        await playBuffer("note", i, opts.note(NOTES[i]), .82);
+        if (!active || gen !== generation) return;
+        pill.classList.remove("is-singing");
+        if (!await wait(250, gen)) return;
+      } finally {
+        if (gen === generation) {
+          busy = false;
+          if (active) {
+            if (audioQueue.length) {
+              const next = audioQueue.shift();
+              pending = audioQueue.length ? audioQueue[audioQueue.length-1] : -1;
+              runChapter(next);
+            } else if (ended) showEnd();
+          }
+        }
+      }
+    }
+
+    function showEnd() {
+      if (!active || !ended) return;
+      end.hidden = false;
+      caption.classList.remove("is-visible");
+      pauseBtn.textContent = "▶";
+      pauseBtn.setAttribute("aria-label", "Watch episode again");
+    }
+
+    function sync() {
+      if (!active) return;
+      const t = video.currentTime || 0;
+      const i = chapterAt(t);
+      if (i !== chapter) {
+        chapter = i;
+        pillNote.textContent = LABELS[i];
+        pillTitle.textContent = titles[i];
+        pill.style.setProperty("--sp-color", COLORS[i]);
+        if (startedAudio) {
+          if (busy) { audioQueue.push(i); pending = i; }
+          else runChapter(i);
+        }
+      }
+      if (!startedAudio && !video.paused && video.readyState >= 2 && t > 0) {
+        startedAudio = true;
+        runChapter(i);
+      }
+      const d = video.duration || TOTAL;
+      const pct = Math.max(0, Math.min(100, t / d * 100));
+      fill.style.transform = "scaleX(" + (pct / 100) + ")";
+      progress.setAttribute("aria-valuenow", String(Math.round(pct)));
+    }
+
+    function reveal() {
+      if (active && video.readyState >= 2 && !video.paused && video.currentTime > 0) {
+        video.classList.add("is-video-ready");
+        stage.classList.add("is-video-ready");
+      }
+    }
+
+    function tryPlay(force) {
+      if (!active || userPaused || ended || video.ended) return;
+      video.muted = true;
+      video.defaultMuted = true;
+      if (!video.paused && !force) return;
+      const now = performance.now();
+      if (!force && now - lastPlay < 350) return;
+      lastPlay = now;
+      try {
+        const p = video.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* retry on next event */ }
+    }
+
+    ["loadedmetadata","loadeddata","canplay","canplaythrough"].forEach(ev => {
+      video.addEventListener(ev, () => { tryPlay(false); reveal(); });
+    });
+    ["playing","timeupdate"].forEach(ev => video.addEventListener(ev, () => { reveal(); sync(); }));
+    video.addEventListener("pause", () => {
+      if (active && !userPaused && !ended && !video.ended) setTimeout(() => tryPlay(false), 80);
+    });
+    video.addEventListener("ended", () => {
+      if (!active) return;
+      ended = true;
+      fill.style.transform = "scaleX(1)";
+      progress.setAttribute("aria-valuenow", "100");
+      if (!busy && pending < 0) showEnd();
+    });
+/* PART2 */
+
+    function resize() {
+      const r = root.getBoundingClientRect();
+      width = Math.max(1, r.width || window.innerWidth);
+      height = Math.max(1, r.height || window.innerHeight);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function starPath(c, x, y, r, points, inner) {
+      c.beginPath();
+      for (let j = 0; j < points * 2; j++) {
+        const a = -Math.PI / 2 + j * Math.PI / points;
+        const rr = j % 2 ? r * inner : r;
+        c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      c.closePath();
+    }
+    function heartPath(c, r) {
+      c.beginPath();
+      c.moveTo(0, r * .85);
+      c.bezierCurveTo(-r * 1.5, -r * .1, -r * .65, -r * 1.25, 0, -r * .45);
+      c.bezierCurveTo(r * .65, -r * 1.25, r * 1.5, -r * .1, 0, r * .85);
+      c.closePath();
+    }
+
+    function burst(x, y, i, type) {
+      const scale = Math.max(.85, Math.min(1.25, Math.min(width, 600) / 390));
+      rings.push({x,y,age:0,life:.8,color:COLORS[i],max:145*scale});
+      rings.push({x,y,age:-.1,life:.85,color:"#ffe36e",max:115*scale});
+      rings.push({x,y,age:-.2,life:.9,color:"#f58cff",max:88*scale});
+      if(type==="comic") rings.push({x,y,age:0,life:.65,color:"#ffdf45",max:100*scale,comic:true});
+      const bx=Math.max(38,Math.min(width-38,x)), by=Math.max(85,Math.min(height-100,y));
+      badges.push({x:bx,y:by,age:0,life:1.25,label:LABELS[i],color:COLORS[i],tilt:rand(-.18,.18),vx:0});
+      if(type==="badges") {
+        for(const dir of [-1,1]) badges.push({x:bx,y:by,age:0,life:1.25,label:LABELS[i],color:COLORS[i],tilt:dir*.25,vx:dir*75*scale});
+      }
+      for(let j=0;j<52;j++) {
+        const a=(j/52)*Math.PI*2+rand(-.12,.12);
+        const speed=rand(110,400)*scale;
+        let shape=["star","note","spark","stardust"][j%4];
+        let color=pick(["#ffd84d","#fff3a6","#ffbf36","#f58cff","#8deaff"]);
+        let vx=Math.cos(a)*speed,vy=Math.sin(a)*speed;
+        let gravity=180,size=rand(5,11)*scale,life=rand(.8,1.5);
+        if(type==="stardust") {
+          shape=j%3===0?"star":"stardust";
+          color=pick(["#ff5fc8","#ffd84d","#b58cff","#fff3b0"]);
+          vy=-Math.abs(vy)*.7-80;gravity=-40;size=rand(3,10)*scale;
+        } else if(type==="notes") {
+          shape=j%4===0?"star":"note";color=pick(["#ffd84d","#ffe98a","#ffc928"]);
+          size=rand(9,17)*scale;vy=-Math.abs(vy)*.65-70;gravity=-30;
+        } else if(type==="comic") {
+          shape=j%3===0?"note":j%3===1?"star":"spark";
+          color=RAINBOW[j%RAINBOW.length];size=rand(5,13)*scale;
+        } else if(type==="waves") {
+          shape=j%2===0?"spark":j%4===1?"note":"stardust";
+          color=j%2===0?COLORS[i]:"#fff3a6";
+        }
+        particles.push({x,y,vx,vy,gravity,size,color,shape,age:0,life,rot:rand(0,6.28),vr:rand(-8,8),phase:rand(0,6.28)});
+      }
+      if(particles.length>650) particles.splice(0,particles.length-650);
+      if(badges.length>10) badges.splice(0,badges.length-10);
+      if(rings.length>24) rings.splice(0,rings.length-24);
+      const fr=flash.getBoundingClientRect(), rr=root.getBoundingClientRect();
+      flash.style.setProperty("--fx",(x+rr.left-fr.left)+"px");
+      flash.style.setProperty("--fy",(y+rr.top-fr.top)+"px");
+      flash.style.setProperty("--sp-color",COLORS[i]);
+      if(flash.animate) flash.animate([{opacity:.65},{opacity:0}],{duration:450,easing:"ease-out"});
+    }
+
+    function draw(now) {
+      if (!active) return;
+      const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 1 / 60;
+      lastFrame = now;
+      ctx.clearRect(0, 0, width, height);
+      rings = rings.filter(r => (r.age += dt) < r.life);
+      particles = particles.filter(p => (p.age += dt) < p.life);
+      badges = badges.filter(b => (b.age += dt) < b.life);
+
+      for (const r of rings) {
+        if (r.age < 0) continue;
+        if(r.comic) {
+          const k=r.age/r.life;
+          ctx.save();ctx.globalAlpha=(1-k)*.85;ctx.translate(r.x,r.y);ctx.rotate(k*.4);
+          starPath(ctx,0,0,r.max*(.35+.65*Math.min(1,k*4)),12,.62);
+          ctx.fillStyle="rgba(255,224,80,.55)";ctx.fill();
+          ctx.strokeStyle="#fff8cf";ctx.lineWidth=4;ctx.stroke();ctx.restore();continue;
+        }
+        const k = r.age / r.life, e = 1 - Math.pow(1 - k, 3);
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * .9;
+        ctx.strokeStyle = r.color;
+        ctx.shadowColor = r.color;
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 1 + 9 * (1 - k);
+        ctx.beginPath(); ctx.arc(r.x, r.y, 8 + r.max * e, 0, Math.PI * 2); ctx.stroke();
+        if (k < .3) {
+          const g = ctx.createRadialGradient(r.x,r.y,0,r.x,r.y,65);
+          g.addColorStop(0,"rgba(255,255,255,.85)");
+          g.addColorStop(.35,"rgba(255,240,180,.4)");
+          g.addColorStop(1,"rgba(255,240,180,0)");
+          ctx.fillStyle = g; ctx.fillRect(r.x-65,r.y-65,130,130);
+        }
+        ctx.restore();
+      }
+
+      for (const p of particles) {
+        const drag = Math.pow(p.shape === "confetti" ? .12 : .08, dt);
+        p.vx *= drag; p.vy = p.vy * drag + p.gravity * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        const k = p.age / p.life;
+        ctx.save();
+        ctx.globalAlpha = k < .65 ? 1 : Math.max(0, (1-k)/.35);
+        ctx.translate(p.x,p.y);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = p.shape === "confetti" ? 3 : 12;
+        if (p.shape === "spark") {
+          ctx.rotate(Math.atan2(p.vy,p.vx));
+          ctx.strokeStyle = p.color; ctx.lineCap = "round"; ctx.lineWidth = Math.max(2,p.size*.55);
+          ctx.beginPath(); ctx.moveTo(-p.size*1.8,0); ctx.lineTo(p.size*.5,0); ctx.stroke();
+          ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(0,0,p.size*.25,0,Math.PI*2); ctx.fill();
+        } else if (p.shape === "star") {
+          ctx.rotate(p.rot);
+          starPath(ctx,0,0,p.size*(.85+.15*Math.sin(p.age*18+p.phase)),5,.45);
+          ctx.fill(); ctx.shadowBlur=0; ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.lineWidth=1; ctx.stroke();
+        } else if (p.shape === "bubble") {
+          const pop = k > .88;
+          const r = p.size * (pop ? 1 + (k-.88)*5 : 1);
+          const g = ctx.createRadialGradient(-r*.35,-r*.35,r*.1,0,0,r);
+          g.addColorStop(0,"rgba(255,255,255,.8)");
+          g.addColorStop(.25,"rgba(180,240,255,.12)");
+          g.addColorStop(.75,"rgba(220,150,255,.18)");
+          g.addColorStop(1,"rgba(120,230,255,.8)");
+          ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+          ctx.strokeStyle="rgba(255,255,255,.9)"; ctx.lineWidth=1.5; ctx.stroke();
+          ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(-r*.35,-r*.4,r*.23,r*.13,-.6,0,Math.PI*2); ctx.fill();
+        } else if (p.shape === "confetti") {
+          ctx.rotate(p.rot); ctx.scale(1,Math.cos(p.age*12+p.phase));
+          ctx.fillRect(-p.size,-p.size*.45,p.size*2,p.size*.9);
+        } else if (p.shape === "heart") {
+          ctx.rotate(Math.sin(p.age*5+p.phase)*.25);
+          heartPath(ctx,p.size); ctx.fill();
+          ctx.shadowBlur=0; ctx.strokeStyle="rgba(255,255,255,.8)"; ctx.lineWidth=1.3; ctx.stroke();
+        } else if (p.shape === "drop") {
+          ctx.beginPath();ctx.arc(0,0,p.size,0,Math.PI*2);ctx.fill();
+          ctx.shadowBlur=0;ctx.fillStyle="rgba(255,255,255,.8)";
+          ctx.beginPath();ctx.arc(-p.size*.3,-p.size*.3,p.size*.28,0,Math.PI*2);ctx.fill();
+        } else if (p.shape === "berry") {
+          ctx.rotate(p.rot);ctx.shadowBlur=0;
+          const z=p.size;
+          if(p.berry===1){
+            ctx.fillStyle="#5966dc";ctx.beginPath();ctx.arc(0,0,z*.8,0,Math.PI*2);ctx.fill();
+            ctx.fillStyle="#30327f";starPath(ctx,0,-z*.1,z*.3,5,.5);ctx.fill();
+          }else if(p.berry===2){
+            ctx.strokeStyle="#3e9d3e";ctx.lineWidth=Math.max(1.5,z*.13);
+            ctx.beginPath();ctx.moveTo(-z*.45,z*.2);ctx.quadraticCurveTo(-z*.1,-z*.8,z*.25,-z);ctx.quadraticCurveTo(z*.2,-z*.3,z*.45,z*.2);ctx.stroke();
+            ctx.fillStyle="#e52345";
+            ctx.beginPath();ctx.arc(-z*.45,z*.25,z*.52,0,Math.PI*2);ctx.arc(z*.45,z*.25,z*.52,0,Math.PI*2);ctx.fill();
+          }else{
+            ctx.fillStyle="#f23850";ctx.beginPath();ctx.moveTo(0,z);
+            ctx.bezierCurveTo(-z*1.4,0,-z*.9,-z*.9,0,-z*.55);
+            ctx.bezierCurveTo(z*.9,-z*.9,z*1.4,0,0,z);ctx.fill();
+            ctx.fillStyle="#55b94d";starPath(ctx,0,-z*.6,z*.55,5,.4);ctx.fill();
+            ctx.fillStyle="#ffe5a0";
+            for(const [sx,sy] of [[-.35,-.1],[.3,-.1],[0,.2],[-.25,.4],[.3,.35]]){ctx.fillRect(sx*z,sy*z,Math.max(1,z*.09),Math.max(1.5,z*.15));}
+          }
+          ctx.fillStyle="rgba(255,255,255,.65)";ctx.beginPath();ctx.arc(-z*.35,-z*.25,z*.13,0,Math.PI*2);ctx.fill();
+        } else if (p.shape === "stardust") {
+          ctx.rotate(p.rot);
+          starPath(ctx,0,0,p.size,4,.28);ctx.fill();
+        } else if (p.shape === "note") {
+          ctx.fillStyle="#ffd84d";ctx.shadowColor="#ffb800";
+          ctx.rotate(Math.sin(p.age*4+p.phase)*.2);
+          ctx.font = "900 " + Math.round(p.size*2.2) + "px sans-serif";
+          ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("♪",0,0);
+        }
+        ctx.restore();
+      }
+
+      for (const b of badges) {
+        const k=b.age/b.life;
+        let s;
+        if (b.age < .16) s = .3 + (b.age/.16)*1.0;
+        else if (b.age < .3) s = 1.3 - ((b.age-.16)/.14)*.3;
+        else s=1;
+        const y=b.y-20-k*65;
+        ctx.save();
+        ctx.globalAlpha=k>.7 ? Math.max(0,(1-k)/.3) : 1;
+        ctx.translate(Math.max(32,Math.min(width-32,b.x+(b.vx||0)*k)),y); ctx.rotate(b.tilt); ctx.scale(s,s);
+        const r=b.label.length>1 ? 31 : 28;
+        ctx.shadowColor="rgba(255,245,190,.95)"; ctx.shadowBlur=22;
+        const g=ctx.createRadialGradient(-8,-10,2,0,0,r+4);
+        g.addColorStop(0,"#ffffff"); g.addColorStop(.18,b.color); g.addColorStop(1,b.color);
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+        ctx.shadowBlur=5; ctx.shadowColor="rgba(40,20,70,.5)";
+        ctx.lineWidth=3; ctx.strokeStyle="#fffbe8"; ctx.stroke();
+        ctx.font="900 30px Nunito, Quicksand, Avenir Next, sans-serif";
+        ctx.textAlign="center"; ctx.textBaseline="middle";
+        ctx.lineJoin="round"; ctx.lineWidth=5; ctx.strokeStyle="rgba(55,30,90,.85)";
+        ctx.strokeText(b.label,0,2); ctx.fillStyle="#fff"; ctx.fillText(b.label,0,2);
+        ctx.restore();
+      }
+
+      if (window.innerWidth > window.innerHeight && now-lastAmbient>120 && video.readyState>=2) {
+        lastAmbient=now;
+        try { actx.drawImage(video,0,0,ambient.width,ambient.height); ambient.style.opacity="1"; } catch(e) {}
+      }
+      sync();
+      raf=requestAnimationFrame(draw);
+    }
+
+    function tap(x,y) {
+      if (!active) return;
+      const r=root.getBoundingClientRect();
+      const i=chapterAt(video.currentTime||0);
+      const type=EFFECTS[taps % EFFECTS.length];
+      taps++;
+      burst(x-r.left,y-r.top,i,type);
+      tryPlay(false);
+      if (userPaused) return;
+      const live=tapVoices.filter(v=>!v.done);
+      const narrating=[...mainVoices].some(v=>v.entry.kind==="narration");
+      playBuffer("tap",i,opts.note(NOTES[i]),(narrating ? .24 : .43)/Math.sqrt(1+live.length*.5));
+    }
+
+    let lastTap=null;
+    root.addEventListener("pointerdown", e => {
+      if (!active) return;
+      if (e.target.closest && e.target.closest("button")) { lastTap=null; return; }
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      const now=performance.now();
+      const isDouble=lastTap && now-lastTap.time<=340 && Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=65;
+      if(isDouble && !ended) {
+        lastTap=null;
+        skip();
+        const r=root.getBoundingClientRect();
+        taps++;
+        burst(e.clientX-r.left,e.clientY-r.top,chapterAt(video.currentTime||0),"stardust");
+        return;
+      }
+      lastTap={time:now,x:e.clientX,y:e.clientY};
+      tap(e.clientX,e.clientY);
+    });
+    root.addEventListener("contextmenu",e=>e.preventDefault());
+
+    function setPaused(p) {
+      if (!active || ended) return;
+      userPaused=p;
+      const ac=opts.context();
+      if(p) {
+        video.pause();
+        if(ac && ac.state==="running") ac.suspend().catch(()=>{});
+      } else {
+        if(ac) ac.resume().catch(()=>{});
+        tryPlay(true);
+      }
+      pauseBtn.textContent=p ? "▶" : "Ⅱ";
+      pauseBtn.setAttribute("aria-label",p ? "Play episode" : "Pause episode");
+      stage.classList.toggle("is-paused",p);
+    }
+
+    function skip() {
+      if(!active || ended) return;
+      const i=chapterAt(video.currentTime||0);
+      if(i>=11) {
+        generation++;stopAudio();busy=false;pending=-1;audioQueue=[];
+        video.pause();ended=true;
+        fill.style.transform="scaleX(1)";progress.setAttribute("aria-valuenow","100");
+        pill.classList.remove("is-singing");showEnd();return;
+      }
+      generation++;
+      stopAudio();
+      busy=false; pending=-1; audioQueue=[]; startedAudio=false;
+      caption.classList.remove("is-visible");
+      pill.classList.remove("is-singing");
+      chapter=-1;
+      video.currentTime=STARTS[i+1]+.02;
+      if(!userPaused) tryPlay(true);
+    }
+
+    function resetVisuals() {
+      particles=[]; rings=[]; badges=[];
+      ctx.clearRect(0,0,width,height);
+    }
+
+    function start() {
+      generation++;
+      stopAudio();
+      active=true; userPaused=false; ended=false;
+      busy=false; pending=-1; audioQueue=[]; startedAudio=false;
+      taps=0; log=[]; lastTap=null;
+      end.hidden=true;
+      caption.classList.remove("is-visible");
+      pill.classList.remove("is-singing");
+      pauseBtn.textContent="Ⅱ";
+      pauseBtn.setAttribute("aria-label","Pause episode");
+      stage.classList.remove("is-paused");
+      audio();
+      resize(); resetVisuals();
+      if(!video.getAttribute("src")) {
+        poster.src=posterUrl; video.poster=posterUrl; ambientImg.src=posterUrl;
+        video.src=videoUrl;
+        video.load();
+      } else {
+        try { video.currentTime=0; } catch(e) {}
+      }
+      chapter=0;
+      pillNote.textContent=LABELS[0]; pillTitle.textContent=titles[0];
+      pill.style.setProperty("--sp-color",COLORS[0]);
+      tryPlay(true);
+      cancelAnimationFrame(raf); clearInterval(poll);
+      lastFrame=0; raf=requestAnimationFrame(draw);
+      poll=setInterval(()=>{
+        if(!active) return;
+        if(!userPaused && !ended && video.paused) tryPlay(false);
+        reveal(); sync();
+      },250);
+    }
+
+    function stop() {
+      active=false; generation++;
+      stopAudio();
+      busy=false; pending=-1; audioQueue=[];
+      video.pause();
+      cancelAnimationFrame(raf); clearInterval(poll);
+      const ac=opts.context();
+      if(userPaused && ac) ac.resume().catch(()=>{});
+      userPaused=false;
+      resetVisuals();
+      end.hidden=true;
+    }
+
+    pauseBtn.addEventListener("click",e=>{
+      e.stopPropagation();
+      if(ended) start(); else setPaused(!userPaused);
+    });
+    skipBtn.addEventListener("click",e=>{e.stopPropagation();skip();});
+    replay.addEventListener("click",e=>{e.stopPropagation();start();});
+    document.addEventListener("visibilitychange",()=>{
+      if(active && !document.hidden) tryPlay(false);
+    });
+    window.addEventListener("resize",()=>{if(active) resize();});
+
+    return {
+      start,stop,resize,skip,
+      onKey(key) {
+        if(key===" ") setPaused(!userPaused);
+        else if(key==="ArrowRight") skip();
+      },
+      state() {
+        return {active,userPaused,ended,chapter,note:LABELS[chapterAt(video.currentTime||0)],time:video.currentTime,duration:video.duration,paused:video.paused,ready:video.classList.contains("is-video-ready"),taps,particles:particles.length,shapes:[...new Set(particles.map(p=>p.shape))],busy,pending,log:log.map(x=>({...x}))};
+      }
+    };
+  }
+  window.SuperPower={create,VOICE_KEYS,NOTES,STARTS};
+})();

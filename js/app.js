@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9p";
+  const APP_VERSION = "v9q";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -134,7 +134,8 @@
     auroraharmony: $("screen-auroraharmony"),
     enchantedlibrary: $("screen-enchantedlibrary"),
     cloudballoon: $("screen-cloudballoon"),
-    magicalbakery: $("screen-magicalbakery")
+    magicalbakery: $("screen-magicalbakery"),
+    superpower: $("screen-superpower")
   };
 
   function later(ms, fn) {
@@ -1848,7 +1849,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary", "cloudballoon", "magicalbakery"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary", "cloudballoon", "magicalbakery", "superpower"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -9975,10 +9976,10 @@
     if (!sfLoading) {
       sfLoading = Promise.all([
         ...SingingForest.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9p", "audio/" + id + ".mp3?v=v9p"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9q", "audio/" + id + ".mp3?v=v9q"]);
         }),
         ...SingingForest.VOICE_KEYS.map(async key => {
-          if (!sfVoices[key]) sfVoices[key] = await decodeFromUrls(["audio/singingforest/" + key + ".m4a?v=v9p", "audio/singingforest/" + key + ".mp3?v=v9p"]);
+          if (!sfVoices[key]) sfVoices[key] = await decodeFromUrls(["audio/singingforest/" + key + ".m4a?v=v9q", "audio/singingforest/" + key + ".mp3?v=v9q"]);
         })
       ]).catch(err => { sfLoading = null; throw err; });
     }
@@ -10066,10 +10067,10 @@
     if (!bdLoading) {
       bdLoading = Promise.all([
         ...BluesDance.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9p", "audio/" + id + ".mp3?v=v9p"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9q", "audio/" + id + ".mp3?v=v9q"]);
         }),
         ...BluesDance.VOICE_KEYS.map(async key => {
-          if (!bdVoices[key]) bdVoices[key] = await decodeFromUrls(["audio/bluesdance/" + key + ".m4a?v=v9p", "audio/bluesdance/" + key + ".mp3?v=v9p"]);
+          if (!bdVoices[key]) bdVoices[key] = await decodeFromUrls(["audio/bluesdance/" + key + ".m4a?v=v9q", "audio/bluesdance/" + key + ".mp3?v=v9q"]);
         })
       ]).catch(err => { bdLoading = null; throw err; });
     }
@@ -10157,10 +10158,10 @@
     if (!ahLoading) {
       ahLoading = Promise.all([
         ...AuroraHarmony.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9p", "audio/" + id + ".mp3?v=v9p"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9q", "audio/" + id + ".mp3?v=v9q"]);
         }),
         ...AuroraHarmony.VOICE_KEYS.map(async key => {
-          if (!ahVoices[key]) ahVoices[key] = await decodeFromUrls(["audio/auroraharmony/" + key + ".m4a?v=v9p", "audio/auroraharmony/" + key + ".mp3?v=v9p"]);
+          if (!ahVoices[key]) ahVoices[key] = await decodeFromUrls(["audio/auroraharmony/" + key + ".m4a?v=v9q", "audio/auroraharmony/" + key + ".mp3?v=v9q"]);
         })
       ]).catch(err => { ahLoading = null; throw err; });
     }
@@ -10243,6 +10244,98 @@
 
 
 
+  /* Mode 52: Blue's Perfect Pitch Superpower — continuous interactive movie. */
+  let superheroRunning = false, superheroStarting = false, superheroGame = null;
+  let superheroVoices = {}, superheroLoading = null;
+  const SP_SCENES = [{"title": "Super Ears Awaken!", "narration": "Blue, perfect pitch is a superpower! Your super ears know every note. This is C!"}, {"title": "Rainbow Bridge", "narration": "Every sound has a secret note. Blue hears D flat, and a rainbow bridge appears!"}, {"title": "Sleepy Whale", "narration": "Even without seeing an instrument, Blue knows D! Up floats the sleepy whale!"}, {"title": "Raincloud Chimes", "narration": "Drip, drip! Blue's super ears hear E flat. Raindrops become glowing chimes!"}, {"title": "Butterfly Listening", "narration": "Flutter, flutter! Blue knows this note all by herself. It's E!"}, {"title": "Snowy Superpowers", "narration": "Whoosh goes the wind! Blue hears F, and snowflakes dance!"}, {"title": "Secret Garden", "narration": "Every flower has a secret sound. Blue hears G flat, and the garden blooms!"}, {"title": "Superhero Flight", "narration": "Up, up, up! Blue hears G, and her super cape flies through the clouds!"}, {"title": "Moonlit Ocean", "narration": "Shhh, listen to the waves. Blue's super ears hear A flat. The sea glows!"}, {"title": "Dino Dance", "narration": "Stomp, stomp! Blue knows A, all by herself. Let's dance, little dinos!"}, {"title": "Musical Fireworks", "narration": "B flat! Blue hears the secret note, and the whole sky bursts with fireworks!"}, {"title": "Super Blue Celebration", "narration": "That's B! Every time you listen, Blue, your Perfect Pitch Superpower grows stronger. You're a real superhero!"}];
+
+  function loadSuperPowerAudio() {
+    if (!superheroLoading) {
+      superheroLoading = Promise.all([
+        ...SuperPower.NOTES.map(async id => {
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9q", "audio/" + id + ".mp3?v=v9q"]);
+        }),
+        ...SuperPower.VOICE_KEYS.map(async key => {
+          if (!superheroVoices[key]) superheroVoices[key] = await decodeFromUrls(["audio/superpower/" + key + ".m4a?v=v9q", "audio/superpower/" + key + ".mp3?v=v9q"]);
+        })
+      ]).catch(err => { superheroLoading = null; throw err; });
+    }
+    return superheroLoading;
+  }
+
+  async function startSuperPower() {
+    if (superheroStarting || superheroRunning) return;
+    superheroStarting = true;
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach(el => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadSuperPowerAudio();
+    } catch (err) {
+      console.error(err);
+      superheroStarting = false;
+      picks.forEach(el => { el.disabled = false; });
+      return;
+    }
+    superheroStarting = false;
+    picks.forEach(el => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    stopSound();
+    if (!superheroGame) {
+      superheroGame = window.SuperPower.create($("screen-superpower"), {
+        scenes: SP_SCENES,
+        context: () => ensureContext(),
+        output: () => mvOut(),
+        voice: key => superheroVoices[key],
+        note: id => buffers[id]
+      });
+    }
+    superheroRunning = true;
+    showScreen("superpower");
+    if (beat.setSilent) beat.setSilent(true);
+    superheroGame.start();
+    window.__spGame = superheroGame;
+  }
+
+  function exitSuperPower() {
+    if (!superheroRunning) return;
+    guardMenuClicks();
+    superheroRunning = false;
+    if (superheroGame) superheroGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+
+  (function wireSuperPower() {
+    $("mode-superpower").addEventListener("click", () => startSuperPower());
+    const btn = $("superpower-exit");
+    let holdTimer = 0;
+    const cancel = () => { clearTimeout(holdTimer); holdTimer = 0; btn.classList.remove("holding"); };
+    const begin = e => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitSuperPower(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", e => { e.stopPropagation(); begin(e); });
+    ["pointerup","pointerleave","pointercancel"].forEach(t => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("contextmenu", e => e.preventDefault());
+    document.addEventListener("keydown", e => {
+      if (currentScreen !== "superpower" || !superheroGame || e.repeat) return;
+      if (e.key === "Escape") { exitSuperPower(); return; }
+      if (e.target && e.target.closest && e.target.closest("#screen-superpower button")) return;
+      if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); superheroGame.onKey(e.key); }
+    });
+  })();
+
   /* Mode 51: Blue's Magical Bakery — continuous interactive movie. */
   let bakeryRunning = false, bakeryStarting = false, bakeryGame = null;
   let bakeryVoices = {}, bakeryLoading = null;
@@ -10252,10 +10345,10 @@
     if (!bakeryLoading) {
       bakeryLoading = Promise.all([
         ...MagicalBakery.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9p", "audio/" + id + ".mp3?v=v9p"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9q", "audio/" + id + ".mp3?v=v9q"]);
         }),
         ...MagicalBakery.VOICE_KEYS.map(async key => {
-          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v9p", "audio/magicalbakery/" + key + ".mp3?v=v9p"]);
+          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v9q", "audio/magicalbakery/" + key + ".mp3?v=v9q"]);
         })
       ]).catch(err => { bakeryLoading = null; throw err; });
     }
@@ -10347,7 +10440,7 @@
           if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
         }),
         ...CloudBalloon.VOICE_KEYS.map(async key => {
-          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v9p", "audio/cloudballoon/" + key + ".mp3?v=v9p"]);
+          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v9q", "audio/cloudballoon/" + key + ".mp3?v=v9q"]);
         })
       ]).catch(err => { cbLoading = null; throw err; });
     }
@@ -10435,10 +10528,10 @@
     if (!elLoading) {
       elLoading = Promise.all([
         ...EnchantedLibrary.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9p", "audio/" + id + ".mp3?v=v9p"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9q", "audio/" + id + ".mp3?v=v9q"]);
         }),
         ...EnchantedLibrary.VOICE_KEYS.map(async key => {
-          if (!elVoices[key]) elVoices[key] = await decodeFromUrls(["audio/enchantedlibrary/" + key + ".m4a?v=v9p", "audio/enchantedlibrary/" + key + ".mp3?v=v9p"]);
+          if (!elVoices[key]) elVoices[key] = await decodeFromUrls(["audio/enchantedlibrary/" + key + ".m4a?v=v9q", "audio/enchantedlibrary/" + key + ".mp3?v=v9q"]);
         })
       ]).catch(err => { elLoading = null; throw err; });
     }
