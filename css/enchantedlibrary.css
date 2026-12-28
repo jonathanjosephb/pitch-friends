@@ -1,0 +1,449 @@
+/* Mode 49: Blue's Enchanted Library — Full-bleed Disney Interactive Storybook */
+#screen-enchantedlibrary.screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  background: #21150f;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  font-family: "Nunito", "Quicksand", "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.el-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: pointer;
+  isolation: isolate;
+  background: #21150f;
+}
+
+/* Two stacked full-bleed cinema layers for seamless zero-flash crossfades */
+.el-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s ease-in-out;
+  z-index: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #21150f;
+  pointer-events: none;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.el-layer.is-below {
+  opacity: 1;
+  z-index: 1;
+  transition: none;
+}
+.el-layer.is-active {
+  opacity: 1;
+  z-index: 2;
+}
+
+/* v9a: soft full-bleed ambient backdrop of the same scene, so the uncropped
+   4:3 foreground never sits on black letterbox bars. */
+.el-ambient {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  pointer-events: none;
+  transform: scale(1.15);
+  filter: blur(28px) saturate(1.15) brightness(0.72);
+  z-index: 0;
+}
+
+/* v9a: foreground shows 100% of the 4:3 artwork (object-fit: contain) and its
+   outer ~2% is feathered so it melts into the matching ambient backdrop. */
+/* v9b: native 9:16 portrait art. Landscape keeps the full frame (contain)
+   over the blurred matching backdrop. Portrait fills the screen (cover). */
+.el-poster,
+.el-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 50%;
+  pointer-events: none;
+}
+
+@media (orientation: portrait) {
+  .el-poster,
+  .el-video {
+    object-fit: cover;
+    object-position: 50% 50%;
+  }
+  .el-ambient {
+    display: none;
+  }
+}
+.el-poster {
+  z-index: 1;
+}
+.el-video {
+  z-index: 2;
+  opacity: 0;
+  transition: none;
+  background: transparent;
+}
+.el-layer.is-active .el-video:not(.is-video-ready) {
+  opacity: 0.001;
+}
+.el-video.is-video-ready {
+  opacity: 1;
+}
+.el-video::-webkit-media-controls,
+.el-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
+.el-hotspot.is-reset {
+  transition: none;
+}
+
+/* Soft theatrical vignette so UI and edges feel like a painted storybook film */
+.el-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    rgba(0, 0, 0, 0) 56%,
+    rgba(8, 12, 24, 0.28) 100%
+  );
+}
+
+/* Ambient fireflies + tap payoff stardust canvas */
+.el-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Diegetic luminous storybook tap target right over the magical object */
+.el-hotspot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 176px;
+  height: 176px;
+  transform: translate(-50%, -50%) scale(0.72);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 6;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.el-hotspot.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+.el-hotspot:active {
+  transform: translate(-50%, -50%) scale(1.12);
+}
+
+.el-aura-outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--el-glow-core, rgba(255, 242, 175, 0.32)) 0%,
+    var(--el-glow-mid, rgba(255, 214, 102, 0.16)) 46%,
+    rgba(255, 214, 102, 0) 74%
+  );
+  animation: elBreathe 2.3s ease-in-out infinite;
+}
+
+.el-aura-ring {
+  position: absolute;
+  inset: 22px;
+  border-radius: 50%;
+  border: 2.5px solid var(--el-ring-col, rgba(255, 244, 194, 0.85));
+  box-shadow:
+    0 0 22px var(--el-ring-glow, rgba(255, 216, 110, 0.75)),
+    inset 0 0 18px var(--el-ring-glow, rgba(255, 216, 110, 0.45));
+  animation: elRingPulse 2.3s ease-in-out infinite;
+}
+
+.el-aura-ripple {
+  position: absolute;
+  inset: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--el-ring-col, rgba(255, 244, 194, 0.7));
+  animation: elRipple 2.4s ease-out infinite;
+}
+
+/* Soft floating scale-degree emblem tucked below the glowing aura */
+.el-deg-pill {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(18, 22, 36, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 238, 178, 0.65);
+  color: #fff9e6;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), 0 0 14px var(--el-ring-glow, rgba(255, 216, 110, 0.45));
+}
+
+@keyframes elBreathe {
+  0%, 100% { transform: scale(0.94); opacity: 0.82; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes elRingPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.85; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@keyframes elRipple {
+  0% { transform: scale(0.92); opacity: 0.75; }
+  100% { transform: scale(1.48); opacity: 0; }
+}
+
+/* Floating golden harmony banner during payoff only */
+.el-chord-ribbon {
+  position: absolute;
+  left: 50%;
+  max-width: calc(100vw - 24px);
+  bottom: max(28px, env(safe-area-inset-bottom, 24px));
+  transform: translateX(-50%) translateY(14px);
+  z-index: 7;
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: rgba(16, 22, 38, 0.54);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(255, 236, 175, 0.62);
+  color: #fffaf0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3), 0 0 22px rgba(255, 216, 115, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: nowrap;
+}
+.el-chord-ribbon.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Subtle top chrome: story pearls center, quiet pause right */
+.el-dots {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top, 14px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(12, 18, 30, 0.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 244, 210, 0.22);
+}
+.el-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: rgba(255, 245, 214, 0.36);
+  transition: transform 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+}
+.el-dot.is-done {
+  background: rgba(255, 224, 130, 0.78);
+}
+.el-dot.is-current {
+  background: #fff4c2;
+  transform: scale(1.38);
+  box-shadow: 0 0 12px rgba(255, 224, 130, 0.95);
+}
+
+.el-pause-btn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 12px));
+  right: max(14px, env(safe-area-inset-right, 14px));
+  z-index: 8;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 244, 210, 0.3);
+  background: rgba(12, 18, 30, 0.36);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(255, 250, 235, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+.el-pause-btn:active {
+  transform: scale(0.92);
+}
+.el-pause-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+/* Soft storybook exit button override so it blends subtly into top-left */
+#screen-enchantedlibrary .enchantedlibrary-exit {
+  top: max(12px, env(safe-area-inset-top, 12px));
+  left: max(14px, env(safe-area-inset-left, 14px));
+  right: auto;
+  z-index: 9;
+  background: rgba(12, 18, 30, 0.36);
+  border: 1px solid rgba(255, 244, 210, 0.3);
+  color: rgba(255, 250, 235, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Warm glowing "Watch Again" emblem after finale */
+.el-replay-btn {
+  position: absolute;
+  left: 50%;
+  bottom: max(42px, env(safe-area-inset-bottom, 36px));
+  translate: -50% 0;
+  transform: scale(0.86);
+  z-index: 8;
+  padding: 15px 34px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 242, 186, 0.85);
+  background: linear-gradient(135deg, rgba(255, 206, 98, 0.88), rgba(255, 166, 78, 0.88));
+  color: #2b1806;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.38), 0 0 28px rgba(255, 218, 118, 0.72);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: nowrap;
+}
+.el-replay-btn.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  translate: -50% 0;
+  transform: scale(1);
+  animation: elReplayBreathe 2.6s ease-in-out infinite;
+}
+
+@keyframes elReplayBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
+}
+
+@media (max-width: 560px) {
+  .el-hotspot {
+    width: 156px;
+    height: 156px;
+  }
+  .el-deg-pill {
+    font-size: 14px;
+    padding: 4px 12px;
+  }
+  .el-chord-ribbon {
+    font-size: 17px;
+    padding: 9px 20px;
+  }
+  .el-replay-btn {
+    font-size: 19px;
+    padding: 13px 28px;
+  }
+}
+
+/* Menu card styling for Mode 49 */
+.mode-card.mode-enchantedlibrary {
+  background: linear-gradient(135deg, #3b2418 0%, #70452b 48%, #3e5544 100%);
+  border-color: rgba(255, 226, 138, 0.65);
+  color: #fffaf0;
+}
+#screen-enchantedlibrary,
+#screen-enchantedlibrary * {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+.el-skip-cue {
+  position: absolute;
+  z-index: 10;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #fff9df;
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1;
+  background: radial-gradient(circle, rgba(255, 239, 180, 0.48), rgba(255, 205, 110, 0.16) 65%, transparent 72%);
+  box-shadow: 0 0 28px rgba(255, 225, 150, 0.65);
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.95), 0 2px 8px rgba(70, 35, 10, 0.7);
+  pointer-events: none;
+  animation: elSkipCue 0.7s ease-out forwards;
+}
+@keyframes elSkipCue {
+  0% { opacity: 0; transform: scale(0.55); }
+  20% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0; transform: translateX(24px) scale(1.35); }
+}
+.enchantedlibrary-preview {
+  display: block;
+  width: 100%;
+  height: 180px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.enchantedlibrary-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 48%;
+  display: block;
+}

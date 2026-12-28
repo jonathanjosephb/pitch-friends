@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9h";
+  const APP_VERSION = "v9i";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -131,7 +131,8 @@
     toybox: $("screen-toybox"),
     singingforest: $("screen-singingforest"),
     bluesdance: $("screen-bluesdance"),
-    auroraharmony: $("screen-auroraharmony")
+    auroraharmony: $("screen-auroraharmony"),
+    enchantedlibrary: $("screen-enchantedlibrary")
   };
 
   function later(ms, fn) {
@@ -1845,7 +1846,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -10696,6 +10697,270 @@
       ahGame.onKey(e.key);
     });
   })();
+
+
+
+  /* =========================================================================
+     Mode 49: Blue's Enchanted Library — 12 full-screen animated storybook
+     scenes with AnaNeural narration and jj's real C4..B4 single-note
+     recordings through a DynamicsCompressorNode. No drum beat.
+     ========================================================================= */
+  const EL_NOTES = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+  let elRunning = false;
+  let elGame = null;
+  let elBus = null;
+  let elVoicesV = [];
+  let elNarration = {};
+  let elNarrationLoading = null;
+  let elSpeakingSrc = null;
+  let elCancelUntil = 0;
+
+  function elOut() {
+    if (elBus && elBus.context === audioCtx) return elBus;
+    try {
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.003; comp.release.value = 0.25;
+      comp.connect(masterGain);
+      elBus = comp;
+    } catch (e) { elBus = masterGain; }
+    return elBus;
+  }
+  function loadEnchantedLibraryNotes() {
+    // Always load all 12 chromatic recordings, even if the menu is set to naturals.
+    return Promise.all(EL_NOTES.map(async (id) => {
+      if (buffers[id]) return;
+      try { buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]); } catch (e) { /* missing */ }
+    }));
+  }
+  function loadEnchantedLibraryVoices() {
+    if (elNarrationLoading) return elNarrationLoading;
+    const keys = (window.EnchantedLibrary && window.EnchantedLibrary.VOICE_KEYS) || [];
+    elNarrationLoading = Promise.all(keys.map(async (k) => {
+      try { elNarration[k] = await decodeFromUrls(["audio/enchantedlibrary/" + k + ".m4a", "audio/enchantedlibrary/" + k + ".mp3"]); } catch (e) { /* fallback */ }
+    }));
+    return elNarrationLoading;
+  }
+  function elFadeAll(t, fade) {
+    const f = fade || 0.06;
+    const list = elVoicesV;
+    elVoicesV = [];
+    list.forEach((v) => {
+      try {
+        v.gain.gain.cancelScheduledValues(t);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.linearRampToValueAtTime(0, t + f);
+        v.src.stop(t + f + 0.02);
+        elCancelUntil = Math.max(elCancelUntil, t + f + 0.02);
+      } catch (e) { /* stopped */ }
+      if (v.finish) v.finish();
+    });
+  }
+  // elStopSpeak is defined with the v9a speech-completion promise below.
+
+  function elStopAll() {
+    elStopSpeak();
+    if (!audioCtx) { elVoicesV = []; return; }
+    elFadeAll(audioCtx.currentTime, 0.06);
+  }
+  function elStartNote(id, when, vol) {
+    const buf = buffers[id];
+    if (!buf || !audioCtx) return Promise.resolve();
+    try {
+      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+        const resumed = audioCtx.resume();
+        if (resumed && resumed.catch) resumed.catch(() => {});
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vol, when + 0.01);
+      src.connect(gain);
+      gain.connect(elOut());
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          elVoicesV = elVoicesV.filter((x) => x !== v);
+          resolve();
+        };
+        const v = { src, gain, id, t: when, finish };
+        src.onended = finish;
+        src.start(when);
+        elVoicesV.push(v);
+      });
+    } catch (e) { return Promise.resolve(); }
+  }
+  function elOnNote(idx, vol) {
+    if (!elRunning || !audioCtx) return Promise.resolve();
+    if (!(idx >= 0 && idx < EL_NOTES.length)) return Promise.resolve();
+    const when = audioCtx.currentTime + 0.01;
+    elFadeAll(when, 0.05);
+    return elStartNote(EL_NOTES[idx], Math.max(when + 0.06, elCancelUntil), vol || 0.84);
+  }
+  let elSpeakResolve = null;
+  let elSpeechGeneration = 0;
+  let elStarting = false;
+  function elFinishSpeak(src) {
+    if (src && elSpeakingSrc === src) elSpeakingSrc = null;
+    const r = elSpeakResolve;
+    elSpeakResolve = null;
+    if (r) r();
+  }
+  function elStopSpeak() {
+    elSpeechGeneration++;
+    if (elSpeakingSrc) {
+      const src = elSpeakingSrc;
+      elSpeakingSrc = null;
+      try {
+        const g = src.__elGain;
+        if (g && audioCtx) {
+          const t = audioCtx.currentTime;
+          g.gain.cancelScheduledValues(t);
+          g.gain.setValueAtTime(g.gain.value, t);
+          g.gain.linearRampToValueAtTime(0, t + 0.04);
+          src.onended = null;
+          src.stop(t + 0.05);
+          elCancelUntil = Math.max(elCancelUntil, t + 0.05);
+        } else {
+          src.onended = null;
+          src.stop();
+        }
+      } catch (e) { /* ignore */ }
+      elFinishSpeak(src);
+    } else {
+      elFinishSpeak(null);
+    }
+  }
+  // v9a: resolves only when this clip's real ended event fires. A safety fallback
+  // is always longer than the clip (duration + 2.5s) so it can never cut speech short.
+  // Does not stop a clip that is still speaking; the story waits for it to finish.
+  function elOnSpeak(key) {
+    if (!elRunning || !audioCtx) return Promise.resolve();
+    if (elSpeakingSrc) {
+      // A clip is still speaking: never cut it off and never drop this line.
+      // Wait for the current clip to finish, then speak this one.
+      const generation = elSpeechGeneration;
+      return new Promise((resolve) => {
+        const wait = () => {
+          if (!elRunning || generation !== elSpeechGeneration) { resolve(); return; }
+          if (elSpeakingSrc) { setTimeout(wait, 40); return; }
+          elOnSpeak(key).then(resolve, resolve);
+        };
+        setTimeout(wait, 40);
+      });
+    }
+    const buf = elNarration[key];
+    if (!buf) return Promise.resolve();
+    try {
+      if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+        const resumed = audioCtx.resume();
+        if (resumed && resumed.catch) resumed.catch(() => {});
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.9;
+      src.connect(g);
+      g.connect(elOut());
+      src.__elGain = g;
+      elSpeakingSrc = src;
+      return new Promise((resolve) => {
+        elSpeakResolve = resolve;
+        src.onended = () => elFinishSpeak(src);
+        src.start();
+      });
+    } catch (e) { return Promise.resolve(); }
+  }
+  async function startEnchantedLibrary() {
+    if (!window.EnchantedLibrary) { console.error("EnchantedLibrary missing"); return; }
+    if (elStarting || elRunning) return;
+    elStarting = true;
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach((el) => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await Promise.all([loadAllAudio(), loadEnchantedLibraryVoices(), loadEnchantedLibraryNotes()]);
+    } catch (err) {
+      elStarting = false;
+      picks.forEach((el) => { el.disabled = false; });
+      console.error(err);
+      return;
+    }
+    elStarting = false;
+    picks.forEach((el) => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    elStopAll();
+    if (!elGame) {
+      elGame = window.EnchantedLibrary.create($("screen-enchantedlibrary"), $("el-canvas"), {
+        onNote: elOnNote,
+        onSpeak: elOnSpeak,
+        onStop: elStopAll
+      });
+    }
+    elRunning = true;
+    showScreen("enchantedlibrary");
+    if (beat.setSilent) beat.setSilent(true);
+    elGame.start();
+    window.__elGame = elGame;
+  }
+  function exitEnchantedLibrary() {
+    if (!elRunning) return;
+    guardMenuClicks();
+    elRunning = false;
+    elStopAll();
+    if (elGame) elGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+  (function wireEnchantedLibrary() {
+    const onResize = () => { if (elRunning && elGame) elGame.resize(); };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", () => setTimeout(onResize, 200));
+    $("mode-enchantedlibrary").addEventListener("click", () => startEnchantedLibrary());
+    const btn = $("enchantedlibrary-exit");
+    if (btn) {
+      let holdTimer = 0;
+      const cancel = () => {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+        btn.classList.remove("holding");
+      };
+      const begin = (e) => {
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        if (e.type === "keydown" && e.repeat) return;
+        cancel();
+        btn.classList.add("holding");
+        holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitEnchantedLibrary(); }, testMode ? 30 : EXIT_HOLD_MS);
+      };
+      btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); begin(e); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btn.addEventListener(t, cancel));
+      btn.addEventListener("keydown", begin);
+      btn.addEventListener("keyup", cancel);
+      btn.addEventListener("blur", cancel);
+      btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    document.addEventListener("keydown", (e) => {
+      if (currentScreen !== "enchantedlibrary" || !elGame || e.repeat) return;
+      if (e.key === "Escape") { exitEnchantedLibrary(); return; }
+      if (e.key === " " || e.key === "Enter") {
+        const control = e.target && e.target.closest ? e.target.closest("#screen-enchantedlibrary button") : null;
+        if (control && (control.classList.contains("el-pause-btn") ||
+            control.classList.contains("el-dot") ||
+            control.classList.contains("el-replay-btn") ||
+            control.classList.contains("enchantedlibrary-exit"))) return;
+        e.preventDefault();
+      }
+      elGame.onKey(e.key);
+    });
+  })();
+
 
 
 
