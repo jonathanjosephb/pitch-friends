@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9i";
+  const APP_VERSION = "v9j";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -10870,7 +10870,8 @@
       return new Promise((resolve) => {
         elSpeakResolve = resolve;
         src.onended = () => elFinishSpeak(src);
-        src.start();
+        if (elCancelUntil > audioCtx.currentTime) src.start(elCancelUntil);
+        else src.start();
       });
     } catch (e) { return Promise.resolve(); }
   }
