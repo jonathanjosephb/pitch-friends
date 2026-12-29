@@ -8,7 +8,16 @@
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
   const SCENES = [{"title":"The Waking Glade","start":0.0,"lead":0,"narration":"Tap anywhere for forest magic!","voice":"s1_intro","sing":"s1_sing","singText":"Can you sing it with me, Blue?"},{"title":"The Butterfly Bluebells","start":19.25,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"db_intro"},{"title":"The Singing Brook","start":29.833333,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s2_intro","sing":"s2_sing","singText":"Sing it, Blue! Sing along with the singing brook!"},{"title":"The Willow Pond","start":48.75,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"eb_intro"},{"title":"The Golden Acorn Bell","start":59.708333,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s3_intro"},{"title":"The Moonflower Hollow","start":69.125,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s4_intro","sing":"s4_sing","singText":"Your turn to sing, Blue!"},{"title":"The Dandelion Meadow","start":85.625,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"gb_intro"},{"title":"The Starlight Bridge","start":96.958333,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s5_intro"},{"title":"The Firefly Ferns","start":108.625,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"ab_intro"},{"title":"The Rainbow Music Tree","start":119.833333,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s6_intro","sing":"s6_sing","singText":"Everybody sing! Can you sing it with me?"},{"title":"The Swirling Leaves","start":136.541667,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"bb_intro"},{"title":"The Moonlit Goodbye","start":147.291667,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"b_intro","sing":"b_sing","singText":"Under the moon, Blue! Can you sing with me?"}];
   const TOTAL = 166.125;
+
+  /* Ending recap: chromatic scale C4-B4 from jj's recordings, synced to the appended montage. */
+  const RECAP_START = 166.16666666666666;
+  const RECAP_INTRO_AT = 1.2;
+  const RECAP_NOTES_AT = [7.0, 9.083333, 10.708333, 12.5, 14.166667, 15.708333, 17.333333, 19.083333, 20.875, 22.583333, 24.208333, 25.833333];
+  const RECAP_END_AT = 27.958333;
+  const RECAP_INTRO_TEXT = "Let's hear all our notes! Can you sing them with me?";
+  const RECAP_END_TEXT = "Great job, Blue!";
   const VOICE_KEYS = SCENES.map(s => s.voice).concat(SCENES.filter(s => s.sing).map(s => s.sing));
+  VOICE_KEYS.push("recap_intro", "recap_end");
   const QUIET_MS = 2800;
   const EFFECTS = ["singingforest"];
   const SHAPES = ["firefly", "leaf", "spark", "firefly", "star", "leaf"];
@@ -28,15 +37,27 @@
       '<canvas class="sf-fx" aria-hidden="true"></canvas>' +
       '<div class="sf-pill" aria-live="off"><span class="sf-pill-note">C</span><span class="sf-pill-title">Luna\'s Singing Forest</span></div>' +
       '<div class="sf-caption" aria-live="polite"></div>' +
+      '<div class="pf-recap" hidden aria-live="polite"><div class="pf-recap-kicker">Chromatic scale</div><div class="pf-recap-note"></div><div class="pf-recap-friend"></div></div>' +
       '<div class="sf-controls"><button type="button" class="sf-pause" aria-label="Pause episode">Ⅱ</button><div class="sf-progress" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="sf-progress-fill"></div></div><button type="button" class="sf-skip" aria-label="Skip to next scene">⏭</button></div>' +
       '<div class="sf-end" hidden><div class="sf-end-title">The End</div><button type="button" class="sf-replay">▶ Watch Again</button></div>';
+    if (!document.getElementById("pf-recap-style")) {
+      const st = document.createElement("style"); st.id = "pf-recap-style";
+      st.textContent = ".pf-recap{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;width:92%}" +
+        ".pf-recap[hidden]{display:none}" +
+        ".pf-recap-kicker{font:800 15px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:rgba(40,20,70,.45);padding:6px 14px;border-radius:999px;text-shadow:0 2px 6px rgba(0,0,0,.5)}" +
+        ".pf-recap-note{min-width:132px;height:132px;padding:0 18px;border-radius:999px;display:grid;place-items:center;font:900 76px/1 system-ui,-apple-system,sans-serif;color:#fff;background:var(--pf-recap-color,#ff5d73);border:6px solid rgba(255,255,255,.92);box-shadow:0 10px 34px rgba(0,0,0,.35),0 0 40px var(--pf-recap-color,#ff5d73);text-shadow:0 3px 8px rgba(0,0,0,.35)}" +
+        ".pf-recap-friend{font:900 28px/1.15 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(40,20,70,.5);padding:8px 18px;border-radius:22px;text-shadow:0 2px 6px rgba(0,0,0,.55);max-width:100%}" +
+        ".pf-recap.pop .pf-recap-note,.pf-recap.pop .pf-recap-friend{animation:pfRecapPop .42s cubic-bezier(.2,1.4,.4,1)}" +
+        "@keyframes pfRecapPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}";
+      document.head.appendChild(st);
+    }
     root.prepend(stage);
     const q = (s) => stage.querySelector(s);
     const video = q(".sf-video"), poster = q(".sf-poster");
     const canvas = q(".sf-fx"), ctx = canvas.getContext("2d");
     const ambientImg = q(".sf-ambient-img"), ambient = q(".sf-ambient-canvas"), actx = ambient.getContext("2d");
     const pill = q(".sf-pill"), pillNote = q(".sf-pill-note"), pillTitle = q(".sf-pill-title");
-    const caption = q(".sf-caption"), pauseBtn = q(".sf-pause"), skipBtn = q(".sf-skip");
+    const caption = q(".sf-caption"), recapEl = q(".pf-recap"), recapNoteEl = q(".pf-recap-note"), recapFriendEl = q(".pf-recap-friend"), pauseBtn = q(".sf-pause"), skipBtn = q(".sf-skip");
     const progress = q(".sf-progress"), fill = q(".sf-progress-fill");
     const end = q(".sf-end"), replay = q(".sf-replay"), flash = q(".sf-flash");
     const titles = SCENES.map(s => s.title);
@@ -51,6 +72,8 @@
     video.setAttribute("aria-label", "Luna's Singing Forest animated episode");
 
     let active = false, userPaused = false, ended = false;
+    let recapShown = -1, recapIntro = false, recapDone = false, recapNote = -1;
+    const recapNotesDone = new Set();
     let generation = 0, chapter = -1, busy = false, pending = -1;
     let raf = 0, poll = 0, lastFrame = 0, lastAmbient = 0, lastPlay = 0;
     let width = 1, height = 1, dpr = 1;
@@ -194,7 +217,7 @@
           if (!active || gen !== generation) return;
           pill.classList.remove("is-singing");
           // Keep about 2.8 seconds of quiet room for Blue despite audio timing variations.
-          const boundary=i+1<SCENES.length?SCENES[i+1].start:(Number.isFinite(video.duration)?video.duration:TOTAL);
+          const boundary=i+1<SCENES.length?SCENES[i+1].start:RECAP_START;
           const remaining=boundary-video.currentTime;
           if(remaining>0 && chapterAt(video.currentTime)===i){
             video.playbackRate=Math.max(.65,Math.min(i===0?1:1.6,remaining/(QUIET_MS/1000)));
@@ -214,6 +237,70 @@
       }
     }
 
+
+    function recapPop() {
+      recapEl.classList.remove("pop");
+      void recapEl.offsetWidth;
+      recapEl.classList.add("pop");
+    }
+    function recapShow(kind, i) {
+      recapEl.hidden = false;
+      if (kind === "intro") {
+        recapNoteEl.textContent = "\u266a";
+        recapFriendEl.textContent = RECAP_INTRO_TEXT;
+        recapEl.style.setProperty("--pf-recap-color", COLORS[0]);
+      } else if (kind === "note") {
+        recapNoteEl.textContent = LABELS[i];
+        recapFriendEl.textContent = titles[i] || "";
+        recapEl.style.setProperty("--pf-recap-color", COLORS[i]);
+        pillNote.textContent = LABELS[i];
+        pillTitle.textContent = titles[i] || "";
+        pill.style.setProperty("--sf-color", COLORS[i]);
+        recapNote = i;
+      } else {
+        recapNoteEl.textContent = "\u266a";
+        recapFriendEl.textContent = RECAP_END_TEXT;
+        recapEl.style.setProperty("--pf-recap-color", COLORS[11]);
+      }
+      recapPop();
+    }
+    function recapHide() {
+      recapEl.hidden = true;
+      recapEl.classList.remove("pop");
+    }
+    function updateRecap() {
+      if (!active || !startedAudio) return;
+      const t = video.currentTime || 0;
+      if (t < RECAP_START - 0.05) {
+        if (recapShown !== -1 || recapIntro || recapDone) { recapShown = -1; recapIntro = false; recapDone = false; recapNote = -1; recapNotesDone.clear(); recapHide(); }
+        return;
+      }
+      if (video.playbackRate !== 1) video.playbackRate = 1;
+      const rel = t - RECAP_START;
+      const lastBusy = busy || pending >= 0;
+      if (!recapIntro && rel >= RECAP_INTRO_AT && !lastBusy) {
+        recapIntro = true;
+        recapShow("intro", 0);
+        playBuffer("recap-intro", 0, opts.voice("recap_intro"), .92);
+      }
+      for (let k = 0; k < 12; k++) {
+        if (rel + 0.0001 >= RECAP_NOTES_AT[k] && !recapNotesDone.has(k)) {
+          recapNotesDone.add(k);
+          recapIntro = true;
+          recapShown = k;
+          recapShow("note", k);
+          pill.classList.add("is-singing");
+          playBuffer("recap-note", k, opts.note(NOTES[k]), .84).then(() => { if (recapNote === k) pill.classList.remove("is-singing"); });
+          burst(width * (0.2 + 0.6 * (k / 11)), height * 0.72, k, EFFECTS[k % EFFECTS.length]);
+        }
+      }
+      if (!recapDone && rel >= RECAP_END_AT) {
+        recapDone = true;
+        recapShow("end", 11);
+        playBuffer("recap-end", 11, opts.voice("recap_end"), .92);
+      }
+    }
+
     function showEnd() {
       if (!active || !ended) return;
       video.playbackRate=1;
@@ -225,6 +312,7 @@
 
     function sync() {
       if (!active) return;
+      updateRecap();
       const t = video.currentTime || 0;
       const i = chapterAt(t);
       if (i !== chapter) {
@@ -543,7 +631,9 @@
     function tap(x,y) {
       if (!active) return;
       const r=root.getBoundingClientRect();
-      const i=chapterAt(video.currentTime||0);
+      let i = chapterAt(video.currentTime || 0);
+      // During the ending recap, a tap plays the recap note now showing.
+      if ((video.currentTime || 0) >= RECAP_START && recapNote >= 0) i = recapNote;
       const type=EFFECTS[taps % EFFECTS.length];
       taps++;
       burst(x-r.left,y-r.top,i,type);
@@ -556,24 +646,12 @@
       // Every tap plays the complete current note through the shared compressor.
       playBuffer("tap",soundChapter,opts.note(NOTES[soundChapter]),(narrating ? .24 : .43)/Math.sqrt(1+live.length*.5));
     }
-
-    let lastTap=null;
     root.addEventListener("pointerdown", e => {
       if (!active) return;
-      if (e.target.closest && e.target.closest("button")) { lastTap=null; return; }
+      if (e.target.closest && e.target.closest("button")) { return; }
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
-      const now=performance.now();
-      const isDouble=lastTap && now-lastTap.time<=340 && Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=65;
-      if(isDouble && !ended) {
-        lastTap=null;
-        skip();
-        taps++;
-        const rr=root.getBoundingClientRect();
-        burst(e.clientX-rr.left,e.clientY-rr.top,chapterAt(video.currentTime||0));
-        return;
-      }
-      lastTap={time:now,x:e.clientX,y:e.clientY};
+      // Taps and clicks never skip: every tap plays the current note and shows a fun reaction.
       tap(e.clientX,e.clientY);
     });
     root.addEventListener("contextmenu",e=>e.preventDefault());
@@ -615,6 +693,7 @@
     }
 
     function start() {
+      recapShown = -1; recapIntro = false; recapDone = false; recapNote = -1; recapNotesDone.clear(); recapHide();
       generation++;
       video.playbackRate=1;
       stopAudio();

@@ -760,19 +760,22 @@
       revealed = true;
       finalePlayed = true;
       caption = PAGES[pageIdx].sayText;
+      // Uncut chromatic recap: each of jj's recordings finishes before the next begins.
+      var recapEnd = 20545;
+      var recapAt = [0, 2069, 3671, 5463, 7110, 8638, 10240, 11975, 13744, 15429, 17047, 18679];
       for (var k = 0; k < 12; k++) {
         (function (idx) {
-          later(idx * 270, function () {
+          later(recapAt[idx], function () {
             onSolo(idx);
             finalePulses[idx] = 1;
           });
         })(k);
       }
-      later(12 * 270 + 260, function () {
+      later(recapEnd + 260, function () {
         onChord([0, 4, 7, 11], { label: "Cmaj7" });
         spawnPetals(W * 0.5, H * 0.42, 32);
       });
-      later(12 * 270 + 1350, function () {
+      later(recapEnd + 1350, function () {
         onSpeak("end-say", PAGES[pageIdx].sayText);
       });
     }

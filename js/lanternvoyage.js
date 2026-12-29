@@ -1032,10 +1032,12 @@
       bubbleText = "Grand Finale! All 12 Lantern Friends sing the Chromatic Symphony!";
       bubbleSub = "12 Notes · C to B · Real Harmony";
 
-      // Ascending 12-note chromatic cascade
+      // Ascending 12-note chromatic cascade, uncut: each recording finishes before the next begins.
+      var recapAt = [0, 2069, 3671, 5463, 7110, 8638, 10240, 11975, 13744, 15429, 17047, 18679];
+      var recapShift = 21095 - (550 + 11 * 320);
       for (var n = 0; n < 12; n++) {
         (function (idx) {
-          later(550 + idx * 320, function () {
+          later(550 + recapAt[idx], function () {
             onSolo(idx);
             dockPulses[idx] = 1;
             var angle = Math.PI + (idx / 11) * Math.PI;
@@ -1055,7 +1057,7 @@
         { at: 8900, notes: [0, 4, 7, 11], label: "Cmaj7 · 1-3-5-7" }
       ];
       cadence.forEach(function (c) {
-        later(c.at, function () {
+        later(c.at + recapShift, function () {
           onChord(c.notes, { mode: "finale", label: c.label });
           chordBadge = c.label;
           chordBadgeTimer = 2.4;
@@ -1064,7 +1066,7 @@
         });
       });
 
-      later(10400, function () {
+      later(10400 + recapShift, function () {
         phase = "ended";
         busy = false;
         bubbleText = "Hooray! You sailed all 12 notes & 24 stops! Tap any lantern to play, or Voyage Again!";

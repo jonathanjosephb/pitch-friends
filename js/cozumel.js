@@ -8,8 +8,17 @@
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
   const STARTS = [0,23.25,38.25,60.583333,72.5,93.166667,105.041667,125.833334,140.375001,153.541668,175.208335,188.875002];
   const TOTAL = 212.0;
+
+  /* Ending recap: chromatic scale C4-B4 from jj's recordings, synced to the appended montage. */
+  const RECAP_START = 212.0;
+  const RECAP_INTRO_AT = 1.2;
+  const RECAP_NOTES_AT = [7.0, 9.083333, 10.708333, 12.5, 14.166667, 15.708333, 17.333333, 19.083333, 20.875, 22.583333, 24.208333, 25.833333];
+  const RECAP_END_AT = 27.958333;
+  const RECAP_INTRO_TEXT = "Let's hear all our notes! Can you sing them with me?";
+  const RECAP_END_TEXT = "Great job, Blue!";
   const SING = {"0": "Can you sing it with me?", "2": "Canta, Blue! Sing it!", "4": "Can you sing it with me?", "6": "Sing it, Blue!", "9": "Canta, Blue! Can you sing it with me?", "11": "Sing it with me, Blue!"};
   const VOICE_KEYS = [...NOTES.map((_, i) => "movie" + (i + 1)), ...Object.keys(SING).map(i => "sing" + (Number(i) + 1))];
+  VOICE_KEYS.push("recap_intro", "recap_end");
   const EFFECTS = ["bubbles","splashes","fish","shells"];
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -25,15 +34,27 @@
       '<canvas class="cz-fx" aria-hidden="true"></canvas>' +
       '<div class="cz-pill" aria-live="off"><span class="cz-pill-note">C</span><span class="cz-pill-title">Hola, Cozumel!</span></div>' +
       '<div class="cz-caption" aria-live="polite"></div>' +
+      '<div class="pf-recap" hidden aria-live="polite"><div class="pf-recap-kicker">Chromatic scale</div><div class="pf-recap-note"></div><div class="pf-recap-friend"></div></div>' +
       '<div class="cz-controls"><button type="button" class="cz-pause" aria-label="Pause episode">Ⅱ</button><div class="cz-progress" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cz-progress-fill"></div></div><button type="button" class="cz-skip" aria-label="Skip to next scene">⏭</button></div>' +
       '<div class="cz-end" hidden><div class="cz-end-title">¡Adiós, Cozumel! The End</div><button type="button" class="cz-replay">▶ Watch Again</button></div>';
+    if (!document.getElementById("pf-recap-style")) {
+      const st = document.createElement("style"); st.id = "pf-recap-style";
+      st.textContent = ".pf-recap{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;width:92%}" +
+        ".pf-recap[hidden]{display:none}" +
+        ".pf-recap-kicker{font:800 15px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:rgba(40,20,70,.45);padding:6px 14px;border-radius:999px;text-shadow:0 2px 6px rgba(0,0,0,.5)}" +
+        ".pf-recap-note{min-width:132px;height:132px;padding:0 18px;border-radius:999px;display:grid;place-items:center;font:900 76px/1 system-ui,-apple-system,sans-serif;color:#fff;background:var(--pf-recap-color,#ff5d73);border:6px solid rgba(255,255,255,.92);box-shadow:0 10px 34px rgba(0,0,0,.35),0 0 40px var(--pf-recap-color,#ff5d73);text-shadow:0 3px 8px rgba(0,0,0,.35)}" +
+        ".pf-recap-friend{font:900 28px/1.15 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(40,20,70,.5);padding:8px 18px;border-radius:22px;text-shadow:0 2px 6px rgba(0,0,0,.55);max-width:100%}" +
+        ".pf-recap.pop .pf-recap-note,.pf-recap.pop .pf-recap-friend{animation:pfRecapPop .42s cubic-bezier(.2,1.4,.4,1)}" +
+        "@keyframes pfRecapPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}";
+      document.head.appendChild(st);
+    }
     root.prepend(stage);
     const q = (s) => stage.querySelector(s);
     const video = q(".cz-video"), poster = q(".cz-poster");
     const canvas = q(".cz-fx"), ctx = canvas.getContext("2d");
     const ambientImg = q(".cz-ambient-img"), ambient = q(".cz-ambient-canvas"), actx = ambient.getContext("2d");
     const pill = q(".cz-pill"), pillNote = q(".cz-pill-note"), pillTitle = q(".cz-pill-title");
-    const caption = q(".cz-caption"), pauseBtn = q(".cz-pause"), skipBtn = q(".cz-skip");
+    const caption = q(".cz-caption"), recapEl = q(".pf-recap"), recapNoteEl = q(".pf-recap-note"), recapFriendEl = q(".pf-recap-friend"), pauseBtn = q(".cz-pause"), skipBtn = q(".cz-skip");
     const progress = q(".cz-progress"), fill = q(".cz-progress-fill");
     const end = q(".cz-end"), replay = q(".cz-replay"), flash = q(".cz-flash");
     const titles = opts.scenes.map(s => s.title);
@@ -48,6 +69,8 @@
     video.setAttribute("aria-label", "Blue's Cozumel Beach Adventure animated movie");
 
     let active = false, userPaused = false, ended = false;
+    let recapShown = -1, recapIntro = false, recapDone = false, recapNote = -1;
+    const recapNotesDone = new Set();
     let audioQueue = [];
     let generation = 0, chapter = -1, busy = false, pending = -1;
     let raf = 0, poll = 0, lastFrame = 0, lastAmbient = 0, lastPlay = 0;
@@ -193,6 +216,70 @@
       }
     }
 
+
+    function recapPop() {
+      recapEl.classList.remove("pop");
+      void recapEl.offsetWidth;
+      recapEl.classList.add("pop");
+    }
+    function recapShow(kind, i) {
+      recapEl.hidden = false;
+      if (kind === "intro") {
+        recapNoteEl.textContent = "\u266a";
+        recapFriendEl.textContent = RECAP_INTRO_TEXT;
+        recapEl.style.setProperty("--pf-recap-color", COLORS[0]);
+      } else if (kind === "note") {
+        recapNoteEl.textContent = LABELS[i];
+        recapFriendEl.textContent = titles[i] || "";
+        recapEl.style.setProperty("--pf-recap-color", COLORS[i]);
+        pillNote.textContent = LABELS[i];
+        pillTitle.textContent = titles[i] || "";
+        pill.style.setProperty("--cz-color", COLORS[i]);
+        recapNote = i;
+      } else {
+        recapNoteEl.textContent = "\u266a";
+        recapFriendEl.textContent = RECAP_END_TEXT;
+        recapEl.style.setProperty("--pf-recap-color", COLORS[11]);
+      }
+      recapPop();
+    }
+    function recapHide() {
+      recapEl.hidden = true;
+      recapEl.classList.remove("pop");
+    }
+    function updateRecap() {
+      if (!active || !startedAudio) return;
+      const t = video.currentTime || 0;
+      if (t < RECAP_START - 0.05) {
+        if (recapShown !== -1 || recapIntro || recapDone) { recapShown = -1; recapIntro = false; recapDone = false; recapNote = -1; recapNotesDone.clear(); recapHide(); }
+        return;
+      }
+      if (video.playbackRate !== 1) video.playbackRate = 1;
+      const rel = t - RECAP_START;
+      const lastBusy = busy || pending >= 0 || audioQueue.length > 0;
+      if (!recapIntro && rel >= RECAP_INTRO_AT && !lastBusy) {
+        recapIntro = true;
+        recapShow("intro", 0);
+        playBuffer("recap-intro", 0, opts.voice("recap_intro"), .92);
+      }
+      for (let k = 0; k < 12; k++) {
+        if (rel + 0.0001 >= RECAP_NOTES_AT[k] && !recapNotesDone.has(k)) {
+          recapNotesDone.add(k);
+          recapIntro = true;
+          recapShown = k;
+          recapShow("note", k);
+          pill.classList.add("is-singing");
+          playBuffer("recap-note", k, opts.note(NOTES[k]), .84).then(() => { if (recapNote === k) pill.classList.remove("is-singing"); });
+          burst(width * (0.2 + 0.6 * (k / 11)), height * 0.72, k, EFFECTS[k % EFFECTS.length]);
+        }
+      }
+      if (!recapDone && rel >= RECAP_END_AT) {
+        recapDone = true;
+        recapShow("end", 11);
+        playBuffer("recap-end", 11, opts.voice("recap_end"), .92);
+      }
+    }
+
     function showEnd() {
       if (!active || !ended) return;
       end.hidden = false;
@@ -203,6 +290,7 @@
 
     function sync() {
       if (!active) return;
+      updateRecap();
       const t = video.currentTime || 0;
       const i = chapterAt(t);
       if (i !== chapter) {
@@ -516,7 +604,9 @@
     function tap(x,y) {
       if (!active) return;
       const r=root.getBoundingClientRect();
-      const i=chapterAt(video.currentTime||0);
+      let i = chapterAt(video.currentTime || 0);
+      // During the ending recap, a tap plays the recap note now showing.
+      if ((video.currentTime || 0) >= RECAP_START && recapNote >= 0) i = recapNote;
       const type=EFFECTS[taps % EFFECTS.length];
       taps++;
       burst(x-r.left,y-r.top,i,type);
@@ -526,24 +616,12 @@
       const narrating=[...mainVoices].some(v=>v.entry.kind==="narration");
       playBuffer("tap",i,opts.note(NOTES[i]),(narrating ? .24 : .43)/Math.sqrt(1+live.length*.5));
     }
-
-    let lastTap=null;
     root.addEventListener("pointerdown", e => {
       if (!active) return;
-      if (e.target.closest && e.target.closest("button")) { lastTap=null; return; }
+      if (e.target.closest && e.target.closest("button")) { return; }
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
-      const now=performance.now();
-      const isDouble=lastTap && now-lastTap.time<=340 && Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=65;
-      if(isDouble && !ended) {
-        lastTap=null;
-        skip();
-        const r=root.getBoundingClientRect();
-        taps++;
-        burst(e.clientX-r.left,e.clientY-r.top,chapterAt(video.currentTime||0),"sparkles");
-        return;
-      }
-      lastTap={time:now,x:e.clientX,y:e.clientY};
+      // Taps and clicks never skip: every tap plays the current note and shows a fun reaction.
       tap(e.clientX,e.clientY);
     });
     root.addEventListener("contextmenu",e=>e.preventDefault());
@@ -568,6 +646,15 @@
       if(!active || ended) return;
       const i=chapterAt(video.currentTime||0);
       if(i>=11) {
+        // The visible skip button on the last scene goes to the ending recap instead of ending the movie.
+        if ((video.currentTime || 0) < RECAP_START - 0.05) {
+          generation++; stopAudio(); busy = false; pending = -1; audioQueue = []; startedAudio = true;
+          caption.classList.remove("is-visible"); pill.classList.remove("is-singing");
+          video.currentTime = RECAP_START + 0.02;
+          if (!userPaused) tryPlay(true);
+          return;
+        }
+        return; // during the recap, keep playing it
         generation++;stopAudio();busy=false;pending=-1;audioQueue=[];
         video.pause();ended=true;
         fill.style.transform="scaleX(1)";progress.setAttribute("aria-valuenow","100");
@@ -589,12 +676,12 @@
     }
 
     function start() {
+      recapShown = -1; recapIntro = false; recapDone = false; recapNote = -1; recapNotesDone.clear(); recapHide();
       generation++;
       stopAudio();
       active=true; userPaused=false; ended=false;
       busy=false; pending=-1; audioQueue=[]; startedAudio=false;
-      taps=0; log=[]; lastTap=null;
-      end.hidden=true;
+      taps=0; log=[];       end.hidden=true;
       caption.classList.remove("is-visible");
       pill.classList.remove("is-singing");
       pauseBtn.textContent="Ⅱ";

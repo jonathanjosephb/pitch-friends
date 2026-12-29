@@ -736,6 +736,104 @@
     } catch (e) { /* ignore */ }
   }
 
+
+  window.pfPlayRecap = function () { return pfPlayRecap.apply(null, arguments); };
+  window.pfRecapStop = function () { return pfRecapStop(); };
+  /* Ending chromatic recap (jj, Dec 29): every mode ends by playing jj's 12 recordings C4..B4 in order. */
+  const PF_RECAP_IDS = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+  const pfRecapVoices = {};
+  let pfRecapLoading = null;
+  function pfRecapLoad() {
+    if (!pfRecapLoading) {
+      pfRecapLoading = Promise.all([
+        ...PF_RECAP_IDS.map(async (id) => { if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]); }),
+        ...["recap_intro", "recap_end"].map(async (k) => { if (!pfRecapVoices[k]) pfRecapVoices[k] = await decodeFromUrls(["audio/recap/" + k + ".m4a", "audio/recap/" + k + ".mp3"]); })
+      ]).catch((e) => { pfRecapLoading = null; });
+    }
+    return pfRecapLoading;
+  }
+  let pfRecapTimers = [];
+  let pfRecapVoicesPlaying = [];
+  let pfRecapEl = null;
+  function pfRecapEnsureEl() {
+    if (pfRecapEl) return pfRecapEl;
+    if (!document.getElementById("pf-recap-style")) {
+      const st = document.createElement("style"); st.id = "pf-recap-style";
+      st.textContent = ".pf-recap{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:20;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;width:92%}" +
+        ".pf-recap[hidden]{display:none}" +
+        ".pf-recap-kicker{font:800 15px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:rgba(40,20,70,.45);padding:6px 14px;border-radius:999px;text-shadow:0 2px 6px rgba(0,0,0,.5)}" +
+        ".pf-recap-note{min-width:132px;height:132px;padding:0 18px;border-radius:999px;display:grid;place-items:center;font:900 76px/1 system-ui,-apple-system,sans-serif;color:#fff;background:var(--pf-recap-color,#ff5d73);border:6px solid rgba(255,255,255,.92);box-shadow:0 10px 34px rgba(0,0,0,.35),0 0 40px var(--pf-recap-color,#ff5d73);text-shadow:0 3px 8px rgba(0,0,0,.35)}" +
+        ".pf-recap-friend{font:900 28px/1.15 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(40,20,70,.5);padding:8px 18px;border-radius:22px;text-shadow:0 2px 6px rgba(0,0,0,.55);max-width:100%}" +
+        ".pf-recap.pop .pf-recap-note,.pf-recap.pop .pf-recap-friend{animation:pfRecapPop .42s cubic-bezier(.2,1.4,.4,1)}" +
+        "@keyframes pfRecapPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}";
+      document.head.appendChild(st);
+    }
+    const el = document.createElement("div");
+    el.className = "pf-recap"; el.hidden = true;
+    el.innerHTML = '<div class="pf-recap-kicker">Chromatic scale</div><div class="pf-recap-note"></div><div class="pf-recap-friend"></div>';
+    pfRecapEl = el;
+    return el;
+  }
+  function pfRecapStop() {
+    pfRecapTimers.forEach(clearTimeout); pfRecapTimers = [];
+    pfRecapVoicesPlaying.forEach((v) => { try { v.stop(); } catch (e) {} });
+    pfRecapVoicesPlaying = [];
+    if (pfRecapEl) { pfRecapEl.hidden = true; if (pfRecapEl.parentNode) pfRecapEl.parentNode.removeChild(pfRecapEl); }
+  }
+  function pfRecapPlay(buf, vol) {
+    if (!buf || !audioCtx) return 0;
+    try {
+      const src = audioCtx.createBufferSource();
+      const gain = audioCtx.createGain();
+      src.buffer = buf; gain.gain.value = vol;
+      src.connect(gain); gain.connect(mvOut());
+      src.start(0);
+      pfRecapVoicesPlaying.push(src);
+      return buf.duration;
+    } catch (e) { return 0; }
+  }
+  /* Plays the recap on `stage`, calling onNote(i, id) as each note starts, then done(). Returns nothing. */
+  function pfPlayRecap(stage, alive, onNote, done) {
+    pfRecapStop();
+    pfRecapLoad().then(() => {
+      if (!alive()) { done(); return; }
+      const el = pfRecapEnsureEl();
+      stage.appendChild(el);
+      const noteEl = el.querySelector(".pf-recap-note"), friendEl = el.querySelector(".pf-recap-friend");
+      const pop = () => { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); };
+      const later = (ms, fn) => { pfRecapTimers.push(setTimeout(() => { if (alive()) fn(); }, ms)); };
+      el.hidden = false;
+      noteEl.textContent = "\u266a";
+      friendEl.textContent = "Let's hear all our notes! Can you sing them with me?";
+      el.style.setProperty("--pf-recap-color", (NOTE_BY_ID.C4 || {}).color || "#ff5d73");
+      pop();
+      const introDur = pfRecapPlay(pfRecapVoices.recap_intro, 0.92) || 5.1;
+      let t = Math.round(introDur * 1000) + 450;
+      PF_RECAP_IDS.forEach((id, i) => {
+        const buf = buffers[id];
+        const dur = buf ? buf.duration : 1.6;
+        later(t, () => {
+          const meta = NOTE_BY_ID[id] || {};
+          noteEl.textContent = meta.name || id;
+          friendEl.textContent = (i + 1) + " of 12";
+          el.style.setProperty("--pf-recap-color", meta.color || "#ff5d73");
+          pop();
+          pfRecapPlay(buf, 0.9);
+          if (onNote) onNote(i, id);
+        });
+        t += Math.round(dur * 1000) + 160;
+      });
+      later(t + 250, () => {
+        noteEl.textContent = "\u266a";
+        friendEl.textContent = "Great job, Blue!";
+        el.style.setProperty("--pf-recap-color", (NOTE_BY_ID.B4 || {}).color || "#8A5A32");
+        pop();
+        const d = pfRecapPlay(pfRecapVoices.recap_end, 0.92) || 2.6;
+        later(Math.round(d * 1000) + 700, () => { pfRecapStop(); done(); });
+      });
+    });
+  }
+
   /* ---------- v7y: warm chords under song melodies (jj: every mode that has songs has both melody and chords) ----------
      Only jj's own recordings (audio/C4..B4, naturals) are used. Chord tones are started at the same audio-clock moment as
      the melody note (sample-synced) and kept soft so the melody sings clearly on top. Each song mode keeps its own small
@@ -1474,6 +1572,7 @@
   function palClearLoop() { palLoop.forEach(clearTimeout); palLoop = []; }
 
   function palClearAll() {
+    pfRecapStop();
     palClearLoop();
     palTimers.forEach(clearTimeout);
     palTimers = [];
@@ -1716,10 +1815,12 @@
     });
     palLater(t + 3200, () => {
       fin.innerHTML = "";
-      palFinaleOn = false;
       palCount = 0;
       palBag = [];
-      palShow();
+      pfPlayRecap($("pals-stage"), () => palsRunning, null, () => {
+        palFinaleOn = false;
+        palShow();
+      });
     });
   }
 
@@ -1945,6 +2046,7 @@
   }
   function glClearLoop() { glLoop.forEach(clearTimeout); glLoop = []; }
   function glClearAll() {
+    pfRecapStop();
     glClearLoop();
     glTimers.forEach(clearTimeout);
     glTimers = [];
@@ -2173,10 +2275,12 @@
     });
     glLater(t + 3200, () => {
       fin.innerHTML = "";
-      glFinaleOn = false;
       glCount = 0;
       glBag = [];
-      glShow();
+      pfPlayRecap($("glow-stage"), () => glRunning, null, () => {
+        glFinaleOn = false;
+        glShow();
+      });
     });
   }
 
@@ -2377,6 +2481,7 @@
   }
   function bkClearLoop() { bkLoop.forEach(clearTimeout); bkLoop = []; }
   function bkClearAll() {
+    pfRecapStop();
     bkClearLoop();
     bkTimers.forEach(clearTimeout);
     bkTimers = [];
@@ -2606,10 +2711,12 @@
     });
     bkLater(t + 3200, () => {
       fin.innerHTML = "";
-      bkFinaleOn = false;
       bkCount = 0;
       bkBag = [];
-      bkShow();
+      pfPlayRecap($("book-stage"), () => bkRunning, null, () => {
+        bkFinaleOn = false;
+        bkShow();
+      });
     });
   }
 
@@ -2762,6 +2869,7 @@
   }
   function anClearLoop() { anLoop.forEach(clearTimeout); anLoop = []; }
   function anClearAll() {
+    pfRecapStop();
     anClearLoop();
     anTimers.forEach(clearTimeout);
     anTimers = [];
@@ -3001,10 +3109,12 @@
     });
     anLater(t + 3200, () => {
       fin.innerHTML = "";
-      anFinaleOn = false;
       anCount = 0;
       anBag = [];
-      anShow();
+      pfPlayRecap($("anime-stage"), () => anRunning, null, () => {
+        anFinaleOn = false;
+        anShow();
+      });
     });
   }
 

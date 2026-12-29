@@ -913,6 +913,7 @@
       targetPage = clamp(targetPage, 0, PAGES.length);
       if (targetPage === page && !flip.active) return;
       clearFinaleTimers();
+      if (window.pfRecapStop) window.pfRecapStop();
       if (cbs && cbs.onStopSpeak) cbs.onStopSpeak();
       if (instant) {
         page = targetPage;
@@ -984,7 +985,15 @@
         finaleTimers.push(id);
       });
       var sid = setTimeout(function () {
-        if (running && page === PAGES.length) speak("end-say", PAGES[PAGES.length - 1].sayText);
+        if (!(running && page === PAGES.length)) return;
+        speak("end-say", PAGES[PAGES.length - 1].sayText);
+        // Ending chromatic recap: all 12 of jj's recordings, C4 to B4, in order.
+        if (window.pfPlayRecap) {
+          var stage = canvas.parentNode || document.body;
+          setTimeout(function () {
+            if (running && page === PAGES.length) window.pfPlayRecap(stage, function () { return running && page === PAGES.length; }, null, function () {});
+          }, 2600);
+        }
       }, 2500);
       finaleTimers.push(sid);
     }
@@ -1723,6 +1732,7 @@
       },
       stop: function () {
         running = false;
+        if (window.pfRecapStop) window.pfRecapStop();
         clearFinaleTimers();
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       },

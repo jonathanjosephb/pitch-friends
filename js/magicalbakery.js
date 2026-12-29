@@ -8,7 +8,16 @@
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
   const SCENES = [{"start": 0.0, "sing": "movie1_sing", "singText": "Can you sing it with me, Blue?"}, {"start": 18.958333}, {"start": 25.208333, "sing": "movie3_sing", "singText": "Sing it, Blue! Can you sing it with me?"}, {"start": 40.166667}, {"start": 46.416667}, {"start": 53.083333, "sing": "movie6_sing", "singText": "Your turn to sing! Can you sing it with me?"}, {"start": 67.041667}, {"start": 73.791667}, {"start": 80.333333, "sing": "movie9_sing", "singText": "Can you sing it with me, Blue?"}, {"start": 93.875}, {"start": 100.208333}, {"start": 106.708333, "sing": "movie12_sing", "singText": "Sing with me, Blue!"}];
   const TOTAL = 122.125;
+
+  /* Ending recap: chromatic scale C4-B4 from jj's recordings, synced to the appended montage. */
+  const RECAP_START = 122.125;
+  const RECAP_INTRO_AT = 1.2;
+  const RECAP_NOTES_AT = [7.0, 9.083333, 10.708333, 12.5, 14.166667, 15.708333, 17.333333, 19.083333, 20.875, 22.583333, 24.208333, 25.833333];
+  const RECAP_END_AT = 27.958333;
+  const RECAP_INTRO_TEXT = "Let's hear all our notes! Can you sing them with me?";
+  const RECAP_END_TEXT = "Great job, Blue!";
   const VOICE_KEYS = NOTES.map((_, i) => "movie" + (i + 1)).concat(SCENES.filter(s => s.sing).map(s => s.sing));
+  VOICE_KEYS.push("recap_intro", "recap_end");
   const QUIET_MS = 2600;
   const EFFECTS = ["fruit","peas","berries","sparkles","flour"];
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -25,15 +34,27 @@
       '<canvas class="mb-fx" aria-hidden="true"></canvas>' +
       '<div class="mb-pill" aria-live="off"><span class="mb-pill-note">C</span><span class="mb-pill-title">Whole-Grain Bread</span></div>' +
       '<div class="mb-caption" aria-live="polite"></div>' +
+      '<div class="pf-recap" hidden aria-live="polite"><div class="pf-recap-kicker">Chromatic scale</div><div class="pf-recap-note"></div><div class="pf-recap-friend"></div></div>' +
       '<div class="mb-controls"><button type="button" class="mb-pause" aria-label="Pause episode">Ⅱ</button><div class="mb-progress" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="mb-progress-fill"></div></div><button type="button" class="mb-skip" aria-label="Skip to next scene">⏭</button></div>' +
       '<div class="mb-end" hidden><div class="mb-end-title">Healthy and Yummy! The End</div><button type="button" class="mb-replay">▶ Watch Again</button></div>';
+    if (!document.getElementById("pf-recap-style")) {
+      const st = document.createElement("style"); st.id = "pf-recap-style";
+      st.textContent = ".pf-recap{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;width:92%}" +
+        ".pf-recap[hidden]{display:none}" +
+        ".pf-recap-kicker{font:800 15px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:rgba(40,20,70,.45);padding:6px 14px;border-radius:999px;text-shadow:0 2px 6px rgba(0,0,0,.5)}" +
+        ".pf-recap-note{min-width:132px;height:132px;padding:0 18px;border-radius:999px;display:grid;place-items:center;font:900 76px/1 system-ui,-apple-system,sans-serif;color:#fff;background:var(--pf-recap-color,#ff5d73);border:6px solid rgba(255,255,255,.92);box-shadow:0 10px 34px rgba(0,0,0,.35),0 0 40px var(--pf-recap-color,#ff5d73);text-shadow:0 3px 8px rgba(0,0,0,.35)}" +
+        ".pf-recap-friend{font:900 28px/1.15 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(40,20,70,.5);padding:8px 18px;border-radius:22px;text-shadow:0 2px 6px rgba(0,0,0,.55);max-width:100%}" +
+        ".pf-recap.pop .pf-recap-note,.pf-recap.pop .pf-recap-friend{animation:pfRecapPop .42s cubic-bezier(.2,1.4,.4,1)}" +
+        "@keyframes pfRecapPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}";
+      document.head.appendChild(st);
+    }
     root.prepend(stage);
     const q = (s) => stage.querySelector(s);
     const video = q(".mb-video"), poster = q(".mb-poster");
     const canvas = q(".mb-fx"), ctx = canvas.getContext("2d");
     const ambientImg = q(".mb-ambient-img"), ambient = q(".mb-ambient-canvas"), actx = ambient.getContext("2d");
     const pill = q(".mb-pill"), pillNote = q(".mb-pill-note"), pillTitle = q(".mb-pill-title");
-    const caption = q(".mb-caption"), pauseBtn = q(".mb-pause"), skipBtn = q(".mb-skip");
+    const caption = q(".mb-caption"), recapEl = q(".pf-recap"), recapNoteEl = q(".pf-recap-note"), recapFriendEl = q(".pf-recap-friend"), pauseBtn = q(".mb-pause"), skipBtn = q(".mb-skip");
     const progress = q(".mb-progress"), fill = q(".mb-progress-fill");
     const end = q(".mb-end"), replay = q(".mb-replay"), flash = q(".mb-flash");
     const titles = opts.scenes.map(s => s.title);
@@ -48,6 +69,8 @@
     video.setAttribute("aria-label", "Blue's Magical Healthy Bakery animated movie");
 
     let active = false, userPaused = false, ended = false;
+    let recapShown = -1, recapIntro = false, recapDone = false, recapNote = -1;
+    const recapNotesDone = new Set();
     let audioQueue = [];
     let generation = 0, chapter = -1, busy = false, pending = -1;
     let raf = 0, poll = 0, lastFrame = 0, lastAmbient = 0, lastPlay = 0;
@@ -208,6 +231,70 @@
       }
     }
 
+
+    function recapPop() {
+      recapEl.classList.remove("pop");
+      void recapEl.offsetWidth;
+      recapEl.classList.add("pop");
+    }
+    function recapShow(kind, i) {
+      recapEl.hidden = false;
+      if (kind === "intro") {
+        recapNoteEl.textContent = "\u266a";
+        recapFriendEl.textContent = RECAP_INTRO_TEXT;
+        recapEl.style.setProperty("--pf-recap-color", COLORS[0]);
+      } else if (kind === "note") {
+        recapNoteEl.textContent = LABELS[i];
+        recapFriendEl.textContent = titles[i] || "";
+        recapEl.style.setProperty("--pf-recap-color", COLORS[i]);
+        pillNote.textContent = LABELS[i];
+        pillTitle.textContent = titles[i] || "";
+        pill.style.setProperty("--mb-color", COLORS[i]);
+        recapNote = i;
+      } else {
+        recapNoteEl.textContent = "\u266a";
+        recapFriendEl.textContent = RECAP_END_TEXT;
+        recapEl.style.setProperty("--pf-recap-color", COLORS[11]);
+      }
+      recapPop();
+    }
+    function recapHide() {
+      recapEl.hidden = true;
+      recapEl.classList.remove("pop");
+    }
+    function updateRecap() {
+      if (!active || !startedAudio) return;
+      const t = video.currentTime || 0;
+      if (t < RECAP_START - 0.05) {
+        if (recapShown !== -1 || recapIntro || recapDone) { recapShown = -1; recapIntro = false; recapDone = false; recapNote = -1; recapNotesDone.clear(); recapHide(); }
+        return;
+      }
+      if (video.playbackRate !== 1) video.playbackRate = 1;
+      const rel = t - RECAP_START;
+      const lastBusy = busy || pending >= 0 || audioQueue.length > 0;
+      if (!recapIntro && rel >= RECAP_INTRO_AT && !lastBusy) {
+        recapIntro = true;
+        recapShow("intro", 0);
+        playBuffer("recap-intro", 0, opts.voice("recap_intro"), .92);
+      }
+      for (let k = 0; k < 12; k++) {
+        if (rel + 0.0001 >= RECAP_NOTES_AT[k] && !recapNotesDone.has(k)) {
+          recapNotesDone.add(k);
+          recapIntro = true;
+          recapShown = k;
+          recapShow("note", k);
+          pill.classList.add("is-singing");
+          playBuffer("recap-note", k, opts.note(NOTES[k]), .84).then(() => { if (recapNote === k) pill.classList.remove("is-singing"); });
+          burst(width * (0.2 + 0.6 * (k / 11)), height * 0.72, k, EFFECTS[k % EFFECTS.length]);
+        }
+      }
+      if (!recapDone && rel >= RECAP_END_AT) {
+        recapDone = true;
+        recapShow("end", 11);
+        playBuffer("recap-end", 11, opts.voice("recap_end"), .92);
+      }
+    }
+
     function showEnd() {
       if (!active || !ended) return;
       end.hidden = false;
@@ -218,6 +305,7 @@
 
     function sync() {
       if (!active) return;
+      updateRecap();
       const t = video.currentTime || 0;
       const i = chapterAt(t);
       if (i !== chapter) {
@@ -533,7 +621,9 @@
     function tap(x,y) {
       if (!active) return;
       const r=root.getBoundingClientRect();
-      const i=chapterAt(video.currentTime||0);
+      let i = chapterAt(video.currentTime || 0);
+      // During the ending recap, a tap plays the recap note now showing.
+      if ((video.currentTime || 0) >= RECAP_START && recapNote >= 0) i = recapNote;
       const type=EFFECTS[taps % EFFECTS.length];
       taps++;
       burst(x-r.left,y-r.top,i,type);
@@ -544,24 +634,12 @@
       const narrating=[...mainVoices].some(v=>(v.entry.kind==="narration" || v.entry.kind==="singalong"));
       playBuffer("tap",i,opts.note(NOTES[i]),narrating ? .24 : .43);
     }
-
-    let lastTap=null;
     root.addEventListener("pointerdown", e => {
       if (!active) return;
-      if (e.target.closest && e.target.closest("button")) { lastTap=null; return; }
+      if (e.target.closest && e.target.closest("button")) { return; }
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
-      const now=performance.now();
-      const isDouble=lastTap && now-lastTap.time<=340 && Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=65;
-      if(isDouble && !ended) {
-        lastTap=null;
-        skip();
-        taps++;
-        const rr=root.getBoundingClientRect();
-        burst(e.clientX-rr.left,e.clientY-rr.top,chapterAt(video.currentTime||0));
-        return;
-      }
-      lastTap={time:now,x:e.clientX,y:e.clientY};
+      // Taps and clicks never skip: every tap plays the current note and shows a fun reaction.
       tap(e.clientX,e.clientY);
     });
     root.addEventListener("contextmenu",e=>e.preventDefault());
@@ -602,6 +680,7 @@
     }
 
     function start() {
+      recapShown = -1; recapIntro = false; recapDone = false; recapNote = -1; recapNotesDone.clear(); recapHide();
       generation++;
       stopAudio();
       active=true; userPaused=false; ended=false;
