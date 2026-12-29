@@ -1,12 +1,12 @@
 /* Mode 50: Blue's Cloud-Balloon Show — one continuous interactive animated episode. */
 (function () {
   "use strict";
-  const VERSION = "v9x";
+  const VERSION = "v9y";
   const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const SCENES = [{"start":0.0,"sing":"s1_sing","singText":"Can you sing it with me, Blue? Laaa!"},{"start":16.375},{"start":22.041667},{"start":27.708333,"sing":"s4_sing","singText":"Sing it, Blue! Sing to the giggling sun!"},{"start":42.541667},{"start":48.208333},{"start":53.875,"sing":"s7_sing","singText":"Your turn to sing!"},{"start":66.041667},{"start":71.708333},{"start":77.375,"sing":"s10_sing","singText":"Can you sing it with me, Blue?"},{"start":90.083333},{"start":95.75,"sing":"s12_sing","singText":"Sing at the rainbow party, Blue! Your turn!"}];
+  const SCENES = [{"start":0.0,"sing":"s1_sing","singText":"Can you sing it with me, Blue?"},{"start":16.375},{"start":22.041667},{"start":27.708333,"sing":"s4_sing","singText":"Sing it, Blue! Sing to the giggling sun!"},{"start":42.541667},{"start":48.208333},{"start":53.875,"sing":"s7_sing","singText":"Your turn to sing!"},{"start":66.041667},{"start":71.708333},{"start":77.375,"sing":"s10_sing","singText":"Can you sing it with me, Blue?"},{"start":90.083333},{"start":95.75,"sing":"s12_sing","singText":"Sing at the rainbow party, Blue! Your turn!"}];
   const TOTAL = 110.875;
   const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1)).concat(SCENES.filter(s => s.sing).map(s => s.sing));
   const QUIET_MS = 2600;

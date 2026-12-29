@@ -1,7 +1,7 @@
 /* Mode 9: Pip's Paper Parade — continuous 3D papercraft Pixar-style interactive movie. */
 (function () {
   "use strict";
-  const VERSION = "v9x";
+  const VERSION = "v9y";
   const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#ff6b6b","#ff924c","#ffd147","#f4e04d","#9be564","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff758f"];

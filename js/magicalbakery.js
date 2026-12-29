@@ -1,12 +1,12 @@
 /* Mode 51: Blue's Magical Healthy Bakery — one continuous interactive animated movie with only healthy food. */
 (function () {
   "use strict";
-  const VERSION = "v9x";
+  const VERSION = "v9y";
   const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const SCENES = [{"start": 0.0, "sing": "movie1_sing", "singText": "Can you sing it with me, Blue? Laaa!"}, {"start": 18.958333}, {"start": 25.208333, "sing": "movie3_sing", "singText": "Sing it, Blue! Can you sing it with me?"}, {"start": 40.166667}, {"start": 46.416667}, {"start": 53.083333, "sing": "movie6_sing", "singText": "Your turn to sing! Can you sing it with me?"}, {"start": 67.041667}, {"start": 73.791667}, {"start": 80.333333, "sing": "movie9_sing", "singText": "Can you sing it with me, Blue?"}, {"start": 93.875}, {"start": 100.208333}, {"start": 106.708333, "sing": "movie12_sing", "singText": "Sing with me, Blue! Laaa!"}];
+  const SCENES = [{"start": 0.0, "sing": "movie1_sing", "singText": "Can you sing it with me, Blue?"}, {"start": 18.958333}, {"start": 25.208333, "sing": "movie3_sing", "singText": "Sing it, Blue! Can you sing it with me?"}, {"start": 40.166667}, {"start": 46.416667}, {"start": 53.083333, "sing": "movie6_sing", "singText": "Your turn to sing! Can you sing it with me?"}, {"start": 67.041667}, {"start": 73.791667}, {"start": 80.333333, "sing": "movie9_sing", "singText": "Can you sing it with me, Blue?"}, {"start": 93.875}, {"start": 100.208333}, {"start": 106.708333, "sing": "movie12_sing", "singText": "Sing with me, Blue!"}];
   const TOTAL = 122.125;
   const VOICE_KEYS = NOTES.map((_, i) => "movie" + (i + 1)).concat(SCENES.filter(s => s.sing).map(s => s.sing));
   const QUIET_MS = 2600;

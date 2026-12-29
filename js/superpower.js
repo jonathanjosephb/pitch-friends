@@ -1,14 +1,14 @@
 /* Mode 52: Blue's Perfect Pitch Superpower — one continuous interactive animated everyday listening movie. */
 (function () {
   "use strict";
-  const VERSION = "v9x";
+  const VERSION = "v9y";
   const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
   const STARTS = [0.0, 17.666667, 26.333333, 40.708333, 48.541667, 63.208333, 70.125, 77.625, 90.0, 97.458333, 110.416667, 117.75];
   const TOTAL = 135.166667;
-  const SING = {"0": "Can you sing it with me? Laaa!", "2": "Sing it, Blue!", "4": "Can you sing it with me? Laaa!", "7": "Sing it, Blue!", "9": "Can you sing it with me?", "11": "Sing it with me, Blue! Laaa!"};
+  const SING = {"0": "Can you sing it with me?", "2": "Sing it, Blue!", "4": "Can you sing it with me?", "7": "Sing it, Blue!", "9": "Can you sing it with me?", "11": "Sing it with me, Blue!"};
   const VOICE_KEYS = [...NOTES.map((_, i) => "movie" + (i + 1)), ...Object.keys(SING).map(i => "sing" + (Number(i) + 1))];
   const EFFECTS = ["waves","sparkles","notes","ripples"];
   const rand = (a, b) => a + Math.random() * (b - a);
