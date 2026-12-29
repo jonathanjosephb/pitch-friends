@@ -6,9 +6,10 @@
   const LABELS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const SCENES = [{"title":"Ollie's Golden Story Hall","start":0.0,"lead":0,"narration":"Tap anywhere for storybook magic!"},{"title":"Pip's Turquoise Page River","start":11.416667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Mimi's Strawberry Storybook","start":20.541667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Bruno's Lavender Reading Nook","start":29.041667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Sunny's Orange Atlas Room","start":36.833333,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Fern's Emerald Book Garden","start":46.125,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Coco's Crimson Puppet Theatre","start":55.416667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Lulu's Sapphire Staircase","start":65.083333,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Momo's Peach Tea Story","start":74.166667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Ziggy's Silver Moon Books","start":83.125,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Tilly's Lemon Sunbeam Loft","start":90.791667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"The Great Enchanted Library Dance","start":99.916667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"}];
-  const TOTAL = 107.333333;
-  const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1) + "_intro");
+  const SCENES = [{"title":"Ollie's Golden Story Hall","start":0.0,"lead":0,"narration":"Tap anywhere for storybook magic!","sing":"s1_sing","singText":"Can you sing it with me, Blue? Laaa!"},{"title":"Pip's Turquoise Page River","start":21.166667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Mimi's Strawberry Storybook","start":30.291667,"lead":0.4,"narration":"Tap anywhere for storybook magic!","sing":"s3_sing","singText":"Sing it, Blue! Sing along in the pop-up book!"},{"title":"Bruno's Lavender Reading Nook","start":49.291667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Sunny's Orange Atlas Room","start":57.083333,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Fern's Emerald Book Garden","start":66.375,"lead":0.4,"narration":"Tap anywhere for storybook magic!","sing":"s6_sing","singText":"Your turn to sing!"},{"title":"Coco's Crimson Puppet Theatre","start":83.041667,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Lulu's Sapphire Staircase","start":92.708333,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Momo's Peach Tea Story","start":101.791667,"lead":0.4,"narration":"Tap anywhere for storybook magic!","sing":"s9_sing","singText":"Can you sing it with me, Blue?"},{"title":"Ziggy's Silver Moon Books","start":118.958333,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"Tilly's Lemon Sunbeam Loft","start":126.625,"lead":0.4,"narration":"Tap anywhere for storybook magic!"},{"title":"The Great Enchanted Library Dance","start":135.75,"lead":0.4,"narration":"Tap anywhere for storybook magic!","sing":"s12_sing","singText":"Sing with your library friends, Blue! Your turn!"}];
+  const TOTAL = 154.166667;
+  const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1) + "_intro").concat(SCENES.filter(s => s.sing).map(s => s.sing));
+  const QUIET_MS = 2600;
   const EFFECTS = ["enchantedlibrary"];
   const SHAPES = ["page", "star", "book", "spark", "page", "stardust"];
   const THEME_COLORS = ["#ffd966", "#fff1b8", "#ffbf47", "#ffeaa0", "#f7d7ff", "#ffffff"];
@@ -180,6 +181,21 @@
         await playBuffer("note", i, opts.note(NOTES[i]), .82);
         if (!active || gen !== generation) return;
         pill.classList.remove("is-singing");
+        if (SCENES[i].sing) {
+          if (!await wait(300, gen)) return;
+          caption.textContent = SCENES[i].singText;
+          caption.classList.add("is-visible");
+          await playBuffer("singalong", i, opts.voice(SCENES[i].sing), .92);
+          if (!active || gen !== generation) return;
+          caption.classList.remove("is-visible");
+          if (!await wait(150, gen)) return;
+          pill.classList.add("is-singing");
+          await playBuffer("singalong-note", i, opts.note(NOTES[i]), .82);
+          if (!active || gen !== generation) return;
+          pill.classList.remove("is-singing");
+          // Quiet room for Blue to sing along.
+          if (!await wait(QUIET_MS, gen)) return;
+        }
       } finally {
         if (gen === generation) {
           busy = false;
@@ -528,18 +544,30 @@
       tryPlay(false);
       if (userPaused) return;
       const live=tapVoices.filter(v=>!v.done);
-      const narrating=[...mainVoices].some(v=>v.entry.kind==="narration");
+      const narrating=[...mainVoices].some(v=>(v.entry.kind==="narration" || v.entry.kind==="singalong"));
       const soundChapter=i;
       // Rapid taps always create visuals; limit stacked audio without cutting notes.
       // Every tap plays the complete current note through the shared compressor.
       playBuffer("tap",soundChapter,opts.note(NOTES[soundChapter]),(narrating ? .24 : .43)/Math.sqrt(1+live.length*.5));
     }
 
+    let lastTap=null;
     root.addEventListener("pointerdown", e => {
       if (!active) return;
-      if (e.target.closest && e.target.closest("button")) return;
+      if (e.target.closest && e.target.closest("button")) { lastTap=null; return; }
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
+      const now=performance.now();
+      const isDouble=lastTap && now-lastTap.time<=340 && Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=65;
+      if(isDouble && !ended) {
+        lastTap=null;
+        skip();
+        taps++;
+        const rr=root.getBoundingClientRect();
+        burst(e.clientX-rr.left,e.clientY-rr.top,chapterAt(video.currentTime||0));
+        return;
+      }
+      lastTap={time:now,x:e.clientX,y:e.clientY};
       tap(e.clientX,e.clientY);
     });
     root.addEventListener("contextmenu",e=>e.preventDefault());

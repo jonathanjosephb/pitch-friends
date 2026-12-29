@@ -6,9 +6,10 @@
   const LABELS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const SCENES = [{"title":"Nukka","start":0.0,"lead":0,"narration":"Tap anywhere for aurora magic!"},{"title":"Arctic Fox","start":15.583333,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Harp Seal","start":27.916667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Snowy Owl","start":40.416667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Reindeer","start":52.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Puffin","start":65.75,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Beluga","start":77.666667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Arctic Hare","start":91.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Narwhal","start":103.291667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Husky Pup","start":115.75,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Baby Moose","start":128.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"The Rainbow Northern Lights Crown","start":140.166667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"}];
-  const TOTAL = 152.625;
-  const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1) + "_intro");
+  const SCENES = [{"title":"Nukka","start":0.0,"lead":0,"narration":"Tap anywhere for aurora magic!","sing":"s1_sing","singText":"Can you sing it with me, Blue? Laaa!"},{"title":"Arctic Fox","start":25.375,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Harp Seal","start":37.708333,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Snowy Owl","start":50.208333,"lead":0.4,"narration":"Tap anywhere for aurora magic!","sing":"s4_sing","singText":"Sing it, Blue! Sing to the northern lights!"},{"title":"Reindeer","start":72.708333,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Puffin","start":85.791667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Beluga","start":97.708333,"lead":0.4,"narration":"Tap anywhere for aurora magic!","sing":"s7_sing","singText":"Your turn to sing!"},{"title":"Arctic Hare","start":118.708333,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Narwhal","start":130.833333,"lead":0.4,"narration":"Tap anywhere for aurora magic!","sing":"s9_sing","singText":"Can you sing it with me, Blue?"},{"title":"Husky Pup","start":151.5,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"Baby Moose","start":163.916667,"lead":0.4,"narration":"Tap anywhere for aurora magic!"},{"title":"The Rainbow Northern Lights Crown","start":175.916667,"lead":0.4,"narration":"Tap anywhere for aurora magic!","sing":"s12_sing","singText":"Sing under the rainbow lights, Blue! Your turn!"}];
+  const TOTAL = 199.25;
+  const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1) + "_intro").concat(SCENES.filter(s => s.sing).map(s => s.sing));
+  const QUIET_MS = 2600;
   const EFFECTS = ["auroraharmony"];
   const SHAPES = ["aurora", "crystal", "stardust", "aurora", "crystal", "stardust"];
   const THEME_COLORS = ["#62ffd0", "#70d9ff", "#b69cff", "#a5ffb0", "#f5a8ff", "#ffffff"];
@@ -180,6 +181,21 @@
         await playBuffer("note", i, opts.note(NOTES[i]), .82);
         if (!active || gen !== generation) return;
         pill.classList.remove("is-singing");
+        if (SCENES[i].sing) {
+          if (!await wait(300, gen)) return;
+          caption.textContent = SCENES[i].singText;
+          caption.classList.add("is-visible");
+          await playBuffer("singalong", i, opts.voice(SCENES[i].sing), .92);
+          if (!active || gen !== generation) return;
+          caption.classList.remove("is-visible");
+          if (!await wait(150, gen)) return;
+          pill.classList.add("is-singing");
+          await playBuffer("singalong-note", i, opts.note(NOTES[i]), .82);
+          if (!active || gen !== generation) return;
+          pill.classList.remove("is-singing");
+          // Quiet room for Blue to sing along.
+          if (!await wait(QUIET_MS, gen)) return;
+        }
       } finally {
         if (gen === generation) {
           busy = false;
@@ -528,18 +544,30 @@
       tryPlay(false);
       if (userPaused) return;
       const live=tapVoices.filter(v=>!v.done);
-      const narrating=[...mainVoices].some(v=>v.entry.kind==="narration");
+      const narrating=[...mainVoices].some(v=>(v.entry.kind==="narration" || v.entry.kind==="singalong"));
       const soundChapter=i;
       // Rapid taps always create visuals; limit stacked audio without cutting notes.
       // Every tap plays the complete current note through the shared compressor.
       playBuffer("tap",soundChapter,opts.note(NOTES[soundChapter]),(narrating ? .24 : .43)/Math.sqrt(1+live.length*.5));
     }
 
+    let lastTap=null;
     root.addEventListener("pointerdown", e => {
       if (!active) return;
-      if (e.target.closest && e.target.closest("button")) return;
+      if (e.target.closest && e.target.closest("button")) { lastTap=null; return; }
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
+      const now=performance.now();
+      const isDouble=lastTap && now-lastTap.time<=340 && Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=65;
+      if(isDouble && !ended) {
+        lastTap=null;
+        skip();
+        taps++;
+        const rr=root.getBoundingClientRect();
+        burst(e.clientX-rr.left,e.clientY-rr.top,chapterAt(video.currentTime||0));
+        return;
+      }
+      lastTap={time:now,x:e.clientX,y:e.clientY};
       tap(e.clientX,e.clientY);
     });
     root.addEventListener("contextmenu",e=>e.preventDefault());

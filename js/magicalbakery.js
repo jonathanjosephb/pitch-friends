@@ -6,8 +6,10 @@
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const STEP = 142 / 24;
-  const VOICE_KEYS = NOTES.map((_, i) => "movie" + (i + 1));
+  const SCENES = [{"start":0.0,"sing":"movie1_sing","singText":"Can you sing it with me, Blue? Laaa!"},{"start":17.416667},{"start":23.333333,"sing":"movie3_sing","singText":"Sing it, Blue! Sing along with the cupcake!"},{"start":39.208333},{"start":45.125},{"start":51.041667,"sing":"movie6_sing","singText":"Your turn to sing!"},{"start":63.583333},{"start":69.5},{"start":75.416667,"sing":"movie9_sing","singText":"Can you sing it with me, Blue?"},{"start":89.0},{"start":94.916667},{"start":100.833333,"sing":"movie12_sing","singText":"Sing at the birthday party, Blue! Your turn!"}];
+  const TOTAL = 116.875;
+  const VOICE_KEYS = NOTES.map((_, i) => "movie" + (i + 1)).concat(SCENES.filter(s => s.sing).map(s => s.sing));
+  const QUIET_MS = 2600;
   const EFFECTS = ["sprinkles","frosting","berries","stars","toss"];
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -151,7 +153,9 @@
     }
 
     function chapterAt(t) {
-      return Math.max(0, Math.min(11, Math.floor((t + .0001) / STEP)));
+      let i=0;
+      while(i+1<SCENES.length && t+.0001>=SCENES[i+1].start) i++;
+      return i;
     }
 
     async function runChapter(i) {
@@ -174,6 +178,21 @@
         await playBuffer("note", i, opts.note(NOTES[i]), .82);
         if (!active || gen !== generation) return;
         pill.classList.remove("is-singing");
+        if (SCENES[i].sing) {
+          if (!await wait(300, gen)) return;
+          caption.textContent = SCENES[i].singText;
+          caption.classList.add("is-visible");
+          await playBuffer("singalong", i, opts.voice(SCENES[i].sing), .92);
+          if (!active || gen !== generation) return;
+          caption.classList.remove("is-visible");
+          if (!await wait(150, gen)) return;
+          pill.classList.add("is-singing");
+          await playBuffer("singalong-note", i, opts.note(NOTES[i]), .82);
+          if (!active || gen !== generation) return;
+          pill.classList.remove("is-singing");
+          // Quiet room for Blue to sing along.
+          if (!await wait(QUIET_MS, gen)) return;
+        }
         if (!await wait(250, gen)) return;
       } finally {
         if (gen === generation) {
@@ -507,15 +526,27 @@
       if (userPaused) return;
       const live=tapVoices.filter(v=>!v.done && !v.entry.cut);
       while(live.length>=3) fade(live.shift(),.08);
-      const narrating=[...mainVoices].some(v=>v.entry.kind==="narration");
+      const narrating=[...mainVoices].some(v=>(v.entry.kind==="narration" || v.entry.kind==="singalong"));
       playBuffer("tap",i,opts.note(NOTES[i]),narrating ? .24 : .43);
     }
 
+    let lastTap=null;
     root.addEventListener("pointerdown", e => {
       if (!active) return;
-      if (e.target.closest && e.target.closest("button")) return;
+      if (e.target.closest && e.target.closest("button")) { lastTap=null; return; }
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
+      const now=performance.now();
+      const isDouble=lastTap && now-lastTap.time<=340 && Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=65;
+      if(isDouble && !ended) {
+        lastTap=null;
+        skip();
+        taps++;
+        const rr=root.getBoundingClientRect();
+        burst(e.clientX-rr.left,e.clientY-rr.top,chapterAt(video.currentTime||0));
+        return;
+      }
+      lastTap={time:now,x:e.clientX,y:e.clientY};
       tap(e.clientX,e.clientY);
     });
     root.addEventListener("contextmenu",e=>e.preventDefault());
@@ -539,14 +570,14 @@
     function skip() {
       if(!active || ended) return;
       const i=chapterAt(video.currentTime||0);
-      if(i>=11) return;
+      if(i>=SCENES.length-1) return;
       generation++;
       stopAudio();
       busy=false; pending=-1; audioQueue=[]; startedAudio=false;
       caption.classList.remove("is-visible");
       pill.classList.remove("is-singing");
       chapter=-1;
-      video.currentTime=(i+1)*STEP+.02;
+      video.currentTime=SCENES[i+1].start+.02;
       if(!userPaused) tryPlay(true);
     }
 
