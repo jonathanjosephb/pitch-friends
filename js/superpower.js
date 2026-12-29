@@ -1,15 +1,16 @@
-/* Mode 52: Blue's Perfect Pitch Superpower — one continuous interactive animated superhero movie. */
+/* Mode 52: Blue's Perfect Pitch Superpower — one continuous interactive animated everyday listening movie. */
 (function () {
   "use strict";
-  const VERSION = "v9q";
+  const VERSION = "v9r";
   const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const STARTS = [0.0, 9.833333, 18.708333, 27.25, 36.0, 43.75, 51.333333, 60.333333, 68.958333, 77.375, 86.75, 95.5];
-  const TOTAL = 106.916667;
-  const VOICE_KEYS = NOTES.map((_, i) => "movie" + (i + 1));
-  const EFFECTS = ["waves","stardust","notes","comic","badges"];
+  const STARTS = [0.0, 17.666667, 26.333333, 40.708333, 48.541667, 63.208333, 70.125, 77.625, 90.0, 97.458333, 110.416667, 117.75];
+  const TOTAL = 135.166667;
+  const SING = {"0": "Can you sing it with me? Laaa!", "2": "Sing it, Blue!", "4": "Can you sing it with me? Laaa!", "7": "Sing it, Blue!", "9": "Can you sing it with me?", "11": "Sing it with me, Blue! Laaa!"};
+  const VOICE_KEYS = [...NOTES.map((_, i) => "movie" + (i + 1)), ...Object.keys(SING).map(i => "sing" + (Number(i) + 1))];
+  const EFFECTS = ["waves","sparkles","notes","ripples"];
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -25,7 +26,7 @@
       '<div class="sp-pill" aria-live="off"><span class="sp-pill-note">C</span><span class="sp-pill-title">Super Ears Awaken!</span></div>' +
       '<div class="sp-caption" aria-live="polite"></div>' +
       '<div class="sp-controls"><button type="button" class="sp-pause" aria-label="Pause episode">Ⅱ</button><div class="sp-progress" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="sp-progress-fill"></div></div><button type="button" class="sp-skip" aria-label="Skip to next scene">⏭</button></div>' +
-      '<div class="sp-end" hidden><div class="sp-end-title">Super Blue! The End</div><button type="button" class="sp-replay">▶ Watch Again</button></div>';
+      '<div class="sp-end" hidden><div class="sp-end-title">Lovely Listening! The End</div><button type="button" class="sp-replay">▶ Watch Again</button></div>';
     root.prepend(stage);
     const q = (s) => stage.querySelector(s);
     const video = q(".sp-video"), poster = q(".sp-poster");
@@ -162,7 +163,22 @@
         await playBuffer("note", i, opts.note(NOTES[i]), .82);
         if (!active || gen !== generation) return;
         pill.classList.remove("is-singing");
-        if (!await wait(250, gen)) return;
+        if (SING[i]) {
+          // Sing-along: prompt, play the note again, then leave quiet room for Blue to sing.
+          if (!await wait(300, gen)) return;
+          const prompt = playBuffer("singalong", i, opts.voice("sing" + (i + 1)), .92);
+          caption.textContent = SING[i];
+          caption.classList.add("is-visible");
+          await prompt;
+          if (!active || gen !== generation) return;
+          caption.classList.remove("is-visible");
+          if (!await wait(300, gen)) return;
+          pill.classList.add("is-singing");
+          await playBuffer("note2", i, opts.note(NOTES[i]), .82);
+          if (!active || gen !== generation) return;
+          pill.classList.remove("is-singing");
+          if (!await wait(2500, gen)) return;
+        } else if (!await wait(250, gen)) return;
       } finally {
         if (gen === generation) {
           busy = false;
@@ -278,7 +294,6 @@
       rings.push({x,y,age:0,life:.8,color:COLORS[i],max:145*scale});
       rings.push({x,y,age:-.1,life:.85,color:"#ffe36e",max:115*scale});
       rings.push({x,y,age:-.2,life:.9,color:"#f58cff",max:88*scale});
-      if(type==="comic") rings.push({x,y,age:0,life:.65,color:"#ffdf45",max:100*scale,comic:true});
       const bx=Math.max(38,Math.min(width-38,x)), by=Math.max(85,Math.min(height-100,y));
       badges.push({x:bx,y:by,age:0,life:1.25,label:LABELS[i],color:COLORS[i],tilt:rand(-.18,.18),vx:0});
       if(type==="badges") {
@@ -287,22 +302,22 @@
       for(let j=0;j<52;j++) {
         const a=(j/52)*Math.PI*2+rand(-.12,.12);
         const speed=rand(110,400)*scale;
-        let shape=["star","note","spark","stardust"][j%4];
+        let shape=["star","note","spark","twinkle"][j%4];
         let color=pick(["#ffd84d","#fff3a6","#ffbf36","#f58cff","#8deaff"]);
         let vx=Math.cos(a)*speed,vy=Math.sin(a)*speed;
         let gravity=180,size=rand(5,11)*scale,life=rand(.8,1.5);
-        if(type==="stardust") {
-          shape=j%3===0?"star":"stardust";
+        if(type==="sparkles") {
+          shape=j%3===0?"star":"twinkle";
           color=pick(["#ff5fc8","#ffd84d","#b58cff","#fff3b0"]);
           vy=-Math.abs(vy)*.7-80;gravity=-40;size=rand(3,10)*scale;
         } else if(type==="notes") {
           shape=j%4===0?"star":"note";color=pick(["#ffd84d","#ffe98a","#ffc928"]);
           size=rand(9,17)*scale;vy=-Math.abs(vy)*.65-70;gravity=-30;
-        } else if(type==="comic") {
+        } else if(type==="ripples") {
           shape=j%3===0?"note":j%3===1?"star":"spark";
           color=RAINBOW[j%RAINBOW.length];size=rand(5,13)*scale;
         } else if(type==="waves") {
-          shape=j%2===0?"spark":j%4===1?"note":"stardust";
+          shape=j%2===0?"spark":j%4===1?"note":"twinkle";
           color=j%2===0?COLORS[i]:"#fff3a6";
         }
         particles.push({x,y,vx,vy,gravity,size,color,shape,age:0,life,rot:rand(0,6.28),vr:rand(-8,8),phase:rand(0,6.28)});
@@ -328,13 +343,6 @@
 
       for (const r of rings) {
         if (r.age < 0) continue;
-        if(r.comic) {
-          const k=r.age/r.life;
-          ctx.save();ctx.globalAlpha=(1-k)*.85;ctx.translate(r.x,r.y);ctx.rotate(k*.4);
-          starPath(ctx,0,0,r.max*(.35+.65*Math.min(1,k*4)),12,.62);
-          ctx.fillStyle="rgba(255,224,80,.55)";ctx.fill();
-          ctx.strokeStyle="#fff8cf";ctx.lineWidth=4;ctx.stroke();ctx.restore();continue;
-        }
         const k = r.age / r.life, e = 1 - Math.pow(1 - k, 3);
         ctx.save();
         ctx.globalAlpha = (1 - k) * .9;
@@ -415,7 +423,7 @@
             for(const [sx,sy] of [[-.35,-.1],[.3,-.1],[0,.2],[-.25,.4],[.3,.35]]){ctx.fillRect(sx*z,sy*z,Math.max(1,z*.09),Math.max(1.5,z*.15));}
           }
           ctx.fillStyle="rgba(255,255,255,.65)";ctx.beginPath();ctx.arc(-z*.35,-z*.25,z*.13,0,Math.PI*2);ctx.fill();
-        } else if (p.shape === "stardust") {
+        } else if (p.shape === "twinkle") {
           ctx.rotate(p.rot);
           starPath(ctx,0,0,p.size,4,.28);ctx.fill();
         } else if (p.shape === "note") {
@@ -486,7 +494,7 @@
         skip();
         const r=root.getBoundingClientRect();
         taps++;
-        burst(e.clientX-r.left,e.clientY-r.top,chapterAt(video.currentTime||0),"stardust");
+        burst(e.clientX-r.left,e.clientY-r.top,chapterAt(video.currentTime||0),"sparkles");
         return;
       }
       lastTap={time:now,x:e.clientX,y:e.clientY};
