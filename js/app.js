@@ -278,6 +278,22 @@
     return audioCtx;
   }
 
+  // Unlock audio synchronously during the user's first touch or click.
+  function unlockMovieAudioNow() {
+    try {
+      const ac = ensureContext();
+      if (ac.state !== "running") {
+        const resume = ac.resume();
+        if (resume && resume.catch) resume.catch(() => {});
+      }
+      const silent = ac.createBufferSource();
+      silent.buffer = ac.createBuffer(1, 1, ac.sampleRate || 22050);
+      silent.connect(ac.destination);
+      silent.onended = () => { try { silent.disconnect(); } catch (e) {} };
+      silent.start(0);
+    } catch (err) { /* unlockAudio reports startup failures */ }
+  }
+
   async function unlockAudio() {
     const ctx = ensureContext();
     if (ctx.state === "suspended") await ctx.resume();
@@ -3284,6 +3300,7 @@
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach((el) => { el.disabled = true; });
     try {
+      unlockMovieAudioNow();
       await unlockAudio();
       await Promise.all([
         loadAllAudio().then(() => Promise.all(MODE_NOTES.chromatic.map(async (id) => {
@@ -9382,6 +9399,7 @@
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach(el => { el.disabled = true; });
     try {
+      unlockMovieAudioNow();
       await unlockAudio();
       await loadSingingForestAudio();
     } catch (err) {
@@ -9473,6 +9491,7 @@
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach(el => { el.disabled = true; });
     try {
+      unlockMovieAudioNow();
       await unlockAudio();
       await loadBluesDanceAudio();
     } catch (err) {
@@ -9564,6 +9583,7 @@
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach(el => { el.disabled = true; });
     try {
+      unlockMovieAudioNow();
       await unlockAudio();
       await loadAuroraHarmonyAudio();
     } catch (err) {
@@ -9790,6 +9810,7 @@
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach(el => { el.disabled = true; });
     try {
+      unlockMovieAudioNow();
       await unlockAudio();
       await loadCozumelAudio();
     } catch (err) {
@@ -9880,6 +9901,7 @@
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach(el => { el.disabled = true; });
     try {
+      unlockMovieAudioNow();
       await unlockAudio();
       await loadSuperPowerAudio();
     } catch (err) {
@@ -9972,6 +9994,7 @@
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach(el => { el.disabled = true; });
     try {
+      unlockMovieAudioNow();
       await unlockAudio();
       await loadMagicalBakeryAudio();
     } catch (err) {
@@ -10064,6 +10087,7 @@
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach(el => { el.disabled = true; });
     try {
+      unlockMovieAudioNow();
       await unlockAudio();
       await loadCloudBalloonAudio();
     } catch (err) {
@@ -10131,6 +10155,15 @@
     });
   })();
 
+
+  ["singingforest","bluesdance","auroraharmony","cloudballoon","magicalbakery","superpower","cozumel","enchantedlibrary","movie"].forEach(id => {
+    const card = $("mode-" + id);
+    if (!card) return;
+    ["pointerdown","touchend"].forEach(type => card.addEventListener(type, () => {
+      if (!card.disabled) unlockMovieAudioNow();
+    }, {passive:true}));
+  });
+
   /* Mode 49: Blue's Enchanted Library — continuous interactive movie. */
   let elRunning = false, elStarting = false, elGame = null;
   let elVoices = {}, elLoading = null;
@@ -10155,6 +10188,7 @@
     const picks = document.querySelectorAll(".mode-card");
     picks.forEach(el => { el.disabled = true; });
     try {
+      unlockMovieAudioNow();
       await unlockAudio();
       await loadEnchantedLibraryAudio();
     } catch (err) {

@@ -81,6 +81,10 @@
     let taps = 0, log = [], mainVoices = new Set(), tapVoices = [];
     let compressor = null, limiter = null, busCtx = null;
     let startedAudio = false;
+    // Scripted audio is a timeline on the video clock; polling fires each cue.
+    let cueSchedule = null, cueChapter = -1, cueIndex = 0, cueBase = 0;
+    let resetting = false, resetAt = 0, gestureUnlocked = false, pauseTimer = 0;
+    let lastSyncTime = 0, endedClock = 0, endedVideoTime = 0;
 
     function audio() {
       const ac = opts.context();
@@ -108,33 +112,35 @@
     }
 
     function fade(v, seconds) {
-      if (!v || v.done) return;
+      if (!v || v.done || v.fadeAt) return;
       const ac = v.ac, t = ac.currentTime;
+      v.fadeAt = performance.now();
+      v.entry.cut = true;
       try {
+        const current = v.gain.gain.value;
         v.gain.gain.cancelScheduledValues(t);
-        v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+        v.gain.gain.setValueAtTime(current, t);
         v.gain.gain.linearRampToValueAtTime(0, t + seconds);
-        v.entry.cut = true;
         v.src.stop(t + seconds + .01);
-      } catch (e) { /* already stopped */ }
+      } catch (e) { v.finish(); }
     }
 
-    function playBuffer(kind, i, buffer, volume) {
+    function playBuffer(kind, i, buffer, volume, delay = 0) {
       const ac = audio();
       if (!active || !ac || !buffer) return Promise.resolve();
       return new Promise(resolve => {
         const src = ac.createBufferSource();
         const gain = ac.createGain();
-        const t = ac.currentTime;
+        const t = ac.currentTime + delay;
         src.buffer = buffer;
         gain.gain.setValueAtTime(.0001, t);
         gain.gain.linearRampToValueAtTime(volume, t + .012);
         src.connect(gain);
         gain.connect(compressor);
-        const entry = {kind, chapter:i, note:LABELS[i], id:NOTES[i], start:performance.now(), videoStart:video.currentTime, duration:buffer.duration, end:null, cut:false};
+        const entry = {kind, chapter:i, note:LABELS[i], id:NOTES[i], start:performance.now() + delay * 1000, videoStart:(video.currentTime || 0) + delay * (video.playbackRate || 1), duration:buffer.duration, end:null, cut:false};
         log.push(entry);
         if (log.length > 300) log.shift();
-        const v = {src, gain, ac, entry, done:false, finish:null};
+        const v = {src, gain, ac, entry, done:false, finish:null, audioStart:t, fadeAt:0}; entry.volume = volume;
         v.finish = () => {
           if (v.done) return;
           v.done = true;
@@ -146,12 +152,30 @@
           resolve();
         };
         src.onended = v.finish;
-        if (kind === "tap") tapVoices.push(v); else mainVoices.add(v);
+        if (kind === "tap") tapVoices.push(v);
+        else {
+          mainVoices.add(v);
+          const target = (kind === "narration" || kind === "singalong" || kind === "recap-intro" || kind === "recap-end") ? .16 : .25;
+          tapVoices.forEach(x => {
+            if (x.done || x.fadeAt) return;
+            const g = x.gain.gain, now = ac.currentTime;
+            const current = Math.min(g.value, x.entry.volume);
+            if (current > target) {
+              g.cancelScheduledValues(now);
+              g.setValueAtTime(current, now);
+              g.linearRampToValueAtTime(target, now + .04);
+              x.entry.volume = target;
+            }
+          });
+        }
         src.start(t);
       });
     }
 
+    let recapVisuals = [];
+    let restartBegan = 0, restartGuard = false;
     function stopAudio() {
+      recapVisuals = [];
       [...mainVoices, ...tapVoices].forEach(v => {
         v.src.onended = null;
         try { v.src.stop(); } catch (e) {}
@@ -162,76 +186,116 @@
       tapVoices = [];
     }
 
-    function wait(ms, gen) {
-      return new Promise(resolve => {
-        let remaining = ms, prev = performance.now();
-        function tick() {
-          if (!active || gen !== generation) { resolve(false); return; }
-          const now = performance.now();
-          if (!userPaused && (!video.paused || ended)) remaining -= now - prev;
-          prev = now;
-          if (remaining <= 0) resolve(true);
-          else setTimeout(tick, Math.min(40, Math.max(10, remaining)));
-        }
-        setTimeout(tick, Math.min(40, ms));
-      });
-    }
 
+    const CUE_STARTS = SCENES.map(s => s.start);
     function chapterAt(t) {
       let i=0;
       while(i+1<SCENES.length && t+.0001>=SCENES[i+1].start) i++;
       return i;
     }
 
-    async function runChapter(i) {
-      const gen = generation;
+    function clock() {
+      if (ended && endedClock) return endedVideoTime + (performance.now() - endedClock) / 1000;
+      return video.currentTime || 0;
+    }
+
+    function cleanupVoices() {
+      const now = performance.now();
+      [...mainVoices, ...tapVoices].forEach(v => {
+        if (v.done) return;
+        // WebKit can deliver audio "ended" events late; the context clock is authoritative.
+        const finished = v.ac.currentTime >= v.audioStart + v.entry.duration + .015;
+        if (finished || (v.fadeAt && now - v.fadeAt > 120)) {
+          if (!finished) {
+            v.src.onended = null;
+            try { v.src.stop(); } catch (e) {}
+          }
+          v.finish();
+        }
+      });
+    }
+
+    function mainPlaying() {
+      return [...mainVoices].some(v => !v.done && v.ac.currentTime < v.audioStart + v.entry.duration - .005);
+    }
+
+    function buildSchedule() {
+      return NOTES.map((_, i) => {
+        const cues = [];
+        let t = SCENES[i].lead || 0;
+        const narrationKey = VOICE_KEYS[i];
+        const singKey = SCENES[i].sing;
+        function add(kind, buffer, volume, gap, text) {
+          if (!buffer) return;
+          t += gap;
+          cues.push({kind, at:t, duration:buffer.duration, buffer, volume, text});
+          t += buffer.duration;
+        }
+        const n = opts.voice(narrationKey);
+        add("narration", n, .92, 0, SCENES[i].narration);
+        add("note", opts.note(NOTES[i]), .82, 0.15);
+        if (singKey) {
+          add("singalong", opts.voice(singKey), .92, .3, SCENES[i].singText);
+          add("singalong-note", opts.note(NOTES[i]), .82, 0.15);
+          t += 2.6;
+        } else t += 0;
+        return {cues, end:t};
+      });
+    }
+
+    function enterCues(i, t) {
+      if (!cueSchedule) cueSchedule = buildSchedule();
+      cueChapter = i;
+      cueIndex = 0;
+      const sceneStart = CUE_STARTS[i];
+      // After an explicit seek or a delayed previous scene, begin this scene's
+      // audio here while preserving every cue.
+      cueBase = t - sceneStart > .75 ? t : sceneStart;
       busy = true;
       pending = -1;
-      try {
-        if (!await wait(SCENES[i].lead * 1000, gen)) return;
-        const speaking = playBuffer("narration", i, opts.voice(VOICE_KEYS[i]), .92);
-        caption.textContent = SCENES[i].narration;
-        if (i === 0) caption.classList.add("is-visible");
-        await speaking;
-        if (!active || gen !== generation) return;
-        caption.classList.remove("is-visible");
-        if (!await wait(150, gen)) return;
-        while (active && gen === generation && tapVoices.some(v => !v.done && v.entry.chapter !== i)) {
-          if (!await wait(40, gen)) return;
-        }
-        if (!active || gen !== generation) return;
-        pill.classList.add("is-singing");
-        await playBuffer("note", i, opts.note(NOTES[i]), .82);
-        if (!active || gen !== generation) return;
-        pill.classList.remove("is-singing");
-        if (SCENES[i].sing) {
-          if (!await wait(300, gen)) return;
-          caption.textContent = SCENES[i].singText;
-          caption.classList.add("is-visible");
-          await playBuffer("singalong", i, opts.voice(SCENES[i].sing), .92);
-          if (!active || gen !== generation) return;
-          caption.classList.remove("is-visible");
-          if (!await wait(150, gen)) return;
-          pill.classList.add("is-singing");
-          await playBuffer("singalong-note", i, opts.note(NOTES[i]), .82);
-          if (!active || gen !== generation) return;
-          pill.classList.remove("is-singing");
-          // Quiet room for Blue to sing along.
-          if (!await wait(QUIET_MS, gen)) return;
-        }
-      } finally {
-        if (gen === generation) {
-          busy = false;
-          if (active) {
-            if (pending >= 0) {
-              const next = pending;
-              pending = -1;
-              runChapter(next);
-            } else if (ended) showEnd();
+    }
+
+    function resetCues() {
+      cueChapter = -1; cueIndex = 0; cueBase = 0;
+      busy = false; pending = -1;
+
+    }
+
+    function runCues(t) {
+      if (cueChapter < 0 || !cueSchedule) return;
+      const scene = cueSchedule[cueChapter];
+      const local = t - cueBase;
+      scene.cues.forEach((c, k) => {
+        if (k < cueIndex && local + .0001 >= c.at + c.duration) {
+          if (k === cueIndex - 1) {
+            if (c.kind === "narration" || c.kind === "singalong") {
+              if (caption.classList.contains("is-visible")) caption.classList.remove("is-visible");
+            } else if (pill.classList.contains("is-singing")) pill.classList.remove("is-singing");
           }
         }
+      });
+      if (cueIndex < scene.cues.length) {
+        const c = scene.cues[cueIndex];
+        if (local + .0001 >= c.at && !mainPlaying()) {
+          cueIndex++;
+          if (c.kind === "narration" || c.kind === "singalong") {
+            caption.textContent = c.text;
+            caption.classList.remove("is-visible");
+            if (c.kind === "singalong") caption.classList.add("is-visible");
+            else { if (cueChapter === 0) caption.classList.add("is-visible"); }
+            pill.classList.remove("is-singing");
+          } else {
+            caption.classList.remove("is-visible");
+            pill.classList.add("is-singing");
+          }
+          playBuffer(c.kind, cueChapter, c.buffer, c.volume);
+
+        }
       }
+      busy = cueIndex < scene.cues.length || local + .0001 < scene.end || mainPlaying();
+
     }
+
 
 
     function recapPop() {
@@ -264,41 +328,91 @@
       recapEl.hidden = true;
       recapEl.classList.remove("pop");
     }
-    function updateRecap() {
+    function recapDelay(target) {
+      const ac = audio();
+      if (!ac) return 0;
+      let at = ac.currentTime + Math.max(0, target) / (video.playbackRate || 1);
+      mainVoices.forEach(v => {
+        if (!v.done) at = Math.max(at, v.audioStart + v.entry.duration);
+      });
+      return Math.max(0, at - ac.currentTime);
+    }
+
+    function scheduleRecapVisual(delay, fn) {
+      if (delay <= .001) fn();
+      else {
+        const ac = audio();
+        recapVisuals.push({at:ac.currentTime + delay, ac, fn});
+      }
+    }
+
+    function updateRecap(t) {
       if (!active || !startedAudio) return;
-      const t = video.currentTime || 0;
       if (t < RECAP_START - 0.05) {
-        if (recapShown !== -1 || recapIntro || recapDone) { recapShown = -1; recapIntro = false; recapDone = false; recapNote = -1; recapNotesDone.clear(); recapHide(); }
+        if (recapShown !== -1 || recapIntro || recapDone) { recapShown = -1; recapIntro = false; recapDone = false; recapNote = -1; recapNotesDone.clear(); recapVisuals = []; recapHide(); }
         return;
       }
       if (video.playbackRate !== 1) video.playbackRate = 1;
       const rel = t - RECAP_START;
-      const lastBusy = busy || pending >= 0;
-      if (!recapIntro && rel >= RECAP_INTRO_AT && !lastBusy) {
-        recapIntro = true;
-        recapShow("intro", 0);
-        playBuffer("recap-intro", 0, opts.voice("recap_intro"), .92);
-      }
-      for (let k = 0; k < 12; k++) {
-        if (rel + 0.0001 >= RECAP_NOTES_AT[k] && !recapNotesDone.has(k)) {
-          recapNotesDone.add(k);
-          recapIntro = true;
-          recapShown = k;
-          recapShow("note", k);
-          pill.classList.add("is-singing");
-          playBuffer("recap-note", k, opts.note(NOTES[k]), .84).then(() => { if (recapNote === k) pill.classList.remove("is-singing"); });
-          burst(width * (0.2 + 0.6 * (k / 11)), height * 0.72, k, EFFECTS[k % EFFECTS.length]);
+      // Schedule slightly ahead on the audio clock, using the video clock as
+      // the reference, so a delayed animation frame cannot delay the sound.
+      const lookahead = video.paused && !ended ? 0 : .35;
+
+      function apply() {
+        const due = recapVisuals.filter(x => x.ac.currentTime + .005 >= x.at);
+        if (due.length) {
+          recapVisuals = recapVisuals.filter(x => x.ac.currentTime + .005 < x.at);
+          due.forEach(x => x.fn());
         }
       }
-      if (!recapDone && rel >= RECAP_END_AT) {
+      apply();
+
+      if (!recapIntro) {
+        if (rel + lookahead + .0001 >= RECAP_INTRO_AT) {
+          recapIntro = true;
+          const delay = recapDelay(RECAP_INTRO_AT - rel);
+          playBuffer("recap-intro", 0, opts.voice("recap_intro"), .92, delay);
+          scheduleRecapVisual(delay, () => {
+            recapShow("intro", 0);
+            caption.classList.remove("is-visible");
+          });
+        }
+        return;
+      }
+      for (let k = 0; k < 12; k++) {
+        if (!recapNotesDone.has(k)) {
+          if (rel + lookahead + .0001 >= RECAP_NOTES_AT[k]) {
+            recapNotesDone.add(k);
+            const delay = recapDelay(RECAP_NOTES_AT[k] - rel);
+            playBuffer("recap-note", k, opts.note(NOTES[k]), .84, delay);
+            scheduleRecapVisual(delay, () => {
+              recapShown = k;
+              recapShow("note", k);
+              pill.classList.add("is-singing");
+              burst(width * (.2 + .6 * (k / 11)), height * .72, k, EFFECTS[k % EFFECTS.length]);
+            });
+          }
+          return;
+        }
+      }
+      if (!recapDone && rel + lookahead + .0001 >= RECAP_END_AT) {
         recapDone = true;
-        recapShow("end", 11);
-        playBuffer("recap-end", 11, opts.voice("recap_end"), .92);
+        const delay = recapDelay(RECAP_END_AT - rel);
+        playBuffer("recap-end", 11, opts.voice("recap_end"), .92, delay);
+        scheduleRecapVisual(delay, () => {
+          recapShow("end", 11);
+          pill.classList.remove("is-singing");
+        });
       }
     }
 
     function showEnd() {
       if (!active || !ended) return;
+      if (!recapDone || mainPlaying()) return;
+      if (recapVisuals.length) {
+        const due = recapVisuals; recapVisuals = [];
+        due.forEach(x => x.fn());
+      }
       end.hidden = false;
       caption.classList.remove("is-visible");
       pauseBtn.textContent = "▶";
@@ -307,23 +421,89 @@
 
     function sync() {
       if (!active) return;
-      updateRecap();
-      const t = video.currentTime || 0;
+      cleanupVoices();
+      let t = video.currentTime || 0;
+      if (resetting) {
+        if (video.seeking) return;
+        if (t > 1.5 || video.ended) {
+          // WebKit can jump back to the previous position after rewinding.
+          if (performance.now() - resetAt > 200) {
+            resetAt = performance.now();
+            try { video.currentTime = 0; } catch (e) {}
+            tryPlay(false);
+          }
+          return;
+        }
+        if (video.paused || t <= 0) return;
+        resetting = false;
+      }
+      if (video.seeking) return;
+
+      // WebKit may also restore the old position just after the restart begins.
+      if (restartGuard) {
+        const since = (performance.now() - restartBegan) / 1000;
+        if (since > 1.2) restartGuard = false;
+        else if (t > since + 1.5) {
+          stopAudio(); resetCues();
+          chapter = 0; startedAudio = false; lastSyncTime = 0;
+          resetting = true; resetAt = performance.now();
+          try { video.currentTime = 0; } catch (e) {}
+          tryPlay(false);
+          return;
+        }
+      }
+
+      // An explicit backward seek restarts the destination scene's timeline.
+      if (startedAudio && !ended && t < lastSyncTime - .5) {
+        stopAudio();
+        resetCues();
+        chapter = -1;
+      }
+      lastSyncTime = t;
       const i = chapterAt(t);
       if (i !== chapter) {
         chapter = i;
         pillNote.textContent = LABELS[i];
         pillTitle.textContent = titles[i];
         pill.style.setProperty("--el-color", COLORS[i]);
+      }
+      if (!userPaused) {
+        if (!startedAudio && !video.paused && (video.readyState >= 2) && t > 0) {
+          startedAudio = true;
+          enterCues(i, t);
+        }
+        const now = clock();
         if (startedAudio) {
-          if (busy) pending = i;
-          else runChapter(i);
+          if (cueChapter !== i) {
+            // Preserve any audio still finishing in the previous scene.
+            const previous = cueChapter >= 0 && cueSchedule ? cueSchedule[cueChapter] : null;
+            const unfinished = previous && (cueIndex < previous.cues.length || mainPlaying());
+            if (unfinished && i === cueChapter + 1) {
+              // Shift only if needed; keep running the previous scene's cues.
+              runCues(now);
+              pending = i;
+            } else {
+              if (cueChapter >= 0 && (unfinished || i !== cueChapter + 1)) {
+                stopAudio();
+              }
+              if (t >= RECAP_START - .05 && i === 11 && cueChapter < 0) {
+                cueChapter = i;
+                cueSchedule = cueSchedule || buildSchedule();
+                cueIndex = cueSchedule[i].cues.length;
+                cueBase = now - 1000;
+                busy = false;
+              } else enterCues(i, t);
+            }
+          }
+          if (cueChapter === i) runCues(now);
+          if (t >= RECAP_START - .05 && cueChapter === i && (!cueSchedule || cueIndex >= cueSchedule[i].cues.length) && !mainPlaying()) {
+            busy = false;
+          }
+          if (cueChapter === i || t < RECAP_START - .05) updateRecap(now);
+          if (t >= RECAP_START - .05 && recapShown >= 0 && !mainPlaying()) pill.classList.remove("is-singing");
         }
       }
-      if (!startedAudio && !video.paused && video.readyState >= 2 && t > 0) {
-        startedAudio = true;
-        runChapter(i);
-      }
+      if (ended) showEnd();
       const d = Number.isFinite(video.duration) ? video.duration : TOTAL;
       const pct = Math.max(0, Math.min(100, t / d * 100));
       fill.style.transform = "scaleX(" + (pct / 100) + ")";
@@ -331,7 +511,7 @@
     }
 
     function reveal() {
-      if (active && !video.seeking && video.readyState >= 2 && !video.paused && video.currentTime > 0) {
+      if (active && !resetting && !video.seeking && video.readyState >= 2 && !video.paused && video.currentTime > 0) {
         video.classList.add("is-video-ready");
         stage.classList.add("is-video-ready");
       }
@@ -354,19 +534,29 @@
     ["loadedmetadata","loadeddata","canplay","canplaythrough"].forEach(ev => {
       video.addEventListener(ev, () => { tryPlay(false); reveal(); });
     });
-    ["playing","timeupdate"].forEach(ev => video.addEventListener(ev, () => { reveal(); sync(); }));
+    ["playing","timeupdate","seeked"].forEach(ev => video.addEventListener(ev, () => { reveal(); sync(); }));
     video.addEventListener("pause", () => {
-      if (active && !userPaused && !ended && !video.ended) setTimeout(() => tryPlay(false), 80);
+      clearTimeout(pauseTimer);
+      pauseTimer = 0;
+      if (active && !userPaused && !ended && !video.ended) {
+        const gen = generation;
+        pauseTimer = setTimeout(() => {
+          pauseTimer = 0;
+          if (active && gen === generation) tryPlay(false);
+        }, 80);
+      }
     });
     video.addEventListener("ended", () => {
-      if (!active) return;
+      if (!active || resetting) return;
+      // Ignore a stale ended event from before a restart.
+      if (video.currentTime < RECAP_START) return;
       ended = true;
+      endedClock = performance.now();
+      endedVideoTime = video.currentTime || 0;
       fill.style.transform = "scaleX(1)";
       progress.setAttribute("aria-valuenow", "100");
-      if (!busy) {
-        if (pending >= 0) { const next=pending; pending=-1; runChapter(next); }
-        else showEnd();
-      }
+      sync();
+      showEnd();
     });
 /* PART2 */
 
@@ -425,19 +615,22 @@
         }
         particles.push({x,y,vx,vy,gravity,size,color,shape,age:0,life,rot:rand(0,6.28),vr:rand(-4,4),phase:rand(0,6.28)});
       }
-      if (particles.length > 650) particles.splice(0, particles.length - 650);
-      if (badges.length > 10) badges.shift();
-      if (rings.length > 24) rings.splice(0, rings.length - 24);
       const fr = flash.getBoundingClientRect();
       const rr = root.getBoundingClientRect();
       flash.style.setProperty("--fx", (x + rr.left - fr.left) + "px");
       flash.style.setProperty("--fy", (y + rr.top - fr.top) + "px");
       flash.style.setProperty("--el-color", COLORS[i]);
+      if (flash.getAnimations) flash.getAnimations().forEach(a => a.cancel());
       if (flash.animate) flash.animate([{opacity:.85},{opacity:0}], {duration:450,easing:"ease-out"});
+      if (rings.length > 8) rings.splice(0, rings.length - 8);
+      if (badges.length > 3) badges.splice(0, badges.length - 3);
+      const limit = 120 - rings.length - badges.length;
+      if (particles.length > limit) particles.splice(0, particles.length - limit);
     }
 
     function draw(now) {
       if (!active) return;
+      raf = 0;
       const dt = lastFrame ? Math.min(.05, (now - lastFrame) / 1000) : 1 / 60;
       lastFrame = now;
       ctx.clearRect(0, 0, width, height);
@@ -575,7 +768,7 @@
           ctx.fillStyle="#ffd45c"; ctx.strokeStyle="#fff8dc"; ctx.lineWidth=1.5;
           ctx.beginPath(); ctx.moveTo(0,-r*.55);
           ctx.quadraticCurveTo(-r*.7,-r*1.1,-r*1.35,-r*.7); ctx.lineTo(-r*1.35,r*.8);
-          ctx.quadraticCurveTo(-r*.6,r*.45,0,r); 
+          ctx.quadraticCurveTo(-r*.6,r*.45,0,r);
           ctx.quadraticCurveTo(r*.6,r*.45,r*1.35,r*.8); ctx.lineTo(r*1.35,-r*.7);
           ctx.quadraticCurveTo(r*.7,-r*1.1,0,-r*.55); ctx.lineTo(0,r); ctx.fill(); ctx.stroke();
         } else if (p.shape === "heart") {
@@ -633,13 +826,46 @@
       burst(x-r.left,y-r.top,i,type);
       tryPlay(false);
       if (userPaused) return;
-      const live=tapVoices.filter(v=>!v.done);
-      const narrating=[...mainVoices].some(v=>(v.entry.kind==="narration" || v.entry.kind==="singalong"));
-      const soundChapter=i;
-      // Rapid taps always create visuals; limit stacked audio without cutting notes.
-      // Every tap plays the complete current note through the shared compressor.
-      playBuffer("tap",soundChapter,opts.note(NOTES[soundChapter]),(narrating ? .24 : .43)/Math.sqrt(1+live.length*.5));
+      tapVoices.forEach(v => { if (!v.done) fade(v, .025); });
+      let speaking = false, scripted = false;
+      mainVoices.forEach(v => {
+        if (v.done) return;
+        scripted = true;
+        if (v.entry.kind === "narration" || v.entry.kind === "singalong" || v.entry.kind === "recap-intro" || v.entry.kind === "recap-end") speaking = true;
+      });
+      const volume = speaking ? .20 : scripted ? .30 : .46;
+      playBuffer("tap", i, opts.note(NOTES[i]), volume);
     }
+    function unlockGesture() {
+      const ac = audio();
+      if (!ac) return;
+      try {
+        const src = ac.createBufferSource();
+        const g = ac.createGain();
+        src.buffer = ac.createBuffer(1, 1, ac.sampleRate || 22050);
+        g.gain.value = 0;
+        src.connect(g); g.connect(compressor);
+        src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (e) {} };
+        src.start(0);
+        gestureUnlocked = ac.state === "running";
+      } catch (e) {}
+    }
+    root.addEventListener("pointerdown", e => {
+      if (!active || userPaused) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const ac = opts.context();
+      if (!gestureUnlocked || !ac || ac.state !== "running") unlockGesture();
+    }, true);
+    root.addEventListener("touchend", () => {
+      if (!active || userPaused) return;
+      const ac = opts.context();
+      if (!gestureUnlocked || !ac || ac.state !== "running") {
+        unlockGesture();
+        gestureUnlocked = true;
+      }
+      tryPlay(false);
+    }, {passive:true});
+
     root.addEventListener("pointerdown", e => {
       if (!active) return;
       if (e.target.closest && e.target.closest("button")) { return; }
@@ -671,7 +897,7 @@
       const i=chapterAt(video.currentTime||0);
       if(i>=SCENES.length-1) return;
       generation++;
-      stopAudio();
+      restartGuard = false; stopAudio(); resetCues();
       busy=false; pending=-1; startedAudio=false;
       caption.classList.remove("is-visible");
       pill.classList.remove("is-singing");
@@ -681,6 +907,7 @@
     }
 
     function resetVisuals() {
+      flash.getAnimations && flash.getAnimations().forEach(a => a.cancel());
       particles=[]; rings=[]; badges=[];
       ctx.clearRect(0,0,width,height);
     }
@@ -688,6 +915,12 @@
     function start() {
       recapShown = -1; recapIntro = false; recapDone = false; recapNote = -1; recapNotesDone.clear(); recapHide();
       generation++;
+      clearTimeout(pauseTimer); pauseTimer = 0;
+      cancelAnimationFrame(raf); clearInterval(poll);
+      raf = 0; poll = 0;
+      stopAudio();
+      resetCues();
+      cueSchedule = null;
       stopAudio();
       active=true; userPaused=false; ended=false;
       busy=false; pending=-1; startedAudio=false;
@@ -698,6 +931,14 @@
       pauseBtn.textContent="Ⅱ";
       pauseBtn.setAttribute("aria-label","Pause episode");
       stage.classList.remove("is-paused");
+      resetCues();
+      resetting = true; resetAt = performance.now();
+      restartBegan = performance.now(); restartGuard = true;
+      lastSyncTime = 0; endedClock = 0; endedVideoTime = 0;
+      video.playbackRate = 1;
+      video.autoplay = true;
+      video.classList.remove("is-video-ready");
+      stage.classList.remove("is-video-ready");
       audio();
       resize(); resetVisuals();
       if(!video.getAttribute("src")) {
@@ -707,22 +948,25 @@
       } else {
         video.classList.remove("is-video-ready");
         stage.classList.remove("is-video-ready");
-        try { video.currentTime=0; } catch(e) {}
+        try { video.pause(); video.currentTime = 0; } catch (e) {}
       }
       chapter=0;
       pillNote.textContent=LABELS[0]; pillTitle.textContent=titles[0];
       pill.style.setProperty("--el-color",COLORS[0]);
       tryPlay(true);
       cancelAnimationFrame(raf); clearInterval(poll);
-      lastFrame=0; raf=requestAnimationFrame(draw);
-      poll=setInterval(()=>{
+      lastFrame=0; raf = requestAnimationFrame(draw);
+      poll = setInterval(()=>{
         if(!active) return;
         if(!userPaused && !ended && video.paused) tryPlay(false);
         reveal(); sync();
-      },250);
+      }, 30);
     }
 
     function stop() {
+      clearTimeout(pauseTimer); pauseTimer = 0;
+      cancelAnimationFrame(raf); clearInterval(poll);
+      raf = 0; poll = 0;
       active=false; generation++;
       stopAudio();
       busy=false; pending=-1;
@@ -731,6 +975,15 @@
       const ac=opts.context();
       if(userPaused && ac) ac.resume().catch(()=>{});
       userPaused=false;
+      resetCues();
+      startedAudio = false; resetting = false; restartGuard = false;
+      endedClock = 0;
+      video.autoplay = false;
+      video.removeAttribute("autoplay");
+      caption.textContent = "";
+      caption.classList.remove("is-visible");
+      pill.classList.remove("is-singing");
+      recapHide();
       resetVisuals();
       end.hidden=true;
     }
@@ -753,7 +1006,11 @@
         else if(key==="ArrowRight") skip();
       },
       state() {
-        return {active,userPaused,ended,chapter,note:LABELS[chapterAt(video.currentTime||0)],time:video.currentTime,duration:video.duration,paused:video.paused,ready:video.classList.contains("is-video-ready"),taps,particles:particles.length,shapes:[...new Set(particles.map(p=>p.shape))],busy,pending,log:log.map(x=>({...x}))};
+        return {activeVoices: [...mainVoices, ...tapVoices].filter(v => !v.done).length,
+          activeTaps: tapVoices.filter(v => !v.done && !v.fadeAt).length,
+          effects: particles.length + rings.length + badges.length,
+          timers: (raf ? 1 : 0) + (poll ? 1 : 0) + (pauseTimer ? 1 : 0),
+          resetting, cueIndex, active,userPaused,ended,chapter,note:LABELS[chapterAt(video.currentTime||0)],time:video.currentTime,duration:video.duration,paused:video.paused,ready:video.classList.contains("is-video-ready"),taps,particles:particles.length,shapes:[...new Set(particles.map(p=>p.shape))],busy,pending,log:log.map(x=>({...x}))};
       }
     };
   }
