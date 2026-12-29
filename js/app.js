@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v10a";
+  const APP_VERSION = "v10b";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -3273,7 +3273,7 @@
     const keys = (window.PaperParade && window.PaperParade.VOICE_KEYS) || [];
     mvVoiceLoading = Promise.all(keys.map(async (key) => {
       try {
-        if (!mvVoices[key]) mvVoices[key] = await decodeFromUrls(["audio/paperparade/" + key + ".m4a?v=v10a", "audio/paperparade/" + key + ".mp3?v=v10a"]);
+        if (!mvVoices[key]) mvVoices[key] = await decodeFromUrls(["audio/paperparade/" + key + ".m4a?v=v10b", "audio/paperparade/" + key + ".mp3?v=v10b"]);
       } catch (e) { /* missing optional voice */ }
     }));
     return mvVoiceLoading;
@@ -9366,10 +9366,10 @@
     if (!sfLoading) {
       sfLoading = Promise.all([
         ...SingingForest.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10a", "audio/" + id + ".mp3?v=v10a"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10b", "audio/" + id + ".mp3?v=v10b"]);
         }),
         ...SingingForest.VOICE_KEYS.map(async key => {
-          if (!sfVoices[key]) sfVoices[key] = await decodeFromUrls(["audio/singingforest/" + key + ".m4a?v=v10a", "audio/singingforest/" + key + ".mp3?v=v10a"]);
+          if (!sfVoices[key]) sfVoices[key] = await decodeFromUrls(["audio/singingforest/" + key + ".m4a?v=v10b", "audio/singingforest/" + key + ".mp3?v=v10b"]);
         })
       ]).catch(err => { sfLoading = null; throw err; });
     }
@@ -9457,10 +9457,10 @@
     if (!bdLoading) {
       bdLoading = Promise.all([
         ...BluesDance.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10a", "audio/" + id + ".mp3?v=v10a"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10b", "audio/" + id + ".mp3?v=v10b"]);
         }),
         ...BluesDance.VOICE_KEYS.map(async key => {
-          if (!bdVoices[key]) bdVoices[key] = await decodeFromUrls(["audio/bluesdance/" + key + ".m4a?v=v10a", "audio/bluesdance/" + key + ".mp3?v=v10a"]);
+          if (!bdVoices[key]) bdVoices[key] = await decodeFromUrls(["audio/bluesdance/" + key + ".m4a?v=v10b", "audio/bluesdance/" + key + ".mp3?v=v10b"]);
         })
       ]).catch(err => { bdLoading = null; throw err; });
     }
@@ -9548,10 +9548,10 @@
     if (!ahLoading) {
       ahLoading = Promise.all([
         ...AuroraHarmony.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10a", "audio/" + id + ".mp3?v=v10a"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10b", "audio/" + id + ".mp3?v=v10b"]);
         }),
         ...AuroraHarmony.VOICE_KEYS.map(async key => {
-          if (!ahVoices[key]) ahVoices[key] = await decodeFromUrls(["audio/auroraharmony/" + key + ".m4a?v=v10a", "audio/auroraharmony/" + key + ".mp3?v=v10a"]);
+          if (!ahVoices[key]) ahVoices[key] = await decodeFromUrls(["audio/auroraharmony/" + key + ".m4a?v=v10b", "audio/auroraharmony/" + key + ".mp3?v=v10b"]);
         })
       ]).catch(err => { ahLoading = null; throw err; });
     }
@@ -9644,13 +9644,13 @@
     if (!instPowerLoading) {
       instPowerLoading = Promise.all([
         ...InstrumentSuperpower.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10a", "audio/" + id + ".mp3?v=v10a"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10b", "audio/" + id + ".mp3?v=v10b"]);
         }),
         ...InstrumentSuperpower.VOICE_KEYS.map(async key => {
-          if (!instPowerVoices[key]) instPowerVoices[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10a", "audio/instpower/" + key + ".mp3?v=v10a"]);
+          if (!instPowerVoices[key]) instPowerVoices[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10b", "audio/instpower/" + key + ".mp3?v=v10b"]);
         }),
         ...InstrumentSuperpower.INST_KEYS.map(async key => {
-          if (!instPowerInsts[key]) instPowerInsts[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10a", "audio/instpower/" + key + ".mp3?v=v10a"]);
+          if (!instPowerInsts[key]) instPowerInsts[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10b", "audio/instpower/" + key + ".mp3?v=v10b"]);
         })
       ]).catch(err => { instPowerLoading = null; throw err; });
     }
@@ -9774,10 +9774,10 @@
     if (!cozumelLoading) {
       cozumelLoading = Promise.all([
         ...CozumelBeach.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10a", "audio/" + id + ".mp3?v=v10a"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10b", "audio/" + id + ".mp3?v=v10b"]);
         }),
         ...CozumelBeach.VOICE_KEYS.map(async key => {
-          if (!cozumelVoices[key]) cozumelVoices[key] = await decodeFromUrls(["audio/cozumel/" + key + ".m4a?v=v10a", "audio/cozumel/" + key + ".mp3?v=v10a"]);
+          if (!cozumelVoices[key]) cozumelVoices[key] = await decodeFromUrls(["audio/cozumel/" + key + ".m4a?v=v10b", "audio/cozumel/" + key + ".mp3?v=v10b"]);
         })
       ]).catch(err => { cozumelLoading = null; throw err; });
     }
@@ -9864,10 +9864,10 @@
     if (!everydayLoading) {
       everydayLoading = Promise.all([
         ...SuperPower.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10a", "audio/" + id + ".mp3?v=v10a"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10b", "audio/" + id + ".mp3?v=v10b"]);
         }),
         ...SuperPower.VOICE_KEYS.map(async key => {
-          if (!everydayVoices[key]) everydayVoices[key] = await decodeFromUrls(["audio/superpower/" + key + ".m4a?v=v10a", "audio/superpower/" + key + ".mp3?v=v10a"]);
+          if (!everydayVoices[key]) everydayVoices[key] = await decodeFromUrls(["audio/superpower/" + key + ".m4a?v=v10b", "audio/superpower/" + key + ".mp3?v=v10b"]);
         })
       ]).catch(err => { everydayLoading = null; throw err; });
     }
@@ -9956,10 +9956,10 @@
     if (!bakeryLoading) {
       bakeryLoading = Promise.all([
         ...MagicalBakery.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10a", "audio/" + id + ".mp3?v=v10a"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10b", "audio/" + id + ".mp3?v=v10b"]);
         }),
         ...MagicalBakery.VOICE_KEYS.map(async key => {
-          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v10a", "audio/magicalbakery/" + key + ".mp3?v=v10a"]);
+          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v10b", "audio/magicalbakery/" + key + ".mp3?v=v10b"]);
         })
       ]).catch(err => { bakeryLoading = null; throw err; });
     }
@@ -10051,7 +10051,7 @@
           if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
         }),
         ...CloudBalloon.VOICE_KEYS.map(async key => {
-          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v10a", "audio/cloudballoon/" + key + ".mp3?v=v10a"]);
+          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v10b", "audio/cloudballoon/" + key + ".mp3?v=v10b"]);
         })
       ]).catch(err => { cbLoading = null; throw err; });
     }
@@ -10139,10 +10139,10 @@
     if (!elLoading) {
       elLoading = Promise.all([
         ...EnchantedLibrary.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10a", "audio/" + id + ".mp3?v=v10a"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10b", "audio/" + id + ".mp3?v=v10b"]);
         }),
         ...EnchantedLibrary.VOICE_KEYS.map(async key => {
-          if (!elVoices[key]) elVoices[key] = await decodeFromUrls(["audio/enchantedlibrary/" + key + ".m4a?v=v10a", "audio/enchantedlibrary/" + key + ".mp3?v=v10a"]);
+          if (!elVoices[key]) elVoices[key] = await decodeFromUrls(["audio/enchantedlibrary/" + key + ".m4a?v=v10b", "audio/enchantedlibrary/" + key + ".mp3?v=v10b"]);
         })
       ]).catch(err => { elLoading = null; throw err; });
     }
