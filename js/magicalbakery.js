@@ -1,16 +1,16 @@
-/* Mode 51: Blue's Magical Bakery — one continuous interactive animated bakery movie. */
+/* Mode 51: Blue's Magical Healthy Bakery — one continuous interactive animated movie with only healthy food. */
 (function () {
   "use strict";
-  const VERSION = "v9s";
+  const VERSION = "v9w";
   const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const SCENES = [{"start":0.0,"sing":"movie1_sing","singText":"Can you sing it with me, Blue? Laaa!"},{"start":17.416667},{"start":23.333333,"sing":"movie3_sing","singText":"Sing it, Blue! Sing along with the cupcake!"},{"start":39.208333},{"start":45.125},{"start":51.041667,"sing":"movie6_sing","singText":"Your turn to sing!"},{"start":63.583333},{"start":69.5},{"start":75.416667,"sing":"movie9_sing","singText":"Can you sing it with me, Blue?"},{"start":89.0},{"start":94.916667},{"start":100.833333,"sing":"movie12_sing","singText":"Sing at the birthday party, Blue! Your turn!"}];
-  const TOTAL = 116.875;
+  const SCENES = [{"start": 0.0, "sing": "movie1_sing", "singText": "Can you sing it with me, Blue? Laaa!"}, {"start": 18.958333}, {"start": 25.208333, "sing": "movie3_sing", "singText": "Sing it, Blue! Can you sing it with me?"}, {"start": 40.166667}, {"start": 46.416667}, {"start": 53.083333, "sing": "movie6_sing", "singText": "Your turn to sing! Can you sing it with me?"}, {"start": 67.041667}, {"start": 73.791667}, {"start": 80.333333, "sing": "movie9_sing", "singText": "Can you sing it with me, Blue?"}, {"start": 93.875}, {"start": 100.208333}, {"start": 106.708333, "sing": "movie12_sing", "singText": "Sing with me, Blue! Laaa!"}];
+  const TOTAL = 122.125;
   const VOICE_KEYS = NOTES.map((_, i) => "movie" + (i + 1)).concat(SCENES.filter(s => s.sing).map(s => s.sing));
   const QUIET_MS = 2600;
-  const EFFECTS = ["sprinkles","frosting","berries","stars","toss"];
+  const EFFECTS = ["fruit","peas","berries","sparkles","flour"];
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -23,10 +23,10 @@
       '<div class="mb-ambient" aria-hidden="true"><img class="mb-ambient-img" alt=""><canvas class="mb-ambient-canvas" width="96" height="170"></canvas></div>' +
       '<div class="mb-film"><img class="mb-poster" alt="" draggable="false"><video class="mb-video" autoplay muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><div class="mb-flash"></div></div>' +
       '<canvas class="mb-fx" aria-hidden="true"></canvas>' +
-      '<div class="mb-pill" aria-live="off"><span class="mb-pill-note">C</span><span class="mb-pill-title">Pancake Morning</span></div>' +
+      '<div class="mb-pill" aria-live="off"><span class="mb-pill-note">C</span><span class="mb-pill-title">Whole-Grain Bread</span></div>' +
       '<div class="mb-caption" aria-live="polite"></div>' +
       '<div class="mb-controls"><button type="button" class="mb-pause" aria-label="Pause episode">Ⅱ</button><div class="mb-progress" role="progressbar" aria-label="Episode progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="mb-progress-fill"></div></div><button type="button" class="mb-skip" aria-label="Skip to next scene">⏭</button></div>' +
-      '<div class="mb-end" hidden><div class="mb-end-title">Yummy! The End</div><button type="button" class="mb-replay">▶ Watch Again</button></div>';
+      '<div class="mb-end" hidden><div class="mb-end-title">Healthy and Yummy! The End</div><button type="button" class="mb-replay">▶ Watch Again</button></div>';
     root.prepend(stage);
     const q = (s) => stage.querySelector(s);
     const video = q(".mb-video"), poster = q(".mb-poster");
@@ -45,7 +45,7 @@
     video.loop = false;
     video.preload = "auto";
     ["autoplay","muted","playsinline","webkit-playsinline"].forEach(a => video.setAttribute(a, ""));
-    video.setAttribute("aria-label", "Blue's Magical Bakery animated movie");
+    video.setAttribute("aria-label", "Blue's Magical Healthy Bakery animated movie");
 
     let active = false, userPaused = false, ended = false;
     let audioQueue = [];
@@ -309,51 +309,43 @@
       rings.push({x, y, age:0, life:.75, color:COLORS[i], max:125 * scale});
       rings.push({x, y, age:-.08, life:.85, color:"#fff4bd", max:82 * scale});
       badges.push({x:Math.max(38, Math.min(width - 38, x)), y:Math.max(85, Math.min(height - 100, y)), age:0, life:1.25, label:LABELS[i], color:COLORS[i], tilt:rand(-.18,.18)});
-      rings.push({x, y, age:0, life:1.05, color:pick(["#ff9ec7","#fff3df","#b9f0dc","#d8b8ff"]), max:78 * scale, frosting:true});
-      const count = type === "sprinkles" ? 54 : 42;
+      // Soft flour-puff cloud.
+      rings.push({x, y, age:0, life:1.05, color:pick(["#fffaf0","#f6ecd8","#fff4bd","#eef7dc"]), max:78 * scale, flour:true});
+      if (!type) type = EFFECTS[0];
+      const count = type === "sparkles" ? 46 : 36;
       for (let j = 0; j < count; j++) {
         const a = (j / count) * Math.PI * 2 + rand(-.12,.12);
         const speed = rand(100, 390) * scale;
-        let shape = "spark", color = RAINBOW[j % RAINBOW.length];
+        let shape = "star", color = RAINBOW[j % RAINBOW.length];
         let vx = Math.cos(a) * speed, vy = Math.sin(a) * speed;
         let gravity = 260, size = rand(4, 9) * scale, life = rand(.75, 1.45);
-        if (type === "fireworks") {
-          shape = j % 5 === 0 ? "star" : "spark";
-        } else if (type === "stars") {
+        let fruit = j % 3;
+        if (type === "fruit") {
+          shape = j % 4 === 3 ? "star" : "fruit";
+          size = shape === "fruit" ? rand(10, 17) * scale : rand(5, 10) * scale;
+          vy = -Math.abs(vy) * .8 - 90; gravity = 430;
+        } else if (type === "peas") {
+          shape = j % 4 === 3 ? "star" : "pea";
+          size = shape === "pea" ? rand(6, 11) * scale : size;
+          color = pick(["#6cc04a","#7ed957","#58a83c"]);
+        } else if (type === "berries") {
+          shape = j % 3 === 0 ? "berry" : j % 3 === 1 ? "pea" : "star";
+          size = shape === "berry" ? rand(9, 16) * scale : shape === "pea" ? rand(6, 10) * scale : size;
+          vy = -Math.abs(vy) * .8 - 100; gravity = 420;
+        } else if (type === "sparkles") {
           shape = "star"; color = pick(["#fff3a6","#ffd84d","#fffbe6","#ffbf36"]);
           size = rand(5, 13) * scale; gravity = 180;
-        } else if (type === "bubbles") {
-          shape = "bubble"; size = rand(7, 20) * scale;
-          vx *= .48; vy = vy * .48 - 100; gravity = -65; life = rand(.8, 1.5);
-        } else if (type === "confetti") {
-          shape = "confetti"; size = rand(4, 8) * scale;
-          vy = -Math.abs(vy) * .85 - 100; gravity = 520; life = rand(1, 1.7);
-        } else if (type === "hearts") {
-          shape = j % 3 === 0 ? "note" : "heart";
-          color = shape === "note" ? pick(["#fff5b8","#ffffff","#a8f0ff"]) : pick(["#ff5f91","#ff85b3","#ffb0d0","#f56cff"]);
-          size = rand(8, 17) * scale; vx *= .55; vy = -Math.abs(vy) * .55 - 70; gravity = -35;
+        } else if (type === "flour") {
+          shape = j % 5 === 0 ? "star" : "flour";
+          color = pick(["#fffaf0","#f4ead6","#ffffff","#f8f1e3"]);
+          size = shape === "flour" ? rand(12, 26) * scale : rand(4, 8) * scale;
+          vx *= .5; vy = vy * .5 - 60; gravity = -20; life = rand(.9, 1.6);
         }
-        if (type === "sprinkles") {
-          shape = j % 7 === 0 ? "star" : "confetti";
-          size = rand(3.5, 6.5) * scale;
-        } else if (type === "frosting") {
-          shape = j % 3 === 0 ? "confetti" : "drop";
-          color = pick(["#ff8fc0","#fff4dc","#a9efd5","#cbb5ff","#ffd6e8"]);
-          size = rand(5, 12) * scale;
-        } else if (type === "berries") {
-          shape = j % 3 === 0 ? "berry" : j % 3 === 1 ? "confetti" : "star";
-          size = shape === "berry" ? rand(9, 16) * scale : size;
-          vy = -Math.abs(vy) * .8 - 100; gravity = 420;
-        } else if (type === "toss") {
-          shape = j % 4 === 0 ? "berry" : j % 4 === 1 ? "star" : "confetti";
-          if (shape === "berry") size = rand(8, 13) * scale;
-        }
-        if (shape === "spark") { shape = "confetti"; size = rand(3.5, 6) * scale; }
-        particles.push({x,y,vx,vy,gravity,size,color,shape,berry:j%3,age:0,life,rot:rand(0,6.28),vr:rand(-8,8),phase:rand(0,6.28)});
+        particles.push({x,y,vx,vy,gravity,size,color,shape,berry:j%3,fruit,age:0,life,rot:rand(0,6.28),vr:rand(-8,8),phase:rand(0,6.28)});
       }
-      if (type === "toss" || type === "berries") {
+      if (type === "fruit" || type === "berries") {
         for (let j=0;j<3;j++) {
-          particles.push({x:x+(j-1)*35,y:Math.min(height-30,y+150),vx:(j-1)*-20,vy:-390-j*25,gravity:520,size:22*scale,color:"#f43d50",shape:"berry",berry:j,age:0,life:1.35,rot:rand(-.4,.4),vr:rand(-3,3),phase:0});
+          particles.push({x:x+(j-1)*35,y:Math.min(height-30,y+150),vx:(j-1)*-20,vy:-390-j*25,gravity:520,size:22*scale,color:"#f43d50",shape:type === "fruit" && j===1 ? "fruit" : "berry",berry:j,fruit:j,age:0,life:1.35,rot:rand(-.4,.4),vr:rand(-3,3),phase:0});
         }
       }
       if (particles.length > 650) particles.splice(0, particles.length - 650);
@@ -378,21 +370,17 @@
 
       for (const r of rings) {
         if (r.age < 0) continue;
-        if (r.frosting) {
+        if (r.flour) {
           const k=r.age/r.life;
-          ctx.save();ctx.globalAlpha=Math.max(0,1-k);
-          ctx.translate(r.x,r.y);ctx.rotate(k*1.8);
-          const grow=Math.min(1,.25+k*3);
-          ctx.beginPath();
-          for(let j=0;j<=70;j++){
-            const t=j/70, a=t*Math.PI*4.5, rad=(5+t*r.max)*grow;
-            const px=Math.cos(a)*rad, py=Math.sin(a)*rad*.78;
-            if(j===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+          ctx.save();ctx.globalAlpha=Math.max(0,1-k)*.8;
+          for(let j=0;j<7;j++){
+            const a=j*Math.PI*2/7 + .4, rad=(10+r.max*k)*.8;
+            const px=r.x+Math.cos(a)*rad, py=r.y+Math.sin(a)*rad*.85;
+            const pr=(10+22*k);
+            const g=ctx.createRadialGradient(px,py,0,px,py,pr);
+            g.addColorStop(0,r.color); g.addColorStop(1,"rgba(255,250,240,0)");
+            ctx.fillStyle=g; ctx.beginPath(); ctx.arc(px,py,pr,0,Math.PI*2); ctx.fill();
           }
-          ctx.lineCap="round";ctx.lineJoin="round";
-          ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=15;ctx.stroke();
-          ctx.strokeStyle=r.color;ctx.lineWidth=11;ctx.stroke();
-          ctx.strokeStyle="rgba(255,255,255,.8)";ctx.lineWidth=3;ctx.stroke();
           ctx.restore();continue;
         }
         const k = r.age / r.life, e = 1 - Math.pow(1 - k, 3);
@@ -414,7 +402,7 @@
       }
 
       for (const p of particles) {
-        const drag = Math.pow(p.shape === "confetti" ? .12 : .08, dt);
+        const drag = Math.pow(p.shape === "flour" ? .05 : .08, dt);
         p.vx *= drag; p.vy = p.vy * drag + p.gravity * dt;
         p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
         const k = p.age / p.life;
@@ -423,7 +411,7 @@
         ctx.translate(p.x,p.y);
         ctx.fillStyle = p.color;
         ctx.shadowColor = p.color;
-        ctx.shadowBlur = p.shape === "confetti" ? 3 : 12;
+        ctx.shadowBlur = p.shape === "flour" ? 4 : 12;
         if (p.shape === "spark") {
           ctx.rotate(Math.atan2(p.vy,p.vx));
           ctx.strokeStyle = p.color; ctx.lineCap = "round"; ctx.lineWidth = Math.max(2,p.size*.55);
@@ -444,9 +432,6 @@
           ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
           ctx.strokeStyle="rgba(255,255,255,.9)"; ctx.lineWidth=1.5; ctx.stroke();
           ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(-r*.35,-r*.4,r*.23,r*.13,-.6,0,Math.PI*2); ctx.fill();
-        } else if (p.shape === "confetti") {
-          ctx.rotate(p.rot); ctx.scale(1,Math.cos(p.age*12+p.phase));
-          ctx.fillRect(-p.size,-p.size*.45,p.size*2,p.size*.9);
         } else if (p.shape === "heart") {
           ctx.rotate(Math.sin(p.age*5+p.phase)*.25);
           heartPath(ctx,p.size); ctx.fill();
@@ -475,6 +460,36 @@
             for(const [sx,sy] of [[-.35,-.1],[.3,-.1],[0,.2],[-.25,.4],[.3,.35]]){ctx.fillRect(sx*z,sy*z,Math.max(1,z*.09),Math.max(1.5,z*.15));}
           }
           ctx.fillStyle="rgba(255,255,255,.65)";ctx.beginPath();ctx.arc(-z*.35,-z*.25,z*.13,0,Math.PI*2);ctx.fill();
+        } else if (p.shape === "pea") {
+          ctx.rotate(p.rot); ctx.shadowBlur=0;
+          const z=p.size;
+          const g=ctx.createRadialGradient(-z*.3,-z*.3,z*.1,0,0,z);
+          g.addColorStop(0,"#b6ef8a"); g.addColorStop(.6,"#6cc04a"); g.addColorStop(1,"#3f8a2c");
+          ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,z,0,Math.PI*2); ctx.fill();
+          ctx.fillStyle="rgba(255,255,255,.7)"; ctx.beginPath(); ctx.arc(-z*.35,-z*.35,z*.22,0,Math.PI*2); ctx.fill();
+        } else if (p.shape === "flour") {
+          ctx.shadowBlur=0;
+          const z=p.size*(1+k*.6);
+          const g=ctx.createRadialGradient(0,0,0,0,0,z);
+          g.addColorStop(0,"rgba(255,252,245,.95)"); g.addColorStop(.55,"rgba(246,236,216,.55)"); g.addColorStop(1,"rgba(246,236,216,0)");
+          ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,z,0,Math.PI*2); ctx.fill();
+        } else if (p.shape === "fruit") {
+          ctx.rotate(p.rot); ctx.shadowBlur=0;
+          const z=p.size;
+          if(p.fruit===1){
+            ctx.fillStyle="#ff9f1c"; ctx.beginPath(); ctx.arc(0,0,z,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle="#ffd28a"; ctx.beginPath(); ctx.arc(0,0,z*.82,0,Math.PI*2); ctx.fill();
+            ctx.strokeStyle="#ff9f1c"; ctx.lineWidth=Math.max(1,z*.08);
+            for(let j=0;j<6;j++){const a=j*Math.PI/3; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(a)*z*.8,Math.sin(a)*z*.8); ctx.stroke();}
+          }else if(p.fruit===2){
+            ctx.fillStyle="#f6d743"; ctx.beginPath(); ctx.arc(0,0,z*.9,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle="#fff4c2"; ctx.beginPath(); ctx.arc(0,0,z*.68,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle="#d9b12a"; for(const [sx,sy] of [[-.15,-.1],[.15,-.05],[0,.15]]){ctx.beginPath(); ctx.arc(sx*z,sy*z,z*.07,0,Math.PI*2); ctx.fill();}
+          }else{
+            ctx.fillStyle="#e23b3b"; ctx.beginPath(); ctx.arc(0,0,z,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle="#fff3cf"; ctx.beginPath(); ctx.arc(0,0,z*.84,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle="#7a4a22"; ctx.beginPath(); ctx.ellipse(0,0,z*.1,z*.2,0,0,Math.PI*2); ctx.fill();
+          }
         } else if (p.shape === "note") {
           ctx.rotate(Math.sin(p.age*4+p.phase)*.2);
           ctx.font = "900 " + Math.round(p.size*2.2) + "px sans-serif";

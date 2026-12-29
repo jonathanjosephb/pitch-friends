@@ -1,4 +1,4 @@
-/* Mode 51: Blue's Magical Bakery */
+/* Mode 51: Blue's Magical Healthy Bakery */
 #screen-magicalbakery.screen {
   position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh;
   overflow: hidden; padding: 0; margin: 0; background: #542b32;
@@ -61,7 +61,7 @@
 
 .magicalbakery-preview { display:block; width:100%; height:180px; margin-top:10px; overflow:hidden; border-radius:12px; }
 .magicalbakery-preview img { width:100%; height:100%; object-fit:cover; object-position:50% 50%; display:block; }
-#mode-picker .mode-card.mode-magicalbakery { background:linear-gradient(135deg,#8e294c 0%,#a63d36 52%,#713b65 100%); border-color:#ffdf9e; }
+#mode-picker .mode-card.mode-magicalbakery { background:linear-gradient(135deg,#236b3b 0%,#367b35 52%,#245e50 100%); border-color:#ffdf9e; }
 #mode-picker .mode-card.mode-magicalbakery .mode-title,
 #mode-picker .mode-card.mode-magicalbakery .mode-letters,
 #mode-picker .mode-card.mode-auroraharmony .mode-title,
