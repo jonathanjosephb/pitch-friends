@@ -1,15 +1,15 @@
 /* Mode 46: Luna's Singing Forest — one continuous interactive animated episode. */
 (function () {
   "use strict";
-  const VERSION = "v9s";
-  const NOTES = ["C4", "D4", "E4", "F4", "G4", "A4"];
-  const LABELS = ["C", "D", "E", "F", "G", "A"];
+  const VERSION = "v9x";
+  const NOTES = ["C4", "Cs4", "D4", "Ds4", "E4", "F4", "Fs4", "G4", "Gs4", "A4", "As4", "B4"];
+  const LABELS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const COLORS = ["#ff5d73","#ff8a4c","#ffb52e","#f5d742","#a6df55","#45d6a0","#32c8e8","#5b9dff","#8b7cff","#c66cf0","#f56bc1","#ff6f91"];
   const RAINBOW = ["#ff4f70","#ff9d32","#ffe45c","#69e58c","#43d5ff","#7c83ff","#e66cff"];
-  const SCENES = [{"title":"The Waking Glade","start":0.0,"lead":0,"narration":"Tap anywhere for forest magic!","sing":"s1_sing","singText":"Can you sing it with me, Blue? Laaa!"},{"title":"The Singing Brook","start":21.708333,"lead":0.4,"narration":"Tap anywhere for forest magic!","sing":"s2_sing","singText":"Sing it, Blue! Sing along with the singing brook!"},{"title":"The Golden Acorn Bell","start":42.625,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Moonflower Hollow","start":51.791667,"lead":0.4,"narration":"Tap anywhere for forest magic!","sing":"s4_sing","singText":"Your turn to sing, Blue!"},{"title":"The Starlight Bridge","start":70.291667,"lead":0.4,"narration":"Tap anywhere for forest magic!"},{"title":"The Rainbow Music Tree","start":81.75,"lead":0.4,"narration":"Tap anywhere for forest magic!","sing":"s6_sing","singText":"Everybody sing! Can you sing it with me?"}];
-  const TOTAL = 100.5;
-  const VOICE_KEYS = NOTES.map((_, i) => "s" + (i + 1) + "_intro").concat(SCENES.filter(s => s.sing).map(s => s.sing));
-  const QUIET_MS = 2600;
+  const SCENES = [{"title":"The Waking Glade","start":0.0,"lead":0,"narration":"Tap anywhere for forest magic!","voice":"s1_intro","sing":"s1_sing","singText":"Can you sing it with me, Blue? Laaa!"},{"title":"The Butterfly Bluebells","start":19.25,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"db_intro"},{"title":"The Singing Brook","start":29.833333,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s2_intro","sing":"s2_sing","singText":"Sing it, Blue! Sing along with the singing brook!"},{"title":"The Willow Pond","start":48.75,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"eb_intro"},{"title":"The Golden Acorn Bell","start":59.708333,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s3_intro"},{"title":"The Moonflower Hollow","start":69.125,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s4_intro","sing":"s4_sing","singText":"Your turn to sing, Blue!"},{"title":"The Dandelion Meadow","start":85.625,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"gb_intro"},{"title":"The Starlight Bridge","start":96.958333,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s5_intro"},{"title":"The Firefly Ferns","start":108.625,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"ab_intro"},{"title":"The Rainbow Music Tree","start":119.833333,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"s6_intro","sing":"s6_sing","singText":"Everybody sing! Can you sing it with me?"},{"title":"The Swirling Leaves","start":136.541667,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"bb_intro"},{"title":"The Moonlit Goodbye","start":147.291667,"lead":0.4,"narration":"Tap anywhere for forest magic!","voice":"b_intro","sing":"b_sing","singText":"Under the moon, Blue! Can you sing with me?"}];
+  const TOTAL = 166.125;
+  const VOICE_KEYS = SCENES.map(s => s.voice).concat(SCENES.filter(s => s.sing).map(s => s.sing));
+  const QUIET_MS = 2800;
   const EFFECTS = ["singingforest"];
   const SHAPES = ["firefly", "leaf", "spark", "firefly", "star", "leaf"];
   const THEME_COLORS = ["#fff3a0", "#ffc93c", "#b8f56b", "#ffe066", "#fff8d6"];
@@ -166,7 +166,7 @@
       pending = -1;
       try {
         if (!await wait(SCENES[i].lead * 1000, gen)) return;
-        const speaking = playBuffer("narration", i, opts.voice(VOICE_KEYS[i]), .92);
+        const speaking = playBuffer("narration", i, opts.voice(SCENES[i].voice), .92);
         caption.textContent = SCENES[i].narration;
         if (i === 0) caption.classList.add("is-visible");
         await speaking;
@@ -193,8 +193,12 @@
           await playBuffer("singalong-note", i, opts.note(NOTES[i]), .82);
           if (!active || gen !== generation) return;
           pill.classList.remove("is-singing");
-          // Quiet room for Blue to sing along.
-          if (!await wait(QUIET_MS, gen)) return;
+          // Keep about 2.8 seconds of quiet room for Blue despite audio timing variations.
+          const boundary=i+1<SCENES.length?SCENES[i+1].start:(Number.isFinite(video.duration)?video.duration:TOTAL);
+          const remaining=boundary-video.currentTime;
+          if(remaining>0 && chapterAt(video.currentTime)===i){
+            video.playbackRate=Math.max(.65,Math.min(1.6,remaining/(QUIET_MS/1000)));
+          }
         }
       } finally {
         if (gen === generation) {
@@ -212,6 +216,7 @@
 
     function showEnd() {
       if (!active || !ended) return;
+      video.playbackRate=1;
       end.hidden = false;
       caption.classList.remove("is-visible");
       pauseBtn.textContent = "▶";
@@ -224,6 +229,7 @@
       const i = chapterAt(t);
       if (i !== chapter) {
         chapter = i;
+        if(video.playbackRate!==1)video.playbackRate=1;
         pillNote.textContent = LABELS[i];
         pillTitle.textContent = titles[i];
         pill.style.setProperty("--sf-color", COLORS[i]);
@@ -593,6 +599,7 @@
       const i=chapterAt(video.currentTime||0);
       if(i>=SCENES.length-1) return;
       generation++;
+      video.playbackRate=1;
       stopAudio();
       busy=false; pending=-1; startedAudio=false;
       caption.classList.remove("is-visible");
@@ -609,6 +616,7 @@
 
     function start() {
       generation++;
+      video.playbackRate=1;
       stopAudio();
       active=true; userPaused=false; ended=false;
       busy=false; pending=-1; startedAudio=false;
@@ -644,6 +652,7 @@
     }
 
     function stop() {
+      video.playbackRate=1;
       active=false; generation++;
       stopAudio();
       busy=false; pending=-1;
