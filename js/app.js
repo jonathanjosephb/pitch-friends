@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v9u";
+  const APP_VERSION = "v9v";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -135,7 +135,8 @@
     enchantedlibrary: $("screen-enchantedlibrary"),
     cloudballoon: $("screen-cloudballoon"),
     magicalbakery: $("screen-magicalbakery"),
-    superpower: $("screen-superpower")
+    superpower: $("screen-superpower"),
+    cozumel: $("screen-cozumel")
   };
 
   function later(ms, fn) {
@@ -1849,7 +1850,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary", "cloudballoon", "magicalbakery", "superpower"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary", "cloudballoon", "magicalbakery", "superpower", "cozumel"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -3161,7 +3162,7 @@
     const keys = (window.PaperParade && window.PaperParade.VOICE_KEYS) || [];
     mvVoiceLoading = Promise.all(keys.map(async (key) => {
       try {
-        if (!mvVoices[key]) mvVoices[key] = await decodeFromUrls(["audio/paperparade/" + key + ".m4a?v=v9u", "audio/paperparade/" + key + ".mp3?v=v9u"]);
+        if (!mvVoices[key]) mvVoices[key] = await decodeFromUrls(["audio/paperparade/" + key + ".m4a?v=v9v", "audio/paperparade/" + key + ".mp3?v=v9v"]);
       } catch (e) { /* missing optional voice */ }
     }));
     return mvVoiceLoading;
@@ -9254,10 +9255,10 @@
     if (!sfLoading) {
       sfLoading = Promise.all([
         ...SingingForest.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9u", "audio/" + id + ".mp3?v=v9u"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9v", "audio/" + id + ".mp3?v=v9v"]);
         }),
         ...SingingForest.VOICE_KEYS.map(async key => {
-          if (!sfVoices[key]) sfVoices[key] = await decodeFromUrls(["audio/singingforest/" + key + ".m4a?v=v9u", "audio/singingforest/" + key + ".mp3?v=v9u"]);
+          if (!sfVoices[key]) sfVoices[key] = await decodeFromUrls(["audio/singingforest/" + key + ".m4a?v=v9v", "audio/singingforest/" + key + ".mp3?v=v9v"]);
         })
       ]).catch(err => { sfLoading = null; throw err; });
     }
@@ -9345,10 +9346,10 @@
     if (!bdLoading) {
       bdLoading = Promise.all([
         ...BluesDance.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9u", "audio/" + id + ".mp3?v=v9u"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9v", "audio/" + id + ".mp3?v=v9v"]);
         }),
         ...BluesDance.VOICE_KEYS.map(async key => {
-          if (!bdVoices[key]) bdVoices[key] = await decodeFromUrls(["audio/bluesdance/" + key + ".m4a?v=v9u", "audio/bluesdance/" + key + ".mp3?v=v9u"]);
+          if (!bdVoices[key]) bdVoices[key] = await decodeFromUrls(["audio/bluesdance/" + key + ".m4a?v=v9v", "audio/bluesdance/" + key + ".mp3?v=v9v"]);
         })
       ]).catch(err => { bdLoading = null; throw err; });
     }
@@ -9436,10 +9437,10 @@
     if (!ahLoading) {
       ahLoading = Promise.all([
         ...AuroraHarmony.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9u", "audio/" + id + ".mp3?v=v9u"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9v", "audio/" + id + ".mp3?v=v9v"]);
         }),
         ...AuroraHarmony.VOICE_KEYS.map(async key => {
-          if (!ahVoices[key]) ahVoices[key] = await decodeFromUrls(["audio/auroraharmony/" + key + ".m4a?v=v9u", "audio/auroraharmony/" + key + ".mp3?v=v9u"]);
+          if (!ahVoices[key]) ahVoices[key] = await decodeFromUrls(["audio/auroraharmony/" + key + ".m4a?v=v9v", "audio/auroraharmony/" + key + ".mp3?v=v9v"]);
         })
       ]).catch(err => { ahLoading = null; throw err; });
     }
@@ -9522,6 +9523,96 @@
 
 
 
+  /* Mode 53: Blue's Cozumel Beach Adventure — continuous interactive movie. */
+  let cozumelRunning = false, cozumelStarting = false, cozumelGame = null;
+  let cozumelVoices = {}, cozumelLoading = null;
+  const CZ_SCENES = [{"title": "Hola, Cozumel!", "narration": "Hola, Blue! Hola means hello! Welcome to the playa, the sunny beach in Cozumel! Listen for C!"}, {"title": "Friendly Sea Turtle", "narration": "Look, a tortuga! Tortuga means sea turtle! She swims gently in the agua, the water. This is D flat!"}, {"title": "Leaping Dolphins", "narration": "Wheee! Look at the delfines! Delfines means dolphins jumping in the waves! Listen for D!"}, {"title": "Coral Reef Fish", "narration": "A bright pez! Pez means fish, swimming by the coral reef! This is E flat!"}, {"title": "Sunny Iguana", "narration": "Hola, iguana! The friendly iguana loves the warm sol, the bright sun! Listen for E!"}, {"title": "Swooping Pelican", "narration": "Look up! A big pelícano, a pelican, flapping by the sea! This is F!"}, {"title": "Glowing Starfish", "narration": "An estrella de mar! That means starfish, shining on the sand! Listen for G flat!"}, {"title": "Dancing Beach Crab", "narration": "Click, clack! A little cangrejo! Cangrejo means crab, dancing on the sand! This is G!"}, {"title": "Palm Tree Coconuts", "narration": "Sway, sway go the palmeras, the palm trees, with yummy coco, coconut! Listen for A flat!"}, {"title": "Beach Sandcastle", "narration": "Pat, pat! Blue builds a castillo de arena, a sandcastle with shells! This is A!"}, {"title": "Beach Marimba Music", "narration": "Música! Música means music! A cheerful marimba plays by the beach! Listen for B flat!"}, {"title": "Adiós, Sunset Beach!", "narration": "Adiós, playa! Adiós means goodbye, sunny Cozumel! What a happy trip! This is B!"}];
+
+  function loadCozumelAudio() {
+    if (!cozumelLoading) {
+      cozumelLoading = Promise.all([
+        ...CozumelBeach.NOTES.map(async id => {
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9v", "audio/" + id + ".mp3?v=v9v"]);
+        }),
+        ...CozumelBeach.VOICE_KEYS.map(async key => {
+          if (!cozumelVoices[key]) cozumelVoices[key] = await decodeFromUrls(["audio/cozumel/" + key + ".m4a?v=v9v", "audio/cozumel/" + key + ".mp3?v=v9v"]);
+        })
+      ]).catch(err => { cozumelLoading = null; throw err; });
+    }
+    return cozumelLoading;
+  }
+
+  async function startCozumelBeach() {
+    if (cozumelStarting || cozumelRunning) return;
+    cozumelStarting = true;
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach(el => { el.disabled = true; });
+    try {
+      await unlockAudio();
+      await loadCozumelAudio();
+    } catch (err) {
+      console.error(err);
+      cozumelStarting = false;
+      picks.forEach(el => { el.disabled = false; });
+      return;
+    }
+    cozumelStarting = false;
+    picks.forEach(el => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    stopSound();
+    if (!cozumelGame) {
+      cozumelGame = window.CozumelBeach.create($("screen-cozumel"), {
+        scenes: CZ_SCENES,
+        context: () => ensureContext(),
+        output: () => mvOut(),
+        voice: key => cozumelVoices[key],
+        note: id => buffers[id]
+      });
+    }
+    cozumelRunning = true;
+    showScreen("cozumel");
+    if (beat.setSilent) beat.setSilent(true);
+    cozumelGame.start();
+    window.__cozumelGame = cozumelGame;
+  }
+
+  function exitCozumelBeach() {
+    if (!cozumelRunning) return;
+    guardMenuClicks();
+    cozumelRunning = false;
+    if (cozumelGame) cozumelGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+
+  (function wireCozumelBeach() {
+    $("mode-cozumel").addEventListener("click", () => startCozumelBeach());
+    const btn = $("cozumel-exit");
+    let holdTimer = 0;
+    const cancel = () => { clearTimeout(holdTimer); holdTimer = 0; btn.classList.remove("holding"); };
+    const begin = e => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      cancel();
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => { holdTimer = 0; btn.classList.remove("holding"); exitCozumelBeach(); }, testMode ? 30 : EXIT_HOLD_MS);
+    };
+    btn.addEventListener("pointerdown", e => { e.stopPropagation(); begin(e); });
+    ["pointerup","pointerleave","pointercancel"].forEach(t => btn.addEventListener(t, cancel));
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("click", e => e.stopPropagation());
+    document.addEventListener("keydown", e => {
+      if (currentScreen !== "cozumel" || !cozumelGame || e.repeat) return;
+      if (e.target && e.target.closest && e.target.closest("#screen-cozumel button")) return;
+      if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); cozumelGame.onKey(e.key); }
+    });
+  })();
+
   /* Mode 52: Blue's Perfect Pitch Superpower — continuous interactive movie. */
   let everydayRunning = false, everydayStarting = false, everydayGame = null;
   let everydayVoices = {}, everydayLoading = null;
@@ -9531,10 +9622,10 @@
     if (!everydayLoading) {
       everydayLoading = Promise.all([
         ...SuperPower.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9u", "audio/" + id + ".mp3?v=v9u"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9v", "audio/" + id + ".mp3?v=v9v"]);
         }),
         ...SuperPower.VOICE_KEYS.map(async key => {
-          if (!everydayVoices[key]) everydayVoices[key] = await decodeFromUrls(["audio/superpower/" + key + ".m4a?v=v9u", "audio/superpower/" + key + ".mp3?v=v9u"]);
+          if (!everydayVoices[key]) everydayVoices[key] = await decodeFromUrls(["audio/superpower/" + key + ".m4a?v=v9v", "audio/superpower/" + key + ".mp3?v=v9v"]);
         })
       ]).catch(err => { everydayLoading = null; throw err; });
     }
@@ -9623,10 +9714,10 @@
     if (!bakeryLoading) {
       bakeryLoading = Promise.all([
         ...MagicalBakery.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9u", "audio/" + id + ".mp3?v=v9u"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9v", "audio/" + id + ".mp3?v=v9v"]);
         }),
         ...MagicalBakery.VOICE_KEYS.map(async key => {
-          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v9u", "audio/magicalbakery/" + key + ".mp3?v=v9u"]);
+          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v9v", "audio/magicalbakery/" + key + ".mp3?v=v9v"]);
         })
       ]).catch(err => { bakeryLoading = null; throw err; });
     }
@@ -9718,7 +9809,7 @@
           if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
         }),
         ...CloudBalloon.VOICE_KEYS.map(async key => {
-          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v9u", "audio/cloudballoon/" + key + ".mp3?v=v9u"]);
+          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v9v", "audio/cloudballoon/" + key + ".mp3?v=v9v"]);
         })
       ]).catch(err => { cbLoading = null; throw err; });
     }
@@ -9806,10 +9897,10 @@
     if (!elLoading) {
       elLoading = Promise.all([
         ...EnchantedLibrary.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9u", "audio/" + id + ".mp3?v=v9u"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v9v", "audio/" + id + ".mp3?v=v9v"]);
         }),
         ...EnchantedLibrary.VOICE_KEYS.map(async key => {
-          if (!elVoices[key]) elVoices[key] = await decodeFromUrls(["audio/enchantedlibrary/" + key + ".m4a?v=v9u", "audio/enchantedlibrary/" + key + ".mp3?v=v9u"]);
+          if (!elVoices[key]) elVoices[key] = await decodeFromUrls(["audio/enchantedlibrary/" + key + ".m4a?v=v9v", "audio/enchantedlibrary/" + key + ".mp3?v=v9v"]);
         })
       ]).catch(err => { elLoading = null; throw err; });
     }
