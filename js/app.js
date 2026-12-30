@@ -26,7 +26,7 @@
   let PLAYABLE = DEFAULT_PLAYABLE.slice();
 
   const STORE_KEY = "pitchFriends.v6";
-  const APP_VERSION = "v10e";
+  const APP_VERSION = "v10f";
   const STREAK_SHOW = 3;
   const HIGHLIGHT_MIN_MS = 1200;
   const HIGHLIGHT_HOLD_MS = 300;
@@ -138,7 +138,8 @@
     superpower: $("screen-superpower"),
     cozumel: $("screen-cozumel"),
     instpower: $("screen-instpower"),
-    elephantkingdom: $("screen-elephantkingdom")
+    elephantkingdom: $("screen-elephantkingdom"),
+    telaviv: $("screen-telaviv")
   };
 
   function later(ms, fn) {
@@ -1969,7 +1970,7 @@
      Song modes: 11 Music Box Songs, 17 Little Jazz Club, 19 Star Weavers, 20 Lily Pad Loop (its lotus
      "surprise tunes" are Twinkle, Mary Had a Little Lamb, Ode to Joy...), 21 Jazz Music Box,
      29 Coral Chorus, 30 Choo-Choo Chords, 31 Kite Harmony Festival, 32 Nutcracker Ballet Stage. */
-  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary", "cloudballoon", "magicalbakery", "superpower", "cozumel", "instpower", "elephantkingdom"];
+  const SONG_BEAT_SCREENS = ["songs", "jazz", "stars", "lily", "jbox", "coral", "choochoo", "kitefest", "nutcracker", "swanlake", "rosewindow", "echocavern", "lanternvoyage", "meadowbook", "tinkergears", "snowglobe", "startrain", "danceparty", "bathband", "dinoduet", "toybox", "singingforest", "bluesdance", "auroraharmony", "enchantedlibrary", "cloudballoon", "magicalbakery", "superpower", "cozumel", "instpower", "elephantkingdom", "telaviv"];
   function applyBeatSilence() {
     if (beat.setSilent) beat.setSilent(SONG_BEAT_SCREENS.indexOf(currentScreen) >= 0);
   }
@@ -3290,7 +3291,7 @@
     const keys = (window.PaperParade && window.PaperParade.VOICE_KEYS) || [];
     mvVoiceLoading = Promise.all(keys.map(async (key) => {
       try {
-        if (!mvVoices[key]) mvVoices[key] = await decodeFromUrls(["audio/paperparade/" + key + ".m4a?v=v10e", "audio/paperparade/" + key + ".mp3?v=v10e"]);
+        if (!mvVoices[key]) mvVoices[key] = await decodeFromUrls(["audio/paperparade/" + key + ".m4a?v=v10f", "audio/paperparade/" + key + ".mp3?v=v10f"]);
       } catch (e) { /* missing optional voice */ }
     }));
     return mvVoiceLoading;
@@ -9384,10 +9385,10 @@
     if (!sfLoading) {
       sfLoading = Promise.all([
         ...SingingForest.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10e", "audio/" + id + ".mp3?v=v10e"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
         }),
         ...SingingForest.VOICE_KEYS.map(async key => {
-          if (!sfVoices[key]) sfVoices[key] = await decodeFromUrls(["audio/singingforest/" + key + ".m4a?v=v10e", "audio/singingforest/" + key + ".mp3?v=v10e"]);
+          if (!sfVoices[key]) sfVoices[key] = await decodeFromUrls(["audio/singingforest/" + key + ".m4a?v=v10f", "audio/singingforest/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { sfLoading = null; throw err; });
     }
@@ -9476,10 +9477,10 @@
     if (!bdLoading) {
       bdLoading = Promise.all([
         ...BluesDance.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10e", "audio/" + id + ".mp3?v=v10e"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
         }),
         ...BluesDance.VOICE_KEYS.map(async key => {
-          if (!bdVoices[key]) bdVoices[key] = await decodeFromUrls(["audio/bluesdance/" + key + ".m4a?v=v10e", "audio/bluesdance/" + key + ".mp3?v=v10e"]);
+          if (!bdVoices[key]) bdVoices[key] = await decodeFromUrls(["audio/bluesdance/" + key + ".m4a?v=v10f", "audio/bluesdance/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { bdLoading = null; throw err; });
     }
@@ -9568,10 +9569,10 @@
     if (!ahLoading) {
       ahLoading = Promise.all([
         ...AuroraHarmony.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10e", "audio/" + id + ".mp3?v=v10e"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
         }),
         ...AuroraHarmony.VOICE_KEYS.map(async key => {
-          if (!ahVoices[key]) ahVoices[key] = await decodeFromUrls(["audio/auroraharmony/" + key + ".m4a?v=v10e", "audio/auroraharmony/" + key + ".mp3?v=v10e"]);
+          if (!ahVoices[key]) ahVoices[key] = await decodeFromUrls(["audio/auroraharmony/" + key + ".m4a?v=v10f", "audio/auroraharmony/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { ahLoading = null; throw err; });
     }
@@ -9665,13 +9666,13 @@
     if (!instPowerLoading) {
       instPowerLoading = Promise.all([
         ...InstrumentSuperpower.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10e", "audio/" + id + ".mp3?v=v10e"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
         }),
         ...InstrumentSuperpower.VOICE_KEYS.map(async key => {
-          if (!instPowerVoices[key]) instPowerVoices[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10e", "audio/instpower/" + key + ".mp3?v=v10e"]);
+          if (!instPowerVoices[key]) instPowerVoices[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10f", "audio/instpower/" + key + ".mp3?v=v10f"]);
         }),
         ...InstrumentSuperpower.INST_KEYS.map(async key => {
-          if (!instPowerInsts[key]) instPowerInsts[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10e", "audio/instpower/" + key + ".mp3?v=v10e"]);
+          if (!instPowerInsts[key]) instPowerInsts[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10f", "audio/instpower/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { instPowerLoading = null; throw err; });
     }
@@ -9795,10 +9796,10 @@
     if (!cozumelLoading) {
       cozumelLoading = Promise.all([
         ...CozumelBeach.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10e", "audio/" + id + ".mp3?v=v10e"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
         }),
         ...CozumelBeach.VOICE_KEYS.map(async key => {
-          if (!cozumelVoices[key]) cozumelVoices[key] = await decodeFromUrls(["audio/cozumel/" + key + ".m4a?v=v10e", "audio/cozumel/" + key + ".mp3?v=v10e"]);
+          if (!cozumelVoices[key]) cozumelVoices[key] = await decodeFromUrls(["audio/cozumel/" + key + ".m4a?v=v10f", "audio/cozumel/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { cozumelLoading = null; throw err; });
     }
@@ -9886,10 +9887,10 @@
     if (!everydayLoading) {
       everydayLoading = Promise.all([
         ...SuperPower.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10e", "audio/" + id + ".mp3?v=v10e"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
         }),
         ...SuperPower.VOICE_KEYS.map(async key => {
-          if (!everydayVoices[key]) everydayVoices[key] = await decodeFromUrls(["audio/superpower/" + key + ".m4a?v=v10e", "audio/superpower/" + key + ".mp3?v=v10e"]);
+          if (!everydayVoices[key]) everydayVoices[key] = await decodeFromUrls(["audio/superpower/" + key + ".m4a?v=v10f", "audio/superpower/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { everydayLoading = null; throw err; });
     }
@@ -9979,10 +9980,10 @@
     if (!bakeryLoading) {
       bakeryLoading = Promise.all([
         ...MagicalBakery.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10e", "audio/" + id + ".mp3?v=v10e"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
         }),
         ...MagicalBakery.VOICE_KEYS.map(async key => {
-          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v10e", "audio/magicalbakery/" + key + ".mp3?v=v10e"]);
+          if (!bakeryVoices[key]) bakeryVoices[key] = await decodeFromUrls(["audio/magicalbakery/" + key + ".m4a?v=v10f", "audio/magicalbakery/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { bakeryLoading = null; throw err; });
     }
@@ -10075,7 +10076,7 @@
           if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a", "audio/" + id + ".mp3"]);
         }),
         ...CloudBalloon.VOICE_KEYS.map(async key => {
-          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v10e", "audio/cloudballoon/" + key + ".mp3?v=v10e"]);
+          if (!cbVoices[key]) cbVoices[key] = await decodeFromUrls(["audio/cloudballoon/" + key + ".m4a?v=v10f", "audio/cloudballoon/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { cbLoading = null; throw err; });
     }
@@ -10173,10 +10174,10 @@
     if (!elLoading) {
       elLoading = Promise.all([
         ...EnchantedLibrary.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10e", "audio/" + id + ".mp3?v=v10e"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
         }),
         ...EnchantedLibrary.VOICE_KEYS.map(async key => {
-          if (!elVoices[key]) elVoices[key] = await decodeFromUrls(["audio/enchantedlibrary/" + key + ".m4a?v=v10e", "audio/enchantedlibrary/" + key + ".mp3?v=v10e"]);
+          if (!elVoices[key]) elVoices[key] = await decodeFromUrls(["audio/enchantedlibrary/" + key + ".m4a?v=v10f", "audio/enchantedlibrary/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { elLoading = null; throw err; });
     }
@@ -12445,13 +12446,13 @@
     if (!elephantKingdomLoading) {
       elephantKingdomLoading = Promise.all([
         ...ElephantKingdom.NOTES.map(async id => {
-          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10e", "audio/" + id + ".mp3?v=v10e"]);
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
         }),
         ...ElephantKingdom.VOICE_KEYS.map(async key => {
-          if (!elephantKingdomVoices[key]) elephantKingdomVoices[key] = await decodeFromUrls(["audio/elephantkingdom/" + key + ".m4a?v=v10e", "audio/elephantkingdom/" + key + ".mp3?v=v10e"]);
+          if (!elephantKingdomVoices[key]) elephantKingdomVoices[key] = await decodeFromUrls(["audio/elephantkingdom/" + key + ".m4a?v=v10f", "audio/elephantkingdom/" + key + ".mp3?v=v10f"]);
         }),
         ...ElephantKingdom.INST_KEYS.map(async key => {
-          if (!elephantKingdomInsts[key]) elephantKingdomInsts[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10e", "audio/instpower/" + key + ".mp3?v=v10e"]);
+          if (!elephantKingdomInsts[key]) elephantKingdomInsts[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10f", "audio/instpower/" + key + ".mp3?v=v10f"]);
         })
       ]).catch(err => { elephantKingdomLoading = null; throw err; });
     }
@@ -12539,6 +12540,120 @@
       holdTimer = setTimeout(() => {
         cancel();
         exitElephantKingdom();
+      }, 1000);
+    };
+    btn.addEventListener("pointerdown", e => { e.stopPropagation(); begin(e); });
+    btn.addEventListener("pointerup", e => { e.stopPropagation(); if (holdPointer === null || e.pointerId === holdPointer) cancel(); });
+    btn.addEventListener("pointercancel", e => { if (holdPointer === null || e.pointerId === holdPointer) cancel(); });
+    btn.addEventListener("pointerleave", e => { if (holdPointer === null || e.pointerId === holdPointer) cancel(); });
+    btn.addEventListener("keydown", begin);
+    btn.addEventListener("keyup", cancel);
+    btn.addEventListener("blur", cancel);
+    btn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); });
+    btn.addEventListener("contextmenu", e => e.preventDefault());
+  })();
+
+
+  let telAvivGame = null, telAvivRunning = false, telAvivStarting = false;
+  let telAvivVoices = {}, telAvivInsts = {}, telAvivLoading = null;
+
+  function loadTelAvivAudio() {
+    if (!telAvivLoading) {
+      telAvivLoading = Promise.all([
+        ...TelAviv.NOTES.map(async id => {
+          if (!buffers[id]) buffers[id] = await decodeFromUrls(["audio/" + id + ".m4a?v=v10f", "audio/" + id + ".mp3?v=v10f"]);
+        }),
+        ...TelAviv.VOICE_KEYS.map(async key => {
+          if (!telAvivVoices[key]) telAvivVoices[key] = await decodeFromUrls(["audio/telaviv/" + key + ".m4a?v=v10f", "audio/telaviv/" + key + ".mp3?v=v10f"]);
+        }),
+        ...TelAviv.INST_KEYS.map(async key => {
+          if (!telAvivInsts[key]) telAvivInsts[key] = await decodeFromUrls(["audio/instpower/" + key + ".m4a?v=v10f", "audio/instpower/" + key + ".mp3?v=v10f"]);
+        })
+      ]).catch(err => { telAvivLoading = null; throw err; });
+    }
+    return telAvivLoading;
+  }
+
+  async function startTelAviv() {
+    if (telAvivStarting || telAvivRunning) return;
+    telAvivStarting = true;
+    const picks = document.querySelectorAll(".mode-card");
+    picks.forEach(el => { el.disabled = true; });
+    try {
+      const ctx = ensureContext();
+      if (ctx.state === "suspended" || ctx.state === "interrupted") {
+        try { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+      }
+      const silent = ctx.createBufferSource();
+      const sg = ctx.createGain();
+      silent.buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+      sg.gain.value = 0;
+      silent.connect(sg); sg.connect(mvOut());
+      silent.onended = () => { try { silent.disconnect(); sg.disconnect(); } catch (e) {} };
+      silent.start(0);
+      await unlockAudio();
+      await loadTelAvivAudio();
+    } catch (err) {
+      console.error(err);
+      telAvivStarting = false;
+      picks.forEach(el => { el.disabled = false; });
+      return;
+    }
+    telAvivStarting = false;
+    picks.forEach(el => { el.disabled = false; });
+    beginAction();
+    findBusy = false;
+    targetId = null;
+    clearPlaying();
+    clearCardTimers();
+    stopSound();
+    if (!telAvivGame) {
+      telAvivGame = window.TelAviv.create($("screen-telaviv"), {
+        context: () => ensureContext(),
+        output: () => mvOut(),
+        voice: key => telAvivVoices[key],
+        note: id => buffers[id],
+        inst: key => telAvivInsts[key]
+      });
+    }
+    telAvivRunning = true;
+    showScreen("telaviv");
+    if (beat.setSilent) beat.setSilent(true);
+    telAvivGame.start();
+    window.__telAvivGame = telAvivGame;
+  }
+
+  function exitTelAviv() {
+    if (!telAvivRunning) return;
+    guardMenuClicks();
+    telAvivRunning = false;
+    if (telAvivGame) telAvivGame.stop();
+    leaveBeat(false);
+    stopSound();
+    showScreen("start");
+  }
+
+  (function wireTelAviv() {
+    $("mode-telaviv").addEventListener("click", () => startTelAviv());
+    const btn = $("telaviv-exit");
+    let holdTimer = 0, holdPointer = null;
+    const cancel = () => {
+      clearTimeout(holdTimer); holdTimer = 0; holdPointer = null;
+      btn.classList.remove("holding");
+    };
+    const begin = e => {
+      if (!telAvivRunning) return;
+      if (e.type === "keydown" && (e.repeat || (e.key !== "Enter" && e.key !== " "))) return;
+      if (e.type === "pointerdown") {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (holdTimer && holdPointer !== null) return;
+      }
+      cancel();
+      holdPointer = e.type === "pointerdown" ? e.pointerId : null;
+      btn.classList.add("holding");
+      holdTimer = setTimeout(() => {
+        cancel();
+        exitTelAviv();
       }, 1000);
     };
     btn.addEventListener("pointerdown", e => { e.stopPropagation(); begin(e); });
