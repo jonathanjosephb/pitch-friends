@@ -5,7 +5,7 @@
    and an ending chromatic recap. */
 (function () {
   "use strict";
-  const VERSION = "v10d";
+  const VERSION = "v10e";
   const NOTES = ["C4","Cs4","D4","Ds4","E4","F4","Fs4","G4","Gs4","A4","As4","B4"];
   const LABELS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const COLORS = ["#e87461","#f09a59","#e8be4a","#d8cc5a","#8ec972","#56b894","#56b4d3","#6898e8","#8c7fe0","#ba75d8","#e078b4","#eb6e82"];

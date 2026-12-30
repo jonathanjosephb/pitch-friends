@@ -69,7 +69,7 @@
 #screen-instpower .ek-stage { pointer-events:auto; }
 .elephantkingdom-preview { display:block; width:100%; height:180px; margin-top:10px; overflow:hidden; border-radius:12px; }
 .elephantkingdom-preview img { width:100%; height:100%; object-fit:cover; object-position:50% 30%; display:block; }
-#mode-picker .mode-card.mode-elephantkingdom { background:linear-gradient(135deg, #fff6e6 0%, #fce8d5 48%, #e9f2e6 100%); border-color:#ffe49c; }
+#mode-picker .mode-card.mode-elephantkingdom { background:linear-gradient(135deg, #7d3629 0%, #a94e34 52%, #3d5467 100%); border-color:#ffe49c; }
 #mode-picker .mode-card.mode-elephantkingdom .mode-title,
 #mode-picker .mode-card.mode-elephantkingdom .mode-letters {
   color:#fff !important; -webkit-text-fill-color:#fff !important; opacity:1 !important;
